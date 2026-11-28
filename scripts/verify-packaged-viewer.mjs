@@ -19,6 +19,8 @@ export default async function verifyPackagedViewer({ appOutDir, electronPlatform
     'public/brand/asset-viewer.png',
     'desktop/window/startup.mjs',
     'desktop/window/failure.mjs',
+    'desktop/defold/editor-command.mjs',
+    'desktop/defold/extension-file.mjs',
     'desktop/package-cleanup/ipc.mjs',
     'core/packages/cleanup/plan.mjs',
     'core/index/schema/folder-runs.mjs',
@@ -273,6 +275,7 @@ export default async function verifyPackagedViewer({ appOutDir, electronPlatform
     if (!extractFile(archive, normalize(path)).includes(marker)) throw new Error('Missing skinning patch in app.asar: ' + path)
   }
   await access(join(resources, 'app.asar.unpacked', 'scripts', 'export-blend.py'))
+  await access(join(resources, 'app.asar.unpacked', 'integrations', 'defold', 'asset_viewer.editor_script'))
   for (const path of [
     'AssetViewer.UnityBundle.exe', 'AssetViewer.UnityBundle.dll', 'AssetsTools.NET.dll', 'coreclr.dll',
     'BCnEncoder.dll', 'CommunityToolkit.HighPerformance.dll', 'Notices/BCnEncoder-LICENSE.txt',

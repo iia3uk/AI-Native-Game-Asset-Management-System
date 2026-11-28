@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 import { existsSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { AssetIndex, IndexInputError } from '../core/index/asset-index.mjs'
 import { discoverAssets, folderPath } from '../core/files/asset-files.mjs'
@@ -13,7 +12,7 @@ import { importSource } from '../core/packages/source.mjs'
 import { importUnityBundle } from '../core/packages/unity/bundle/import.mjs'
 import { engineInventory } from '../core/engines/inventory.mjs'
 import { readDefoldProject } from '../core/engines/defold/project.mjs'
-import { installDefoldHandoff } from '../core/engines/defold/editor/install.mjs'
+import { installLocalDefoldHandoff } from './cli/defold-install.mjs'
 import { inspectUnreal } from '../core/packages/unreal/inspect.mjs'
 import { exportUnrealWithEditor } from '../core/packages/unreal/export.mjs'
 import { extractUnrealPak } from '../core/packages/unreal/pak/import.mjs'
@@ -349,9 +348,8 @@ async function main([command, ...args]) {
     unityProject: values['unity-project'], unrealProject: values['unreal-project'],
   }), values.json)
   if (command === 'defold-project') return print(await readDefoldProject(input, { signal: AbortSignal.timeout(30_000) }), values.json)
-  if (command === 'defold-install') return print(await installDefoldHandoff(input, setting ?? resolve('game.project'), {
+  if (command === 'defold-install') return print(await installLocalDefoldHandoff(paths, input, setting, {
     asset: values.asset, key: values['plan-key'], editorVersion: values['editor-version'], editorSha1: values['editor-sha1'],
-    protectedRoots: await cliExportRoots(paths), signal: AbortSignal.timeout(300_000),
   }), values.json)
   if (command === 'unreal-inspect') {
     return print(await inspectUnreal(input, { signal: AbortSignal.timeout(120_000) }), values.json)

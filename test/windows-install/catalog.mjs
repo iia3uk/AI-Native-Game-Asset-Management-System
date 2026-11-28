@@ -3,6 +3,7 @@ import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { makePak, wavTone } from '../fixtures/unreal-pak.mjs'
 import { until, withInstalledViewer } from './renderer.mjs'
+import { verifyInstalledDefoldExtension } from './defold-extension.mjs'
 
 const [executable, root, phase, profile] = process.argv.slice(2)
 if (!executable || !root || !['first', 'upgrade', 'reinstall'].includes(phase)) throw new Error('Invalid lifecycle test arguments.')
@@ -58,6 +59,7 @@ await withInstalledViewer(executable, root, profile, async page => {
     assert.equal(result.assets[0]?.name, 'StylizedPine.obj')
     assert.ok(result.assets[0].classification.tags.some(tag => tag.id === 'lowpoly'))
     const assetId = result.assets[0].id
+    await verifyInstalledDefoldExtension(executable, root, profile, exports, assetId)
     await request('/api/index/assets/' + assetId, { note, tags: ['setup-test'], review: 'candidate' })
     expected = { libraryId: library.id, assetId, runId: run.id, deliveries: exports.length }
     await writeFile(receipt, JSON.stringify(expected), { flag: 'wx' })

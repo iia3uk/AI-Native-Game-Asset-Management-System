@@ -190,4 +190,6 @@ Opt-in package conversion sends OBJ, glTF, GLB and binary FBX to the local Blend
 
 The desktop user and other processes on the same account are inside the trust boundary. Portable path checks reduce link substitution risk; fully concurrent filesystem changes require stronger native isolation. Browser loaders and Blender native importers are still exposed to malformed inputs. Blender uses an argument vector, factory startup and disabled script auto-execution, with limits on concurrency, input size, timeout and captured output. Its internal dependency resolution runs with the user's OS permissions.
 
+The optional Defold script invokes the application path selected in editor preferences (or the trusted source CLI) with separate arguments. The desktop command accepts library launch, bounded read-only index queries and the existing plan-key import operation. Its project writes use the same staging and file verification as the CLI. The renderer can reveal the installed extension file through a fixed-path, main-frame IPC call.
+
 For protocol, format and packaging work, see the open verification items in [AUDIT.md](AUDIT.md).

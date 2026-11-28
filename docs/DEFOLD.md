@@ -47,9 +47,11 @@ Defold 1.14.0 uses the base-color material profile. A Bob distribution with `glt
 
 ## Optional editor commands
 
-Copy [asset_viewer.editor_script](../integrations/defold/asset_viewer.editor_script) into your Defold project and reload editor scripts. The **Edit** menu adds four Asset Viewer commands. Run the standalone Asset Viewer service with `npm start` at `http://127.0.0.1:8177` for opening the library, searching and inspecting metadata.
+Install Asset Viewer with Windows Setup. Open **Settings → Engine manager → Show Defold extension**. Copy `asset_viewer.editor_script` into the Defold project and choose **Project → Reload Editor Scripts**. Choose **Edit → Asset Viewer: Configure application** and select the installed `Asset Viewer.exe`. Defold remembers that path in the user's editor preferences. **Open library** opens the Windows app. **Find resources** searches its existing local index and shows file metadata and available dependencies. These commands use the runtime bundled with Asset Viewer and work offline.
 
-For import, choose **Import ready game object** or **Import ready collection** and select the trusted checkout's `scripts/asset-viewer.mjs`. The commands require Node on PATH. Select a published `Handoff` folder, review the project and file count, then confirm. The installer checks source hashes, regenerates the resources and writes them under a fresh `asset-viewer-import-*/content/` folder. It leaves existing resources and project settings in place. The selected model includes its verified dependencies. The verified PBR profile carries over when the editor's version and `editor.engine_sha1` match the successful Bob build. Other editor builds use the base-color profile. [Editor scripts](https://defold.com/manuals/editor-scripts/) · [Editor API](https://defold.com/ref/editor-lua/).
+For import, choose **Import ready game object** or **Import ready collection**. Select a published `Handoff` folder, review the project and file count, then confirm. The installer checks the plan and source hashes and generates resources under a fresh `asset-viewer-import-*/content/` folder. A selected model includes its verified dependencies. The verified PBR profile carries over when the editor's version and `editor.engine_sha1` match the successful Bob build. Other editor builds use the base-color profile. [Editor scripts](https://defold.com/manuals/editor-scripts/) · [Editor API](https://defold.com/ref/editor-lua/).
+
+For development, **Configure application** also accepts the trusted checkout's `scripts/asset-viewer.mjs`. In this mode, search and import use Node on PATH, and **Open library** uses the standalone service at `http://127.0.0.1:8177` when started with `npm start`.
 
 ## CLI, automation and MCP
 

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { shell } from 'electron'
 
 export async function verifySystemSettings(webContents, waitFor, screenshot) {
   await webContents.executeJavaScript("document.querySelector('#system-mode').click()")
@@ -40,6 +42,18 @@ export async function verifySystemSettings(webContents, waitFor, screenshot) {
   await waitFor("document.querySelector('#system-diagnostics [data-result]').textContent.includes('Backup saved')")
   await webContents.executeJavaScript("document.querySelector('#system-dialog [data-pane=engines]').click()")
   await waitFor("document.querySelectorAll('#system-engine-list li').length >= 3")
+  const extension = "document.querySelector('#system-defold-extension')"
+  assert.equal(await webContents.executeJavaScript(extension + ".textContent"), 'Show Defold extension')
+  const showItemInFolder = shell.showItemInFolder
+  let shown
+  try {
+    shell.showItemInFolder = path => { shown = path }
+    await webContents.executeJavaScript(extension + '.click()')
+    await waitFor('!' + extension + '.disabled')
+    assert.equal(shown, fileURLToPath(new URL('../../integrations/defold/asset_viewer.editor_script', import.meta.url)))
+  } finally {
+    shell.showItemInFolder = showItemInFolder
+  }
   await webContents.executeJavaScript("document.querySelector('#system-close').click()")
   console.log('Desktop settings: opened diagnostics, checked and backed up the index, and displayed engine inventory.')
 }

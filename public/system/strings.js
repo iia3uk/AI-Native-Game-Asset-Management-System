@@ -15,6 +15,7 @@ export const strings = {
     busy: 'Индекс занят', damaged: 'В индексе обнаружены ошибки', timeout: 'Истекло время проверки',
     schema: 'Схема', errorLog: 'Журнал запуска найден', noErrorLog: 'Журнал ошибки запуска отсутствует',
     missingEngine: 'Установка не обнаружена', unknownEngine: 'Версия неизвестна',
+    defoldExtension: 'Показать расширение Defold', defoldExtensionMissing: 'Файл расширения Defold недоступен.',
   },
   en: {
     title: 'Settings', providers: 'AI providers', diagnostics: 'Diagnostics', engines: 'Engine manager',
@@ -32,5 +33,6 @@ export const strings = {
     busy: 'Index busy', damaged: 'Index errors detected', timeout: 'Check timed out',
     schema: 'Schema', errorLog: 'Startup log found', noErrorLog: 'No startup error log',
     missingEngine: 'Installation not detected', unknownEngine: 'Unknown version',
+    defoldExtension: 'Show Defold extension', defoldExtensionMissing: 'The Defold extension file is unavailable.',
   },
 }

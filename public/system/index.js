@@ -14,6 +14,10 @@ export function mountSystemSettings({ json, post }) {
   const diagnostics = mountDiagnostics($('diagnostics'), { json, post, text, language })
   const buttons = [...dialog.querySelectorAll('[data-pane]')]
   const reloadEngines = $('refresh-engines')
+  const defoldExtension = $('defold-extension')
+  const extensionStatus = $('defold-extension-status')
+  const revealDefoldExtension = window.assetViewerDesktop?.revealDefoldExtension
+  defoldExtension.hidden = !revealDefoldExtension
   let inventory
   let pane = 'providers'
 
@@ -40,6 +44,7 @@ export function mountSystemSettings({ json, post }) {
     dialog.lang = language()
     for (const node of dialog.querySelectorAll('[data-label]')) node.textContent = text()[node.dataset.label]
     for (const { translate } of Object.values(views)) translate()
+    extensionStatus.textContent = text().defoldExtensionMissing
   }
 
   function show(name) {
@@ -60,5 +65,15 @@ export function mountSystemSettings({ json, post }) {
   $('close').addEventListener('click', () => dialog.close())
   for (const button of buttons) button.addEventListener('click', () => show(button.dataset.pane))
   reloadEngines.addEventListener('click', () => void loadEngines())
+  defoldExtension.addEventListener('click', async () => {
+    defoldExtension.disabled = true
+    try {
+      extensionStatus.hidden = await revealDefoldExtension()
+    } catch {
+      extensionStatus.hidden = false
+    } finally {
+      defoldExtension.disabled = false
+    }
+  })
   bindWorkspaceLanguage(locale, translate)
 }

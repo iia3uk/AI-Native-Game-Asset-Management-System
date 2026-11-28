@@ -61,15 +61,19 @@ function debugPage(socket) {
   return { evaluate, request, call }
 }
 
-export async function withInstalledViewer(executable, root, profile, visit) {
+export function installedEnvironment(root, profile) {
   // The test runner uses Node. The installed application gets only Windows tools on PATH.
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) =>
     !/^(?:ASSET_VIEWER_|NODE_OPTIONS$|ELECTRON_RUN_AS_NODE$|FAB_ASSETS_ROOT$|PATH$)/i.test(name)))
   const windows = env.SystemRoot ?? 'C:\\Windows'
   Object.assign(env, { PATH: join(windows, 'System32') + ';' + windows, FAB_ASSETS_ROOT: join(root, 'fab'),
     ASSET_VIEWER_PORT: '0', ...(profile && { ASSET_VIEWER_DATA_DIR: profile }) })
+  return env
+}
+
+export async function withInstalledViewer(executable, root, profile, visit) {
   const child = spawn(executable, ['--remote-debugging-address=127.0.0.1', '--remote-debugging-port=0'], {
-    cwd: root, windowsHide: true, env, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd: root, windowsHide: true, env: installedEnvironment(root, profile), stdio: ['ignore', 'pipe', 'pipe'],
   })
   let logs = ''
   let launchError
@@ -97,7 +101,7 @@ export async function withInstalledViewer(executable, root, profile, visit) {
       return socket.readyState === WebSocket.OPEN
     }, 'renderer connection', 5000)
     page = debugPage(socket)
-    await until(() => page.evaluate('document.documentElement.dataset.viewerReady === "true"'), 'ready application window')
+    await until(() => page.evaluate('document.documentElement?.dataset.viewerReady === "true"'), 'ready application window')
     assert.equal(await page.evaluate('document.title'), 'Asset Viewer')
     return await visit(page)
   } catch (error) {

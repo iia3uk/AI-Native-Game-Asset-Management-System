@@ -1,20 +1,22 @@
 local M = {}
 local ui = editor.ui
-local origin = "http://127.0.0.1:8177"
-local cli_path
+local runtime_setting = "asset_viewer.runtime_path"
+
+function M.get_prefs_schema()
+    return { [runtime_setting] = editor.prefs.schema.string({ scope = editor.prefs.SCOPE.GLOBAL }) }
+end
 
 local function action_button(text, result, default)
     return ui.dialog_button({ text = text, result = result, default = default })
 end
 
 local function present(title, content, accept)
+    local buttons = { ui.dialog_button({ text = accept and "Cancel" or "Close", cancel = true }) }
+    if accept then table.insert(buttons, action_button(accept, true, true)) end
     return ui.show_dialog(ui.dialog({
         title = title,
         content = type(content) == "string" and ui.paragraph({ text = content }) or content,
-        buttons = {
-            ui.dialog_button({ text = accept and "Cancel" or "Close", cancel = true }),
-            accept and action_button(accept, true, true) or false,
-        },
+        buttons = buttons,
     }))
 end
 
@@ -28,14 +30,56 @@ local function choose(title, labels, value)
     if confirmed then return selection end
 end
 
-local function url_encode(text)
-    return (text:gsub("([^%w_.~-])", function(ch) return string.format("%%%02X", ch:byte()) end))
+local function configure()
+    local path = ui.show_external_file_dialog({
+        title = "Choose the trusted installed Asset Viewer.exe or checkout asset-viewer.mjs",
+    })
+    if not path then return nil end
+    local name = path:match("[^/\\]+$"):lower()
+    if name ~= "asset viewer.exe" and name ~= "asset-viewer.mjs" then
+        error("Select the installed Asset Viewer.exe or the checkout's scripts/asset-viewer.mjs.")
+    end
+    editor.prefs.set(runtime_setting, path)
+    return path
 end
 
-local function request(path)
-    local response = http.request(origin .. path, { as = "json" })
-    if response.status ~= 200 then error("Asset Viewer returned HTTP " .. response.status .. ".") end
-    return response.body
+local function runtime()
+    local path = editor.prefs.get(runtime_setting)
+    if path ~= "" and editor.external_file_attributes(path).is_file then return path end
+    return configure()
+end
+
+local function launch(args, reload)
+    table.insert(args, { reload_resources = reload, out = "capture" })
+    return json.decode(editor.execute(table.unpack(args)))
+end
+
+local function encode_argument(value)
+    return (value:gsub("([^a-zA-Z0-9_.~-])", function(byte)
+        return string.format("%%%02X", byte:byte())
+    end))
+end
+
+local function invoke(path, operation, value, checkout_args, reload)
+    if path:lower():sub(-4) == ".mjs" then
+        local args = { "node", path }
+        for _, arg in ipairs(checkout_args) do table.insert(args, arg) end
+        return launch(args, reload)
+    end
+    -- Defold's Windows process launcher can consume literal quotes in a JSON argument.
+    local response = launch({ path, "--defold-editor", operation, value and encode_argument(value) }, reload)
+    if not response.ok then error(response.error) end
+    return response.result
+end
+
+local function open_library()
+    local path = runtime()
+    if not path then return end
+    if path:lower():sub(-4) == ".mjs" then
+        editor.browse("http://127.0.0.1:8177/")
+        return
+    end
+    invoke(path, "open", nil, nil, false)
 end
 
 local function search()
@@ -44,7 +88,9 @@ local function search()
         value = "",
         on_value_changed = function(value) query = value end,
     }), "Search") then return end
-    local result = request("/api/index/search?mode=smart&limit=10&q=" .. url_encode(query))
+    local path = runtime()
+    if not path then return end
+    local result = invoke(path, "search", query, { "search", "--smart", "--limit", "10", "--json", "--", query }, false)
     local labels, by_label = {}, {}
     for i, asset in ipairs(result.assets) do
         local label = i .. ". " .. asset.name .. " (" .. asset.ext .. ")"
@@ -57,21 +103,26 @@ local function search()
     local selected = choose("Search results", labels)
     if not selected then return end
     local asset = by_label[selected]
-    local group = request("/api/index/assets/" .. asset.id .. "/related")
+    local group = invoke(path, "related", asset.id, { "related", asset.id, "--json" }, false)
     local lines = { asset.name, asset.path, tostring(asset.size) .. " bytes" }
     if asset.classification then table.insert(lines, "Type: " .. asset.classification.type) end
     for i, member in ipairs(group.members or {}) do
         if i > 16 then break end
         table.insert(lines, member.role .. " · " .. member.path .. " · " .. member.status)
     end
+    for _, embedded in ipairs(group.embedded or {}) do
+        table.insert(lines, embedded.role .. " · " .. tostring(embedded.count) .. " embedded")
+    end
     present("Asset Viewer metadata", table.concat(lines, "\n"))
 end
 
-local function cli(folder, asset, key)
-    local args = { "node", cli_path, "defold-install", folder, "--editor-version", editor.version, "--json" }
-    if type(editor.engine_sha1) == "string" and #editor.engine_sha1 == 40 then
+local function install(path, folder, asset, key)
+    local project = editor.external_file_attributes("game.project").path
+    local sha = type(editor.engine_sha1) == "string" and #editor.engine_sha1 == 40 and editor.engine_sha1 or nil
+    local args = { "defold-install", folder, project, "--editor-version", editor.version, "--json" }
+    if sha then
         table.insert(args, "--editor-sha1")
-        table.insert(args, editor.engine_sha1)
+        table.insert(args, sha)
     end
     if asset then
         table.insert(args, "--asset")
@@ -81,18 +132,17 @@ local function cli(folder, asset, key)
         table.insert(args, "--plan-key")
         table.insert(args, key)
     end
-    table.insert(args, { reload_resources = key ~= nil, out = "capture" })
-    return json.decode(editor.execute(table.unpack(args)))
+    return invoke(path, "import", json.encode({
+        folder = folder, project = project, asset = asset, key = key, editorVersion = editor.version, editorSha1 = sha,
+    }), args, key ~= nil)
 end
 
 local function import(single)
-    if not cli_path then
-        cli_path = ui.show_external_file_dialog({ title = "Choose the trusted Asset Viewer scripts/asset-viewer.mjs" })
-        if not cli_path then return end
-    end
+    local path = runtime()
+    if not path then return end
     local folder = ui.show_external_directory_dialog({ title = "Choose the exported Defold Handoff folder" })
     if not folder then return end
-    local plan = cli(folder)
+    local plan = install(path, folder)
     local asset_id
     if single then
         local labels, by_label = {}, {}
@@ -103,7 +153,7 @@ local function import(single)
         local selected = choose("Import an asset and its dependencies", labels)
         if not selected then return end
         asset_id = by_label[selected]
-        plan = cli(folder, asset_id)
+        plan = install(path, folder, asset_id)
     end
     local compatibility = plan.editorCompatibility == "same-engine-build"
         and "Editor engine build matches the Bob build."
@@ -111,7 +161,7 @@ local function import(single)
     local message = string.format("Project: %s\nAssets: %d\nSource files: %d\nMaterials: %s\n%s\nA new resource folder will be created.",
         plan.targetProject, #plan.assets, plan.files, plan.profile, compatibility)
     if not present("Confirm Asset Viewer import", message, "Import") then return end
-    local result = cli(folder, asset_id, plan.key)
+    local result = install(path, folder, asset_id, plan.key)
     local resource = single and result.objects[1] or result.collection
     present("Asset Viewer import complete", resource)
 end
@@ -127,8 +177,8 @@ end
 
 function M.get_commands()
     return {
-        { label = "Asset Viewer: Open library", locations = { "Edit" },
-            run = function() editor.browse(origin .. "/") end },
+        { label = "Asset Viewer: Configure application", locations = { "Edit" }, run = guarded(configure) },
+        { label = "Asset Viewer: Open library", locations = { "Edit" }, run = guarded(open_library) },
         { label = "Asset Viewer: Find resources", locations = { "Edit" }, run = guarded(search) },
         { label = "Asset Viewer: Import ready game object", locations = { "Edit" }, run = guarded(function() import(true) end) },
         { label = "Asset Viewer: Import ready collection", locations = { "Edit" }, run = guarded(function() import(false) end) },

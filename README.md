@@ -18,7 +18,7 @@ Library automation can run after file changes or on an interval. It scans and cl
 
 Game projects save design briefs and technical budgets. Asset Assistant finds local matches for several tasks, shows remaining gaps and saves selected files into collections with export plans. [Project workflow](docs/USER_GUIDE.md#plan-a-game-project).
 
-Defold is the primary engine target. Prepare native objects and collections from indexed Unity and Unreal outputs, including verified 3D colliders from supported binary imports. A saved workflow can publish these collections after import. Check the export with Bob and import it with the optional editor extension. [Defold pipeline](docs/DEFOLD.md).
+Defold is the primary engine target. Prepare native objects and collections from indexed Unity and Unreal outputs, including verified 3D colliders from supported binary imports. A saved workflow can publish these collections after import. Check the export with Bob and import it with the optional editor extension. The extension can also search the local catalog through the installed Windows app using its bundled runtime. [Defold pipeline](docs/DEFOLD.md).
 
 [Русский README](README.ru.md) · [User guide](docs/USER_GUIDE.md) · [Format matrix](docs/SUPPORTED_FORMATS.md) · [Release notes](docs/RELEASE_NOTES.md) · [Development status](docs/STATUS.md)
 

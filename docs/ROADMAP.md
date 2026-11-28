@@ -7,7 +7,7 @@ The sections describe planned increments. See [STATUS.md](STATUS.md) for shipped
 1. Prioritize Defold as the output engine. Maintain Unity and Unreal as package sources and keep engine adapters independent of Asset Core.
 2. Extend the assistant from task coverage and collection saves to reviewing saved visual suggestions for selected files.
 3. Extend the shared workspace language to project management, the catalog and importer, the viewer toolbar and the desktop shell.
-4. Expand Defold coverage for text-based Unity prefabs, Unity MeshCollider, Unreal complex collision modes, adaptive LOD selection, package-specific shaders and on-device validation. Use the project's saved Defold build for regression tests across the shared manual and unattended export path.
+4. Expand Defold coverage for text-based Unity prefabs, Unity MeshCollider, Unreal complex collision modes, adaptive LOD selection, package-specific shaders and on-device validation. Use the project's saved Defold build for regression tests across the shared manual and unattended export path. Extend the offline editor bridge with a search-to-export flow that keeps project writes behind the existing review.
 5. Run the Windows lifecycle gate on a fresh CI runner and finish performance and documentation checks for the public Beta.
 
 ## Stabilization priorities

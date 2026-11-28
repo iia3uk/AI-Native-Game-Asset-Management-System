@@ -32,6 +32,7 @@
 - Bind authored Defold colliders to verified model and collision records from the same import. Respect the destination project's physics type and report shapes that need review.
 - Resolve Unity collider ownership through typed GameObject and MeshFilter references. Keep conflicting instances visible for review without attaching either shape set to the shared mesh.
 - Connect game projects for read-only inspection. Require an approved preview for in-project import and keep installed resources in a fresh folder. Use the engine build identity and renderer capabilities to select the material profile.
+- Keep the optional Defold Editor bridge on the bundled runtime and the same verified handoff installer. Limit its desktop commands to opening the app, read-only catalog access and plan-key imports.
 - Use the existing local project ranking and budget checks for the assistant. Bound tasks and returned suggestions. Save selections through the existing collection operation.
 - Update status and docs with each tested milestone. Commit locally. Publishing, creating release tags and external transfers require specific authorization.
 - Verify the Windows release through the real Setup lifecycle. Keep the test installation in a dedicated path and verify ownership before uninstalling it.
