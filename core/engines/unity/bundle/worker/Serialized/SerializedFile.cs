@@ -1,6 +1,6 @@
 using AssetsTools.NET;
 using AssetsTools.NET.Extra;
-using AssetViewer.UnityBundle.Objects.Materials;
+using AssetViewer.UnityBundle.Objects.Mesh;
 using AssetViewer.UnityBundle.Serialized.Player;
 
 namespace AssetViewer.UnityBundle.Serialized;
@@ -29,8 +29,7 @@ internal static class SerializedFile
             var file = manager.LoadAssetsFile(input, Member, false);
             var member = new SerializedMember(manager, file, Member, input.Length);
             var tables = new ObjectTables([member]);
-            var bindings = new Dictionary<ObjectAddress, MeshBindings>();
-            MeshMaterialSlots.Read(member, tables, bindings);
+            var bindings = MeshReferences.Read([member], tables);
             var assets = new List<Asset>();
             var materialBudget = 8192;
             using var resources = new CompanionResources(companions);

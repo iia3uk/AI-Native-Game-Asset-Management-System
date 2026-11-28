@@ -1,9 +1,9 @@
 using AssetsTools.NET;
-using AssetViewer.UnityBundle.Serialized;
+using AssetViewer.UnityBundle.Objects.Materials;
 
-namespace AssetViewer.UnityBundle.Objects.Materials;
+namespace AssetViewer.UnityBundle.Serialized;
 
-internal static class ExternalMaterials
+internal static class ExternalReferences
 {
     public static IEnumerable<int> FileIds(SerializedMember member)
     {
@@ -12,18 +12,30 @@ internal static class ExternalMaterials
         foreach (var info in member.File.AssetInfos)
         {
             var classId = info.GetTypeId(member.File);
-            if (classId is not (21 or 23 or 33) || info.ByteSize > 2L << 20) continue;
+            if (classId is not (4 or 21 or 23 or 33 or 137) || info.ByteSize > 2L << 20) continue;
             try
             {
                 var field = member.ReadField(info);
                 switch (classId)
                 {
+                    case 4:
+                        Add(field["m_Father"]);
+                        Add(field["m_GameObject"]);
+                        break;
                     case 21:
                         Add(field["m_Shader"]);
                         var textures = field["m_SavedProperties.m_TexEnvs.Array"];
                         if (textures.Children.Count <= 64)
                             foreach (var texture in textures.Children) Add(texture["second.m_Texture"]);
                         break;
+                    case 137:
+                        Add(field["m_Mesh"]);
+                        Add(field["m_RootBone"]);
+                        Add(field["m_GameObject"]);
+                        var bones = field["m_Bones.Array"];
+                        if (bones.Children.Count <= 1024)
+                            foreach (var bone in bones.Children) Add(bone);
+                        goto case 23;
                     case 23:
                         var materials = field["m_Materials.Array"];
                         if (materials.Children.Count <= 128)

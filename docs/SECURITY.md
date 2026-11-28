@@ -38,6 +38,8 @@ Unity material binding reads bounded type-tree fields and checks the object clas
 
 Standard shader conversion checks the full SHA-256 of each staged PNG, bounds its decode to the validated dimensions and limits repacking to 16 million pixels per model and 64 million per import. Separate smoothness and metallic images must have matching dimensions and sampling parameters before their channels are combined. The Unity FBX adapter handles known Blender image nodes on staged GLB inputs and caps generated image data at eight million pixels per invocation. Source texture references stay inside the package workspace.
 
+The Unity skin reader follows class-checked references in mounted object tables. It bounds ordered joints to 1,024, hierarchy nodes to 2,048, parent depth to 128 and vertex influences to eight. It checks stream bounds, weight offsets, joint indices, finite affine bind matrices and transform validity. Missing and conflicting rig assignments are isolated to their affected meshes.
+
 UnityFS and binary Unity cleanup requires converted artifacts for every reported resource object. The standard bundle metadata and an atlas referenced by converted sprites have no separate artifact. Failed or unsupported resources, material descriptions and declared sibling bundles keep the binary source out of the recycle plan.
 
 Audio decoding reads a bounded range of the owner's internal `.resource` entry. Inspection reads the bank and sample headers. Export checks their layout, matches the clip metadata, limits each WAV to 32 MiB and checks the remaining worker output budget before allocation. Publication verifies the WAV header, expected size and data chunk length. The browser uses the existing scoped local-file and byte-range routes for playback.

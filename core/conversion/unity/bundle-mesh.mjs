@@ -50,7 +50,7 @@ export async function saveBundleMesh(asset, stage, store, { method, converterVer
   const { id, label } = bundleIdentity(entry)
   const filename = label ? 'Mesh-' + label : 'Mesh'
   const artifact = await store.save('Previews/' + id + '/' + filename + '.glb', file, {
-    status: 'converted', format: 'glb', method: method + '-static-mesh', converterVersion,
+    status: 'converted', format: 'glb', method: method + (entry.skin ? '-skinned-mesh' : '-static-mesh'), converterVersion,
   })
   const outputs = fbx && artifact.status === 'converted' &&
     [await exportFbx(artifact.path, 'Models/' + id + '/' + filename + '.fbx', stage, store, fbx, materials, signal)]

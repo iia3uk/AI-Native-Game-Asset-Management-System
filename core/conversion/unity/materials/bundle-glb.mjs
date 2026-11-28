@@ -50,6 +50,11 @@ export async function applyBundleMaterials(file, entry, output, objects, budget,
       gltfMaterials.push(material.preview)
     }
     primitive.material = materials.get(key)
+    if (primitive.attributes?.COLOR_0 !== undefined) {
+      // Standard reads its albedo texture and tint. Keep authored vertex colors as data without tinting that shader.
+      primitive.attributes._UNITY_COLOR_0 = primitive.attributes.COLOR_0
+      delete primitive.attributes.COLOR_0
+    }
   }
   if (!materials.size) return { status: 'unavailable', issues: [...issues] }
   document.materials = gltfMaterials

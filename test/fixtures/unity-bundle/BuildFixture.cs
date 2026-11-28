@@ -34,6 +34,7 @@ public static class AssetViewerBundleFixture
         var audio = BundleFixtureAudio.Create(root);
         var materials = BundleFixtureMaterials.Create(root, mesh);
         var pbr = BundleFixtureMaterials.CreatePbr(root, mesh);
+        var skin = BundleFixtureSkin.Create(root, mesh);
         var scenes = BundleFixtureMaterialScenes.Create(root, mesh);
         AssetDatabase.SaveAssets();
 
@@ -50,7 +51,7 @@ public static class AssetViewerBundleFixture
             new AssetBundleBuild { assetBundleName = "materials.bundle", assetNames = materials },
             new AssetBundleBuild { assetBundleName = "pbr-materials.bundle", assetNames = pbr },
             new AssetBundleBuild { assetBundleName = "scene-materials.bundle", assetNames = scenes },
-        }.Concat(BundleFixtureMaterials.CreateLinked(root, mesh)).ToArray();
+        }.Concat(skin).Concat(BundleFixtureMaterials.CreateLinked(root, mesh)).ToArray();
         if (BuildPipeline.BuildAssetBundles(output, mappings,
             BuildAssetBundleOptions.ChunkBasedCompression | BuildAssetBundleOptions.StrictMode,
             BuildTarget.StandaloneWindows64) == null)

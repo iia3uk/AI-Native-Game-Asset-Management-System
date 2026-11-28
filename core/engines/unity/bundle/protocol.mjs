@@ -5,7 +5,7 @@ import { bundleMemberPattern } from './member.mjs'
 const issuePattern = /^unity-bundle-[a-z0-9-]{1,64}$/
 const versionPattern = /^\d{1,4}\.\d{1,3}\.\d{1,4}[abfp]\d{1,4}$/
 const pathIdPattern = /^-?\d{1,19}$/
-export const bundleDecoderRevision = 11
+export const bundleDecoderRevision = 12
 const pixelDimension = value => Number.isInteger(value) && value >= 1 && value <= 2048
 const validCount = (value, max) => Number.isSafeInteger(value) && value > 0 && value <= max
 const cropCoordinate = (value, length, limit = 2048) => Number.isInteger(value) && value >= 0 && value + length <= limit
@@ -46,6 +46,7 @@ export function bundleResult(report, inspectOnly, serialized = false, dependency
         (serialized && asset.member !== 'input.assets') ||
         typeof asset.pathId !== 'string' || !pathIdPattern.test(asset.pathId) ||
         !Number.isInteger(asset.classId)) return null
+    if (asset.skin !== undefined && asset.classId !== 43) return null
     const sourceArchive = asset.sourceArchive ?? 0
     const memberKey = asset.member.toLowerCase()
     const previous = members.get(memberKey)
@@ -95,6 +96,11 @@ export function bundleResult(report, inspectOnly, serialized = false, dependency
         validCount(triangles, 200_000)) {
       format = 'glb'
       metrics = { vertices, triangles }
+      if (asset.skin !== undefined) {
+        const { joints, maxInfluences } = asset.skin ?? {}
+        if (!validCount(joints, 1024) || !validCount(maxInfluences, Math.min(8, joints))) return null
+        metrics.skin = { joints, maxInfluences }
+      }
       if (asset.meshMaterials != null) {
         const slots = meshMaterialSlots(asset.meshMaterials)
         if (!slots || (materialBudget -= slots.slots?.length ?? 0) < 0) return null

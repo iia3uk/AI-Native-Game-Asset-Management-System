@@ -23,6 +23,19 @@ const packageIssues = {
   'unity-animation-requires-target-rig': 'Для анимации требуется исходный риг',
   'unity-synthetic-animation-hierarchy': 'Иерархия анимации восстановлена по путям объектов',
   'unity-bundle-type-tree': 'Для объекта отсутствует поддерживаемая схема Unity',
+  'unity-bundle-skin-object-layout': 'Структура объекта скелета Unity не поддерживается',
+  'unity-bundle-skin-rig-missing': 'Для меша отсутствует связанный SkinnedMeshRenderer',
+  'unity-bundle-skin-rig-ambiguous': 'Несколько рендеров назначают мешу разные скелеты',
+  'unity-bundle-skin-rig-reference': 'Ссылка на кость или объект скелета Unity недоступна',
+  'unity-bundle-skin-rig-hierarchy': 'Иерархия скелета Unity неполная или повреждена',
+  'unity-bundle-skin-bone-limit': 'Количество костей выходит за пределы поддержки',
+  'unity-bundle-skin-bind-count': 'Количество костей расходится с числом матриц привязки',
+  'unity-bundle-skin-bind-matrix': 'Матрица привязки кости Unity повреждена',
+  'unity-bundle-skin-transform': 'Преобразование объекта скелета Unity повреждено',
+  'unity-bundle-skin-weight-layout': 'Структура весов Unity не поддерживается или повреждена',
+  'unity-bundle-skin-influence-limit': 'Меш использует больше восьми влияний на вершину',
+  'unity-bundle-skin-weight-value': 'Вес вершины скелета Unity повреждён',
+  'unity-bundle-skin-joint': 'Индекс кости вне диапазона или повторяется у одной вершины',
   'unity-bundle-texture-format': 'Кодек текстуры Unity не поддерживается',
   'unity-bundle-texture-shape': 'Поддерживаются одиночные двумерные текстуры до 2048 × 2048',
   'unity-bundle-texture-size': 'Данных текстуры недостаточно',
@@ -302,7 +315,8 @@ export function assetLabel(asset) {
   const sprite = asset.sprite && `Спрайт ${asset.width} × ${asset.height} (текстура #${asset.sprite.texturePathId}${atlas || ''})`
   const audio = asset.audio && `PCM 16 бит, ${asset.audio.sampleRate} Гц, ${asset.audio.channels} кан.`
   const material = asset.material && (asset.material.profile === 'standard' ? 'Материал Standard' : 'Привязки материала')
-  return asset.sourcePath ?? asset.path ?? [asset.name, sprite, audio, material, asset.textureEncoding?.toUpperCase(),
+  const skin = asset.skin && `Костей ${asset.skin.joints}, влияний до ${asset.skin.maxInfluences}`
+  return asset.sourcePath ?? asset.path ?? [asset.name, sprite, audio, material, skin, asset.textureEncoding?.toUpperCase(),
     asset.textureStorage === 'companion' && 'Внешние данные',
     [asset.member, asset.pathId].filter(Boolean).join(' #')].filter(Boolean).join(' · ')
 }

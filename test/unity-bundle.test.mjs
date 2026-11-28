@@ -21,6 +21,7 @@ import { verifyBundleAtlas } from './unity-bundle/atlas.mjs'
 import { verifyBundleMaterials } from './unity-bundle/materials.mjs'
 import { verifyLinkedBundleMaterials } from './unity-bundle/linked-materials.mjs'
 import { verifyPbrBundle } from './unity-bundle/pbr-materials.mjs'
+import { verifySkinBundle } from './unity-bundle/skin.mjs'
 import { readTexture } from './unity-bundle/png.mjs'
 import { verifyBcTextures } from './unity-bundle/bc-textures.mjs'
 import { verifyPlayerExports, verifyPlayerMalformed } from './unity-bundle/player.mjs'
@@ -89,6 +90,15 @@ test('UnityFS validates decoder reports and rejects non-bundle sources without t
   }
   assert.equal(bundleResult({ ...report, decoderRevision: bundleDecoderRevision - 1 }, false), null)
   assert.equal(bundleResult(report, true), null)
+  const skin = { joints: 7, maxInfluences: 7 }
+  const rig = { member: row.member, pathId: '-290', classId: 43, name: 'Skin', status: 'decoded',
+    issue: null, format: 'glb', vertices: 6, triangles: 2, output: 0, bytes: 1024, skin }
+  const skinReport = item => bundleResult({ ...report, assets: [item] }, false)
+  assert.deepEqual(skinReport(rig).assets[0].skin, skin)
+  assert.equal(skinReport({ ...row, skin }), null)
+  for (const bad of [null, { ...skin, joints: 1025 }, { ...skin, maxInfluences: 8 }, { ...skin, maxInfluences: 0 }]) {
+    assert.equal(skinReport({ ...rig, skin: bad }), null)
+  }
   assert.equal(bundleResult({ ...report, assets: [row, { ...row, output: 1 }] }, false), null)
   const sprite = { ...row, pathId: '-502', classId: 213, output: 1, width: 3, height: 2, bytes: 24,
     sprite: { texturePathId: row.pathId, x: 1, y: 2 } }
@@ -322,6 +332,7 @@ test('Unity builds native UnityFS bundles and the independent worker indexes tex
   const materialData = join(root, 'material-data')
   await verifyBundleMaterials(root, client(materialData))
   await verifyPbrBundle(root, client(join(root, 'pbr-material-data')))
+  await verifySkinBundle(root, client(join(root, 'skin-data')))
   const linkedData = join(root, 'linked-material-data')
   const linkedServer = await startServer(linkedData)
   try {

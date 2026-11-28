@@ -38,26 +38,30 @@ internal static class MeshMaterialSlots
                 var renderer = member.ReadField(info);
                 var owner = ObjectReference.Local(renderer["m_GameObject"]);
                 if (!filters.TryGetValue(owner, out ownerMeshes)) continue;
-                var materials = renderer["m_Materials.Array"];
-                var binding = ownerMeshes.Count != 1 || materials.IsDummy || materials.Children.Count > 128
-                    ? new MeshBindings("unresolved")
-                    : new MeshBindings("linked", materials.Children.Select(field => tables.ReadReference(member, field)).ToArray(),
-                        member.Name);
-                foreach (var mesh in ownerMeshes) Merge(mesh, binding);
+                var binding = ownerMeshes.Count == 1 ? FromRenderer(member, tables, renderer) : new MeshBindings("unresolved");
+                foreach (var mesh in ownerMeshes) Merge(result, mesh, binding);
             }
             catch (Exception error) when (error is not OutOfMemoryException)
             {
                 if (ownerMeshes != null)
-                    foreach (var mesh in ownerMeshes) Merge(mesh, new MeshBindings("unresolved"));
+                    foreach (var mesh in ownerMeshes) Merge(result, mesh, new MeshBindings("unresolved"));
             }
         }
-        void Merge(ObjectAddress mesh, MeshBindings binding)
-        {
-            if (binding.RendererMember == mesh.Member) binding = binding with { RendererMember = null };
-            if (!result.TryGetValue(mesh, out var current)) result.Add(mesh, binding);
-            else if (!SameSlots(mesh.Member, current, binding))
-                result[mesh] = new MeshBindings("ambiguous");
-        }
+    }
+
+    public static MeshBindings FromRenderer(SerializedMember member, ObjectTables tables, AssetTypeValueField renderer)
+    {
+        var materials = renderer["m_Materials.Array"];
+        return materials.IsDummy || materials.Children.Count > 128 ? new MeshBindings("unresolved") :
+            new MeshBindings("linked", materials.Children.Select(field => tables.ReadReference(member, field)).ToArray(), member.Name);
+    }
+
+    public static void Merge(Dictionary<ObjectAddress, MeshBindings> result, ObjectAddress mesh, MeshBindings binding)
+    {
+        if (binding.RendererMember == mesh.Member) binding = binding with { RendererMember = null };
+        if (!result.TryGetValue(mesh, out var current)) result.Add(mesh, binding);
+        else if (!SameSlots(mesh.Member, current, binding))
+            result[mesh] = new MeshBindings("ambiguous");
     }
 
     private static bool SameSlots(string meshMember, MeshBindings left, MeshBindings right)

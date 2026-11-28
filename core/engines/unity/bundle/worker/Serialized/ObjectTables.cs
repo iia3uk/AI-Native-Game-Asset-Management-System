@@ -51,6 +51,21 @@ internal sealed class ObjectTables
         return IsClass(name, id, classId) ? new ObjectAddress(name, id) : null;
     }
 
+    public ObjectAddress? Address(ObjectAddress source, AssetTypeValueField pointer, int classId)
+    {
+        var member = members[source.Member];
+        return Address(member, ReadReference(member, pointer), classId);
+    }
+
+    public AssetTypeValueField ReadField(ObjectAddress address)
+    {
+        var member = members[address.Member];
+        var info = In(member)[address.PathId];
+        if (!member.File.Metadata.TypeTreeEnabled || info.ByteSize > 2L << 20)
+            throw new BundleException("unity-bundle-skin-object-layout");
+        return member.ReadField(info);
+    }
+
     public bool IsClass(string name, long id, int classId) =>
         tables[name].TryGetValue(id, out var info) && info.GetTypeId(members[name].File) == classId;
 

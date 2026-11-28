@@ -3,6 +3,7 @@ using AssetsTools.NET;
 using AssetViewer.UnityBundle.Objects.Audio;
 using AssetViewer.UnityBundle.Objects.Materials;
 using AssetViewer.UnityBundle.Objects.Mesh;
+using AssetViewer.UnityBundle.Objects.Mesh.Skin;
 using AssetViewer.UnityBundle.Objects.Resources;
 using AssetViewer.UnityBundle.Objects.Sprites;
 using AssetViewer.UnityBundle.Objects.Textures;
@@ -12,7 +13,7 @@ namespace AssetViewer.UnityBundle.Serialized;
 
 internal static class SerializedObjects
 {
-    public static void Read(SerializedMember member, ObjectTables tables, IReadOnlyDictionary<ObjectAddress, MeshBindings> bindings,
+    public static void Read(SerializedMember member, ObjectTables tables, MeshReferences bindings,
         SerializedResources resources, bool inspectOnly, List<Asset> entries,
         ref long outputLimit, ref int materialBudget, bool allowPlayerLayout = false)
     {
@@ -27,12 +28,14 @@ internal static class SerializedObjects
             var classId = info.GetTypeId(file);
             var row = new Asset(member.Name, info.PathId.ToString(CultureInfo.InvariantCulture),
                 classId, null, "unsupported", "unity-bundle-class-unsupported", SourceArchive: member.Archive);
-            if (bindings.TryGetValue(new ObjectAddress(member.Name, info.PathId), out var binding) && binding.Slots is { } slots)
+            var address = new ObjectAddress(member.Name, info.PathId);
+            if (bindings.Materials.TryGetValue(address, out var binding) && binding.Slots is { } slots)
             {
                 if (slots.Length > materialBudget) binding = new MeshBindings("unresolved");
                 else materialBudget -= slots.Length;
             }
-            entries.Add(ReadObject(member, info, row, resources, sprites, materials, binding, inspectOnly,
+            var skin = bindings.Skins.GetValueOrDefault(address);
+            entries.Add(ReadObject(member, info, row, resources, sprites, materials, binding, skin, tables, inspectOnly,
                 entries.Count, ref outputLimit, ref materialBudget, allowPlayerLayout));
         }
 
@@ -46,7 +49,8 @@ internal static class SerializedObjects
 
     private static Asset ReadObject(SerializedMember member, AssetFileInfo info,
         Asset row, SerializedResources resources, SpriteReader sprites, MaterialReader materials, MeshBindings? binding,
-        bool inspectOnly, int output, ref long outputLimit, ref int materialBudget, bool allowPlayerLayout)
+        SkinBinding? skin, ObjectTables tables, bool inspectOnly, int output, ref long outputLimit, ref int materialBudget,
+        bool allowPlayerLayout)
     {
         if (row.ClassId == SpriteAtlasReader.ClassId)
             return row with { Issue = "unity-bundle-sprite-atlas-container" };
@@ -71,7 +75,7 @@ internal static class SerializedObjects
                     28 => Texture2D.Read(field, row.Member, resources, inspectOnly, outputLimit),
                     83 => AudioClip.Read(field, row.Member, resources, inspectOnly, outputLimit),
                     213 => sprites.Read(field, outputLimit),
-                    _ => StaticMesh.Read(field).ToProduct(inspectOnly),
+                    _ => MeshGeometry.Read(field, member.File.Metadata.UnityVersion, skin, tables).ToProduct(inspectOnly),
                 };
             }
             else
@@ -95,7 +99,7 @@ internal static class SerializedObjects
         var available = row with { Name = product.Name, Format = product.Format, Width = product.Width, Height = product.Height,
             TextureEncoding = product.TextureEncoding, TextureStorage = product.TextureStorage, Sprite = product.Sprite,
             TextureColorSpace = product.TextureColorSpace, Sampler = product.Sampler,
-            MeshMaterials = binding,
+            MeshMaterials = binding, Skin = product.Skin,
             Vertices = product.Vertices, Triangles = product.Triangles, Audio = product.Audio, Status = "available", Issue = null };
         if (inspectOnly) return available;
         if (product.Bytes.Length > outputLimit) return row with { Issue = "unity-bundle-output-limit" };

@@ -5,7 +5,7 @@ namespace AssetViewer.UnityBundle.Formats;
 
 internal static class Glb
 {
-    public static byte[] Write(StaticMesh mesh)
+    public static byte[] Write(MeshGeometry mesh)
     {
         using var buffer = new MemoryStream();
         using var binary = new BinaryWriter(buffer);
@@ -23,7 +23,7 @@ internal static class Glb
             var entry = new Dictionary<string, object>
             {
                 ["bufferView"] = views.Count - 1, ["componentType"] = 5126, ["count"] = mesh.Vertices.Count,
-                ["type"] = semantic switch { "TEXCOORD_0" => "VEC2", "TANGENT" => "VEC4", _ => "VEC3" },
+                ["type"] = $"VEC{values.Length / mesh.Vertices.Count}",
             };
             if (semantic == "POSITION")
             {
@@ -41,6 +41,9 @@ internal static class Glb
             accessors.Add(entry);
         }
 
+        var skin = mesh.Skin is { } rig
+            ? GlbSkin.Write(mesh.Name, rig, binary, mesh.Vertices.Count, attributes, views, accessors)
+            : null;
         foreach (var group in mesh.Groups)
         {
             var start = (int)buffer.Position;
@@ -49,17 +52,19 @@ internal static class Glb
             primitives.Add(new { attributes, indices = accessors.Count, mode = 4 });
             accessors.Add(new { bufferView = views.Count - 1, componentType = 5125, count = group.Length, type = "SCALAR" });
         }
-        var json = JsonSerializer.SerializeToUtf8Bytes(new
+        var document = new Dictionary<string, object>
         {
-            asset = new { version = "2.0", generator = "Asset Viewer UnityFS" },
-            scene = 0,
-            scenes = new[] { new { nodes = new[] { 0 } } },
-            nodes = new[] { new { name = mesh.Name, mesh = 0 } },
-            meshes = new[] { new { name = mesh.Name, primitives } },
-            buffers = new[] { new { byteLength = (int)buffer.Length } },
-            bufferViews = views,
-            accessors,
-        });
+            ["asset"] = new { version = "2.0", generator = "Asset Viewer UnityFS" },
+            ["scene"] = 0,
+            ["scenes"] = new[] { new { nodes = skin?.Roots ?? [0] } },
+            ["nodes"] = skin?.Nodes ?? [new { name = mesh.Name, mesh = 0 }],
+            ["meshes"] = new[] { new { name = mesh.Name, primitives } },
+            ["buffers"] = new[] { new { byteLength = (int)buffer.Length } },
+            ["bufferViews"] = views,
+            ["accessors"] = accessors,
+        };
+        if (skin != null) document["skins"] = skin.Skins;
+        var json = JsonSerializer.SerializeToUtf8Bytes(document);
         var padded = (json.Length + 3) & ~3;
         using var glb = new MemoryStream((int)buffer.Length + padded + 28);
         using var writer = new BinaryWriter(glb);

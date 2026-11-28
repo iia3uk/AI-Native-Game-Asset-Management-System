@@ -1,4 +1,4 @@
-using AssetViewer.UnityBundle.Objects.Materials;
+using AssetViewer.UnityBundle.Objects.Mesh;
 using AssetViewer.UnityBundle.Serialized;
 
 namespace AssetViewer.UnityBundle.UnityFs;
@@ -24,8 +24,7 @@ internal static class BundleObjects
             var entries = new List<Asset>();
             var materialBudget = 8192;
             var tables = new ObjectTables(members);
-            var bindings = new Dictionary<ObjectAddress, MeshBindings>();
-            foreach (var member in members) MeshMaterialSlots.Read(member, tables, bindings);
+            var bindings = MeshReferences.Read(members, tables);
             foreach (var member in members)
                 SerializedObjects.Read(member, tables, bindings, archives[member.Archive].Resources, inspectOnly,
                     entries, ref outputLimit, ref materialBudget);
@@ -65,7 +64,7 @@ internal static class BundleObjects
         var visited = new HashSet<int>();
         for (var index = 0; index < members.Count; index++)
         {
-            foreach (var fileId in ExternalMaterials.FileIds(members[index]))
+            foreach (var fileId in ExternalReferences.FileIds(members[index]))
             {
                 var external = members[index].File.Metadata.Externals[fileId - 1];
                 if (MemberPath.Read(external.PathName) is not { Mount: { } mount } path ||
