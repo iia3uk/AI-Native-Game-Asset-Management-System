@@ -123,6 +123,18 @@ test('a persisted interval coalesces downtime and an explicit retry keeps the sa
     assert.equal(index.automations.get(initial.id).scanJobId, jobId)
     assert.equal(index.jobs.claim('lost-process', 'scan', jobId).id, jobId)
     raw.prepare('UPDATE processing_jobs SET lease_until = 0 WHERE id = ?').run(jobId)
+    assert.equal(index.jobs.claim('reconcile', 'scan', jobId), null)
+    const competing = index.jobs.enqueue(id)
+    index.automations.tick([], time)
+    assert.equal(index.automations.get(initial.id).phase, 'scan')
+    assert.equal(index.jobs.get(jobId).status, 'interrupted')
+    const reconciler = new ProcessingWorker(index, { targetId: competing.id, pollMs: 10 })
+    try {
+      const resolved = await reconciler.wait(competing.id, AbortSignal.timeout(5000))
+      assert.equal(resolved.status, 'completed', resolved.error)
+    } finally {
+      await reconciler.stop()
+    }
     scanWorker = new ProcessingWorker(index, { automationRunId: initial.id, pollMs: 10 })
     const clock = time + 3 * 60_000
     const run = async runId => settled(() => {

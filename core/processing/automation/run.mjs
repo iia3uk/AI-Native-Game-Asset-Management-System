@@ -36,11 +36,15 @@ export class AutomationRun {
     if (scanJobId) this.attach(scanJobId)
   }
 
+  clearCoveredChanges() {
+    this.db.prepare('UPDATE automation_rules SET pending_scan_id = NULL WHERE library_id = ?').run(this.run.library_id)
+  }
+
   scan() {
     if (!this.run.scan_job_id) {
       const job = this.index.jobs.automationScan(this.run.library_id)
       if (job) {
-        this.db.prepare('UPDATE automation_rules SET pending_scan_id = NULL WHERE library_id = ?').run(this.run.library_id)
+        this.clearCoveredChanges()
         this.db.prepare('UPDATE automation_runs SET scan_job_id = ? WHERE id = ?').run(job.id, this.id)
         this.attach(job.id)
       }
@@ -48,7 +52,11 @@ export class AutomationRun {
     }
     const job = this.index.jobs.get(this.run.scan_job_id)
     if (scanning.includes(job.status)) return
-    if (job.status === 'interrupted' && this.index.jobs.retryAutomation(job.id)) return
+    if (job.status === 'interrupted' && job.attempts < 3) {
+      // Reconciliation may already own this library's scan slot. Keep the interrupted job linked until it can resume.
+      if (this.index.jobs.retryAutomation(job.id)) this.clearCoveredChanges()
+      return
+    }
     if (job.status !== 'completed') return this.finish(job.status === 'cancelled' ? 'cancelled' : 'failed', null, job.error)
     this.target(this.run.library_id, job.id)
     this.phase(this.settings.formats.length ? 'import' : 'preview')
