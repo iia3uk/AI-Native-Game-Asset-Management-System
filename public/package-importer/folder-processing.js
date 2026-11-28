@@ -16,7 +16,7 @@ function statusMessage(run) {
   return action + ' · ' + (run.position + 1) + ' из ' + run.total
 }
 
-export function mountFolderProcessing({ get, bridge, json, post, importOptions, refresh, openIndex, runLocked }) {
+export function mountFolderProcessing({ get, bridge, json, post, importOptions, refresh, openIndex, runLocked, refreshCleanupHistory }) {
   if (!bridge?.cleanupFolderRun || !bridge.chooseFolder) return
   const section = get('source-cleanup')
   const index = section.closest('dialog')
@@ -84,7 +84,10 @@ export function mountFolderProcessing({ get, bridge, json, post, importOptions, 
     display(run)
     try { return await bridge.cleanupFolderRun(id, action) }
     catch (error) { setStatus(error.message) }
-    finally { busy = false }
+    finally {
+      busy = false
+      if (action === 'review') refreshCleanupHistory()
+    }
   }
 
   async function poll() {

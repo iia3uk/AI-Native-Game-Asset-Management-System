@@ -6,6 +6,7 @@ import { appendManifest, assetLabel, cookedMaterialMapLabels, cookedMeshSummary,
 import { mountImportOptions } from './import-options.js'
 import { mountPackageExport } from './export.js'
 import { requestPackageCleanup } from './cleanup.js'
+import { mountCleanupHistory } from './cleanup-history.js'
 import { packageArchiveControls } from './archive.js'
 import { mountFolderProcessing } from './folder-processing.js'
 
@@ -53,6 +54,7 @@ export function mountPackageImporter({ dialog, json, post, openIndex, openLibrar
   const startAll = $('start-all')
   const queuedPlans = new Map()
   const bridge = window.assetViewerDesktop
+  const refreshCleanupHistory = mountCleanupHistory({ $, bridge, element, button })
   let timer
   let refreshVersion = 0
   let jobRows = new Map()
@@ -234,12 +236,16 @@ export function mountPackageImporter({ dialog, json, post, openIndex, openLibrar
       if (exporter) details.append(exporter.panel)
       const archiveControls = packageArchiveControls({ bridge, record, element, button })
       if (archiveControls) details.append(archiveControls)
-      if (bridge?.cleanupSource && scan?.status === 'completed' && record.result.report.packageFormat !== 'unreal-iostore') {
+      if (bridge?.cleanupSource && scan?.status === 'completed' &&
+          ['unreal-content', 'unreal-asset'].includes(record.result.report.packageFormat)) {
         const cleanup = button('Исходники в корзину…', async () => {
           if (busy) return
           busy = cleanup.disabled = true
           try { await requestPackageCleanup(bridge, record.id, cleanupStatus) }
-          finally { busy = cleanup.disabled = false }
+          finally {
+            busy = cleanup.disabled = false
+            refreshCleanupHistory()
+          }
         })
         details.append(cleanup)
       }
@@ -392,7 +398,7 @@ export function mountPackageImporter({ dialog, json, post, openIndex, openLibrar
       } catch (error) { showError(error) }
     })
   }
-  mountFolderProcessing({ get: $, bridge, json, post, importOptions, refresh, openIndex,
+  mountFolderProcessing({ get: $, bridge, json, post, importOptions, refresh, openIndex, refreshCleanupHistory,
     async runLocked(action) {
       if (busy) return
       busy = true

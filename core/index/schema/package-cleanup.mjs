@@ -14,3 +14,12 @@ export const packageCleanup = `
     interrupted INTEGER NOT NULL DEFAULT 0 CHECK (interrupted IN (0, 1))
   ) STRICT;
 `
+
+export const packageCleanupOutcomes = `
+  CREATE TABLE IF NOT EXISTS package_cleanup_outcomes (
+    operation_id TEXT NOT NULL REFERENCES package_cleanup_operations(id),
+    ordinal INTEGER NOT NULL CHECK (ordinal >= 0),
+    result TEXT NOT NULL CHECK (result IN ('moved', 'verification-failed', 'source-changed', 'recycle-failed', 'export-unverified')),
+    PRIMARY KEY (operation_id, ordinal)
+  ) STRICT;
+`

@@ -141,6 +141,16 @@ export async function verifyPackageCleanup(webContents, waitFor) {
     assert.equal(prompts.length, 2)
     assert.deepEqual(moved, [first])
 
+    const history = "document.querySelector('#package-cleanup-history')"
+    const historyRows = "document.querySelector('#package-cleanup-history-operations')"
+    await webContents.executeJavaScript(history + '.open = true')
+    await waitFor(historyRows + ".children.length === 2 && " + historyRows + ".textContent.includes('Отменена')")
+    await webContents.executeJavaScript(historyRows + ".querySelector('details').open = true")
+    await waitFor(historyRows + ".textContent.includes('Перенесён в корзину') && " +
+      historyRows + '.textContent.includes(' + JSON.stringify(first) + ')')
+    assert.equal(await webContents.executeJavaScript("window.assetViewerDesktop.cleanupHistory(0)"), null)
+    await webContents.executeJavaScript(history + '.open = false')
+
     const second = await launch('Unreal Cleanup Two')
     await review(2)
     await waitFor("document.querySelector('#package-cleanup-status').textContent.startsWith('В корзине · 1')")
@@ -236,6 +246,7 @@ export async function verifyPackageCleanup(webContents, waitFor) {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [nativeArchive] })
     await clickInUnityRow('Проверить архив…')
     await waitFor(`(${unityRow}).textContent.includes('Целостность архива подтверждена')`)
+    assert.equal(await webContents.executeJavaScript(`(${unityRow}).textContent.includes('Исходники в корзину…')`), false)
     await writeFile(nativeCopy, 'corrupt data')
     await clickInUnityRow('Проверить архив…')
     await waitFor(`(${unityRow}).textContent.includes('Исходник или архив изменился')`)

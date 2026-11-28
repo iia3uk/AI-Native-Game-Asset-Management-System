@@ -2,6 +2,8 @@ import { realpath } from 'node:fs/promises'
 import { DatabaseSync } from 'node:sqlite'
 import { dialog, ipcMain, shell } from 'electron'
 import { pathKey } from '../../core/files/asset-files.mjs'
+import { migrate } from '../../core/index/index-schema.mjs'
+import { cleanupHistory, cleanupHistoryFiles } from '../../core/packages/cleanup/history.mjs'
 import { planPackageCleanup } from '../../core/packages/cleanup/plan.mjs'
 import { recoverCleanupOperations, runCleanupOperation } from '../../core/packages/cleanup/journal.mjs'
 import { exportPackageResult } from '../../core/packages/export/publish.mjs'
@@ -42,6 +44,34 @@ export function bindPackageCleanup({ window, origin, paths, preferencesDirectory
   let busy = false
   let recovered = false
   const protectedRoots = [paths.data, paths.cache, paths.config]
+
+  ipcMain.handle('asset-viewer:cleanup-history', (event, before) => {
+    if (!trusted(event) || (before !== null && (!Number.isSafeInteger(before) || before < 1))) return null
+    return readHistory(db => cleanupHistory(db, before))
+  })
+
+  ipcMain.handle('asset-viewer:cleanup-history-files', (event, id, offset) => {
+    if (!trusted(event) || typeof id !== 'string' || !validId.test(id) ||
+        !Number.isSafeInteger(offset) || offset < 0) return null
+    return readHistory(db => cleanupHistoryFiles(db, id, offset))
+  })
+
+  function readHistory(read) {
+    const db = new DatabaseSync(paths.database, { readOnly: recovered })
+    try {
+      db.exec('PRAGMA busy_timeout=4000')
+      recover(db)
+      return read(db)
+    } finally { db.close() }
+  }
+
+  function recover(db) {
+    if (recovered) return
+    migrate(db)
+    recoverCleanupOperations(db)
+    recovered = true
+  }
+
   ipcMain.handle('asset-viewer:cleanup-source', async (event, requested) => {
     const ids = Array.isArray(requested) ? requested : [requested]
     if (!trusted(event) || !ids.length || ids.length > 500 || ids.some(id => typeof id !== 'string' || !validId.test(id))) {
@@ -122,10 +152,7 @@ export function bindPackageCleanup({ window, origin, paths, preferencesDirectory
   }
 
   async function performCleanup(db, records, signal, { sharedRoots = [], beforeTrash } = {}) {
-    if (!recovered) {
-      recoverCleanupOperations(db)
-      recovered = true
-    }
+    recover(db)
     // Settings from previous releases have no authority over a removal.
     await realpath(preferencesDirectory).then(migrateCleanupPreferences).catch(error =>
       console.error('Cleanup preference migration:', error.code ?? error.name))

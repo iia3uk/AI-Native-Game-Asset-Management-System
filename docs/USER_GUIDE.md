@@ -33,11 +33,13 @@ Enable **Хранить файлы библиотеки в общей папке
 
 When a run uses the same destination again, Asset Viewer reuses matching results after verifying reports and file hashes. The status shows how many results were reused. A standard export keeps an already modified export and creates a fresh directory for the next copy.
 
-After import, use **Оставить исходники** to finish the run, or **Проверить очистку** to review eligible originals. A completed job also offers **Исходники в корзину…**. Each eligible operation requires a fresh confirmation. The native dialog shows the eligible files and their total size.
+After import, use **Оставить исходники** to finish the run, or **Проверить очистку** to review eligible originals. A completed loose Unreal import also offers **Исходники в корзину…**. Each eligible operation requires a fresh confirmation. The native dialog shows the eligible files and their total size.
 
 Use **Приостановить** in an import job row to hold a queued package or stop the current conversion. **Продолжить** starts that package again with the same settings after it reaches **На паузе**. The app remembers one folder run per profile, including its destination and progress. After restart it continues pending work or waits at the paused package. If the app closed during cleanup, use **Проверить очистку** to review the remaining eligible files or **Оставить исходники** to finish the run. The CLI actions `jobs <job-id> --pause` and `jobs <job-id> --resume` update the same queue used by the running app.
 
 Eligible loose Unreal assets need a separate native copy with the same SHA-256 and verified dependencies and outputs. Cleanup leaves project files, containers such as UnityFS and Pak, and partial imports in place. Older compact options and saved opt-outs no longer authorize movement or removal. Use **Экспортировать в папку** in a package report to export the available native copies. The system controls whether trashed files are recoverable.
+
+Open **Журнал очистки** in the index dialog to see completed, cancelled and interrupted operations. Expand an operation to see each original path and its recorded outcome. A path with an unknown outcome shows where execution was interrupted. Older entries show the totals recorded at the time.
 
 For a completed container import, open **Архив исходников → Сохранить архив…** and choose a folder outside the source, projects and library storage. The new `Archive/Source` folder contains the original Unity Package, UnityFS, Unity serialized assets, Pak or IoStore files. IoStore copies include the TOC and all partitions used for the import. Unity copies include the recorded companion files and available checked bundle manifests.
 

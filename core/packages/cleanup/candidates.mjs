@@ -9,6 +9,7 @@ const derivatives = new Set(['fbx', 'glb', 'png', 'tga', 'tiff', 'exr', 'wav', '
 const unity = new Set(['unity-project', 'unity-upm', 'unitypackage', 'unityfs', 'unity-serialized'])
 const unreal = new Set(['unreal-project', 'unreal-content', 'unreal-asset', 'unreal-pak', 'unreal-iostore'])
 const optionalEditorUnavailable = new Set(['unreal-editor-unavailable', 'unreal-version-unavailable', 'unreal-editor-version-unsupported'])
+const resolvedDependencies = new Set(['resolved', 'guid-resolved'])
 
 export function cleanupEngine(format) {
   return unity.has(format) ? 'unity' : unreal.has(format) ? 'unreal' : null
@@ -17,8 +18,12 @@ export function cleanupEngine(format) {
 export function cleanupEligibility(format, assets, dependencies) {
   if (['unity-project', 'unity-upm', 'unreal-project'].includes(format)) return 'protected'
   if (!['unreal-content', 'unreal-asset'].includes(format)) return 'requires-archive'
-  if (!Array.isArray(dependencies) || !assets.length ||
-      dependencies.some(link => !['resolved', 'guid-resolved', 'builtin'].includes(link?.status))) return 'dependencies-missing'
+  const ids = new Set(assets.map(asset => asset?.id))
+  if (!Array.isArray(dependencies) || !assets.length || ids.size !== assets.length ||
+      ids.has(undefined) || ids.has(null) || dependencies.some(link => !ids.has(link?.source) ||
+        (link.status !== 'builtin' && (!resolvedDependencies.has(link.status) || !ids.has(link.target))))) {
+    return 'dependencies-missing'
+  }
   if (assets.some(asset => asset?.status !== 'converted' || !asset.output ||
       asset.issues?.some(issue => !optionalEditorUnavailable.has(issue)) ||
       [asset.artifact, ...(asset.exports ?? [])].some(item => item?.issues?.length || item?.status === 'failed'))) return 'partial'

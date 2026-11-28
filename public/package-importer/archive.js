@@ -12,8 +12,10 @@ export function packageArchiveControls({ bridge, record, element, button }) {
   status.className = 'notice'
   const save = button('Сохранить архив…', () => void run('save'))
   const verify = button('Проверить архив…', () => void run('verify'))
+  const protection = element('p', 'Исходный контейнер защищён от очистки. Проверка сверяет файлы архива с отпечатком импорта.')
+  protection.className = 'notice'
   toolbar.append(save, verify)
-  panel.append(element('summary', 'Архив исходников'), toolbar, status)
+  panel.append(element('summary', 'Архив исходников'), protection, toolbar, status)
   return panel
 
   async function run(action) {

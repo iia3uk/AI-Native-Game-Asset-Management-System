@@ -43,14 +43,13 @@ export async function planPackageCleanup({ imports, protectedRoots, job, source,
     verifiedCleanupFile(result.directory, 'dependencies.json', { sha256: manifest.dependenciesSha256 }, signal),
   ])
   if (docs.some(file => !file)) return { ...identity, eligibility: 'dependencies-missing', files, bytes: 0 }
-  const sourceParents = new Map()
+  const inspectedDirectories = new Map()
   for await (const candidate of cleanupCandidates(format, source, manifest, result.assets,
     job.result.report?.selectedDirectory, signal)) {
     const original = await verifiedCleanupFile(candidate.root, candidate.path, candidate, signal)
     if (!original) continue
-    const parent = dirname(original.path)
-    if (!sourceParents.has(parent)) sourceParents.set(parent, await cleanupProjectProtected(original.path, signal))
-    if (sourceParents.get(parent) || protectedPaths.some(path => inside(path, original.path))) {
+    if (protectedPaths.some(path => inside(path, original.path)) ||
+        await cleanupProjectProtected(original.path, signal, inspectedDirectories)) {
       protectedFiles++
       continue
     }
@@ -84,25 +83,27 @@ export async function trashPackageSources(plan, trash, signal, journal = {}) {
       signal.throwIfAborted()
       return false
     })
-    let moved = false
+    let outcome = 'verification-failed'
     if (allowed) {
       journal.attempting?.(file.original.path)
       signal.throwIfAborted()
       try {
+        outcome = 'source-changed'
         if (await currentOriginal(file)) {
           await trash(file.original.path)
-          moved = true
+          outcome = 'moved'
         }
       } catch {
         signal.throwIfAborted()
         if (!await currentOriginal(file)) throw new Error('Unable to confirm whether the source was moved')
+        outcome = 'recycle-failed'
       }
     }
-    if (moved) {
+    if (outcome === 'moved') {
       progress.moved++
       progress.bytes += file.original.info.size
     } else progress.skipped++
-    journal.settled?.({ ...progress })
+    journal.settled?.(file.original.path, outcome, { ...progress })
   }
   return progress
 }

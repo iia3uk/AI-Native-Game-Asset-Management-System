@@ -8,6 +8,8 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { cleanupEligibility } from '../core/packages/cleanup/candidates.mjs'
+import { migrate } from '../core/index/index-schema.mjs'
+import { cleanupHistory, cleanupHistoryFiles } from '../core/packages/cleanup/history.mjs'
 import { recoverCleanupOperations, runCleanupOperation } from '../core/packages/cleanup/journal.mjs'
 import { planPackageCleanup, trashPackageSources } from '../core/packages/cleanup/plan.mjs'
 import { packageManifestPage } from '../core/packages/manifest-page.mjs'
@@ -82,8 +84,13 @@ test('a partial package or unverified dependencies keep originals out of a clean
   const deps = join(input.job.result.directory, 'dependencies.json')
   await writeFile(deps, '{"dependencies":[]}')
   assert.equal((await planPackageCleanup(input)).eligibility, 'dependencies-missing')
-  assert.equal(cleanupEligibility('unreal-content', [{ status: 'converted', output: 'example' }],
-    [{ status: 'missing', path: '/Game/Missing' }]), 'dependencies-missing')
+  const assets = [{ id: 'one', status: 'converted', output: 'example' }, { id: 'two', status: 'converted', output: 'other' }]
+  const eligibility = links => cleanupEligibility('unreal-content', assets, links)
+  assert.equal(eligibility([{ source: 'one', status: 'missing', path: '/Game/Missing' }]), 'dependencies-missing')
+  assert.equal(eligibility([{ source: 'one', status: 'resolved', target: 'absent' }]), 'dependencies-missing')
+  assert.equal(eligibility([{ source: 'absent', status: 'guid-resolved', target: 'two' }]), 'dependencies-missing')
+  assert.equal(eligibility([{ source: 'one', status: 'resolved', target: 'two' },
+    { source: 'two', status: 'builtin' }]), 'requires-review')
   for (const name of ['Step.uasset', 'Broken.uasset']) assert.ok((await readFile(join(pack, name))).length)
 })
 
@@ -112,6 +119,19 @@ test('new project descriptors, native sidecars and directory replacement invalid
   assert.equal(called, 0)
   assert.deepEqual(await readFile(source), converted)
   assert.deepEqual(await readFile(join(saved, 'Step.uasset')), converted)
+})
+
+test('cleanup excludes only the asset that owns a new sidecar in a shared source folder', async t => {
+  const root = await testDirectory(t)
+  const pack = await looseFixture(root, ['First.uasset', 'Second.uasset'])
+  const input = await imported(root, pack)
+  const names = async () => (await planPackageCleanup(input)).files.map(file => basename(file.original.path))
+  assert.deepEqual(await names(), ['First.uasset', 'Second.uasset'])
+  const sidecar = join(pack, 'Second.m.ubulk')
+  await writeFile(sidecar, 'new companion')
+  assert.deepEqual(await names(), ['First.uasset'])
+  await rename(sidecar, join(pack, 'First.UEXP'))
+  assert.deepEqual(await names(), ['Second.uasset'])
 })
 
 test('converted Unity archive payloads do not authorize moving the archive', async t => {
@@ -156,11 +176,46 @@ test('the cleanup journal persists confirmation, partial errors and an interrupt
   assert.ok(read(partial.operationId).finished_at)
   const remaining = plan.files[1].original.path
   assert.deepEqual(await readFile(remaining), converted)
+  assert.deepEqual(cleanupHistoryFiles(db, partial.operationId).files.map(file => file.result), ['moved', 'recycle-failed'])
+  assert.equal(cleanupHistoryFiles(db, cancelled.operationId).files[0].result, 'not-attempted')
+  const rejected = await runCleanupOperation(db, { ...plan, files: plan.files.slice(1) }, {
+    signal: input.signal, confirm: async () => true, recheck: async () => [],
+    trash: () => assert.fail('An unverified export cannot authorize removal'),
+  })
+  assert.deepEqual(cleanupHistoryFiles(db, rejected.operationId).files, [{ path: remaining, result: 'export-unverified' }])
   db.prepare(`INSERT INTO package_cleanup_operations (id, engine, state, sources, planned_at, in_flight)
-    VALUES ('crashed', 'unreal', 'executing', '[]', ?, ?)`).run(new Date().toISOString(), remaining)
+    VALUES ('crashed', 'unreal', 'executing', ?, ?, ?)`).run(JSON.stringify([remaining]), new Date().toISOString(), remaining)
+  assert.equal(cleanupHistoryFiles(db, 'crashed').files[0].result, 'in-progress')
   recoverCleanupOperations(db)
   const crashed = read('crashed')
   assert.deepEqual([crashed.state, crashed.interrupted, crashed.in_flight], ['partially-completed', 1, remaining])
+  assert.deepEqual(cleanupHistoryFiles(db, 'crashed').files, [{ path: remaining, result: 'unconfirmed' }])
+  assert.deepEqual(cleanupHistory(db).operations.map(operation => operation.state),
+    ['partially-completed', 'failed', 'partially-completed', 'cancelled'])
+})
+
+test('the cleanup history migrates legacy summaries and pages operations and paths', () => {
+  const db = new DatabaseSync(':memory:')
+  try {
+    migrate(db)
+    db.exec('DROP TABLE package_cleanup_outcomes; PRAGMA user_version=17')
+    const paths = Array.from({ length: 51 }, (_, index) => 'Originals/' + index + '.uasset')
+    const operation = db.prepare(`INSERT INTO package_cleanup_operations (id, engine, state, sources, planned_at, moved)
+      VALUES (?, 'unreal', 'partially-completed', ?, ?, 1)`)
+    for (let index = 0; index < 22; index++) operation.run(String(index), JSON.stringify(paths), new Date().toISOString())
+    migrate(db)
+    const first = cleanupHistory(db)
+    assert.equal(first.operations.length, 20)
+    assert.deepEqual([first.operations[0].id, first.operations[0].total, first.operations[0].moved], ['21', 51, 1])
+    operation.run('22', '[]', new Date().toISOString())
+    assert.deepEqual(cleanupHistory(db, first.next).operations.map(row => row.id), ['1', '0'])
+    const details = cleanupHistoryFiles(db, '21')
+    assert.deepEqual(details.files, paths.slice(0, 50).map(path => ({ path, result: 'unrecorded' })))
+    assert.deepEqual(cleanupHistoryFiles(db, '21', details.next), {
+      files: [{ path: paths.at(-1), result: 'unrecorded' }], next: null,
+    })
+    assert.equal(cleanupHistoryFiles(db, 'unknown'), null)
+  } finally { db.close() }
 })
 
 test('legacy opt-outs and compact parameters cannot authorize removing native copies', async t => {
