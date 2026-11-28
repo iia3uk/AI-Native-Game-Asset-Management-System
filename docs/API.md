@@ -14,7 +14,7 @@ The server binds to IPv4 loopback. Browser writes require the current origin and
 | GET | `/api/index/jobs/:id` | Persisted status, progress, attempts, trigger and result or error. Progress counts files for scans and reports a percentage for thumbnails and imports |
 | GET | `/api/index/queue` | Paged job summaries and `nextOffset`. Filter by `type` or `state` (`active`, `paused`, `failed`, `finished`). `limit` is 1–50 |
 | GET | `/api/index/automation?library=<id>` | Rule revision, settings, next scheduled time and recent runs for a connected library |
-| POST | `/api/index/automation` | `libraryId`, `enabled`, `revision` and `settings`. Settings accept `trigger` (change or interval), `intervalMinutes` (1–10,080), `formats`, `previews`, `kind` (all, model, image) and `duplicates`. A stale revision returns 409 |
+| POST | `/api/index/automation` | `libraryId`, `enabled`, `revision` and `settings`. Trigger settings accept `trigger` (change or interval) and `intervalMinutes` (1–10,080). Import conditions accept `formats`, relative `packageFolder` and `maxPackageMiB` (1–32,768 or null). Actions accept `imports`, `exportFormats` (glb or fbx,glb), `previews`, `kind` (all, model, image) and `duplicates`. A stale revision returns 409 |
 | POST | `/api/index/automation/:libraryId/start` | Starts the saved rule on request or returns the current active run |
 | GET | `/api/index/automation/:runId` | The run's settings snapshot, current phase, scan job ID and final report |
 | GET | `/api/index/automation/:runId/jobs` | Paged linked jobs with type, status, attempts and source labels |

@@ -13,6 +13,7 @@
 - Keep similarity fingerprints tied to verified thumbnail inputs. Treat matches as inspection results and keep source cleanup in its existing confirmed workflow.
 - Run visual AI only from an explicit request. Send the verified PNG and require consent bound to that image, locale and provider for external endpoints. Keep visual reports separate from source metadata and agent tools read-only.
 - Reuse scan, import and thumbnail jobs for automation. Commit run links with queued jobs and retain source verification on retries.
+- Apply the same package eligibility filters when dispatching work and linking existing watcher jobs. Keep active rule snapshots and account for companion bytes in package size conditions.
 - Keep the processing queue workspace on the existing durable job records and actions. Use a bounded summary for job lists and open individual manifests on demand.
 - Keep AI endpoint preferences separate from launch credentials. A launch configuration takes precedence as a group. Bind remote browser confirmation to the effective provider and selected data scope.
 - Keep database diagnostics available when normal index startup fails. Run integrity checks with a read-only worker and place user-requested backups in the existing application backup directory.

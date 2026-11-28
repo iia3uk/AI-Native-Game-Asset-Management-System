@@ -10,6 +10,10 @@ export async function verifyAutomation(webContents, waitFor, screenshot) {
     const form = document.querySelector('#index-automation [data-rule]')
     form.elements.enabled.checked = true
     form.elements.trigger.value = 'interval'
+    form.elements.packageFolder.value = 'Imports/Selected'
+    form.elements.maxPackageMiB.value = '12'
+    form.elements.exportFormats.value = 'glb'
+    form.elements.imports.checked = false
     form.elements.previews.checked = false
     form.elements.trigger.dispatchEvent(new Event('input', { bubbles: true }))
     form.requestSubmit()
@@ -20,6 +24,10 @@ export async function verifyAutomation(webContents, waitFor, screenshot) {
     'Draft during automation')
   assert.match(await webContents.executeJavaScript("document.querySelector('#index-automation [data-status]').textContent"),
     /Следующий запуск/)
+  assert.deepEqual(await webContents.executeJavaScript(`(() => {
+    const form = document.querySelector('#index-automation [data-rule]')
+    return [form.elements.packageFolder.value, form.elements.maxPackageMiB.valueAsNumber, form.elements.exportFormats.value, form.elements.imports.checked]
+  })()`), ['Imports/Selected', 12, 'glb', false])
   if (screenshot) {
     await mkdir(dirname(screenshot), { recursive: true })
     await webContents.executeJavaScript(`document.querySelector('#index-automation').scrollIntoView({ block: 'start' })

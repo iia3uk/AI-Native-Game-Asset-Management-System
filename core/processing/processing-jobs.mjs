@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { basename } from 'node:path'
 import { transaction } from '../index/index-schema.mjs'
 import { IndexInputError } from '../index/index-errors.mjs'
-import { queueWatchedPackages } from './package-watch.mjs'
+import { adoptWatchedImports, hasWatchedImportCandidate, queueWatchedPackages } from './package-watch.mjs'
 
 const fields = 'id, library_id AS libraryId, type, status, priority, created_at AS createdAt, started_at AS startedAt,' +
   ' finished_at AS finishedAt, attempts, progress, result, error, trigger, cancel_requested AS cancelRequested,' +
@@ -176,10 +176,11 @@ export class ProcessingJobs {
     return running ? null : this.#enqueueScan(libraryId, -10, 'manual')
   }
 
-  automationImports(scope, ignoredPaths, attach) {
+  automationImports(scope, ignoredPaths, runId, startedAt, attach) {
     const slots = Math.min(8, importLimit - 1 - this.#importCount())
-    if (slots <= 0) return false
     const excluded = [...ignoredPaths, ...this.#db.prepare('SELECT root FROM package_output_roots').all().map(row => row.root)]
+    adoptWatchedImports(this.#db, scope, excluded, runId, startedAt)
+    if (slots <= 0) return !hasWatchedImportCandidate(this.#db, scope, excluded)
     let waiting = false
     const queued = queueWatchedPackages(this.#db, slots, excluded, (path, key, formats) => {
       if (this.#activeImport(path, key, formats, 'engineless', '')) {

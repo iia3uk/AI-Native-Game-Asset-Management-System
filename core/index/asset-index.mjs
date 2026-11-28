@@ -263,8 +263,10 @@ export class AssetIndex {
     const watchIoStore = this.#db.prepare(`SELECT 1 FROM package_watch_libraries WHERE library_id = ? AND format = 'unreal-iostore'
       UNION ALL SELECT 1 FROM automation_rules r, json_each(r.settings, '$.formats') f
         WHERE r.library_id = ? AND r.enabled = 1 AND f.value = 'unreal-iostore'
+        AND COALESCE(json_extract(r.settings, '$.imports'), 1) = 1
       UNION ALL SELECT 1 FROM automation_runs r, json_each(r.settings, '$.formats') f
-        WHERE r.library_id = ? AND r.finished_at IS NULL AND f.value = 'unreal-iostore' LIMIT 1`).get(id, id, id)
+        WHERE r.library_id = ? AND r.finished_at IS NULL AND f.value = 'unreal-iostore'
+        AND COALESCE(json_extract(r.settings, '$.imports'), 1) = 1 LIMIT 1`).get(id, id, id)
     const ioStoreFiles = new Map()
     const ioStoreTocs = []
     let hashed = 0
@@ -374,6 +376,9 @@ export class AssetIndex {
         insert.run(assetId, id, ...data, now, content(file.path))
         version.run(assetId, file.path, file.size, file.mtime, file.hash, now)
         summary.added++
+      }
+      if (present && (file.packageSource?.key ?? null) !== present.watched_key) {
+        summary.packageSourcesChanged = (summary.packageSourcesChanged ?? 0) + 1
       }
       if (file.packageSource && (file.packageSource.key !== before?.watched_key || file.packageSource.resources !== before?.watched_resources)) {
         savePackageSource.run(assetId, file.packageSource.key, file.packageSource.resources)

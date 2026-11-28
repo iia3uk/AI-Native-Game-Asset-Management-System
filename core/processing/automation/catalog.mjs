@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { transaction } from '../../index/index-schema.mjs'
 import { IndexConflictError, IndexInputError } from '../../index/index-errors.mjs'
 import { inside } from '../../files/asset-files.mjs'
-import { automationSettings, defaultAutomation, nextAutomationAt } from './rule.mjs'
+import { automationSettings, defaultAutomation, nextAutomationAt, storedAutomation } from './rule.mjs'
 import { AutomationRun } from './run.mjs'
 
 const identifier = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/
@@ -12,7 +12,7 @@ const checkId = id => {
 const iso = time => time === null ? null : new Date(time).toISOString()
 const shape = row => row && ({
   id: row.id, libraryId: row.library_id, trigger: row.trigger, phase: row.phase,
-  startedAt: iso(row.created_at), finishedAt: iso(row.finished_at), settings: JSON.parse(row.settings),
+  startedAt: iso(row.created_at), finishedAt: iso(row.finished_at), settings: storedAutomation(row.settings),
   scanJobId: row.scan_job_id, report: row.report && JSON.parse(row.report), error: row.error,
 })
 
@@ -51,7 +51,7 @@ export class AutomationCatalog {
     const runs = this.#db.prepare(`SELECT * FROM automation_runs WHERE library_id = ?
       ORDER BY (finished_at IS NULL) DESC, rowid DESC LIMIT 12`).all(id).map(shape)
     return { libraryId: id, enabled: Boolean(rule?.enabled), revision: rule?.revision ?? 0,
-      settings: rule ? JSON.parse(rule.settings) : defaultAutomation, nextAt: iso(rule?.next_at ?? null), runs }
+      settings: rule ? storedAutomation(rule.settings) : defaultAutomation, nextAt: iso(rule?.next_at ?? null), runs }
   }
 
   save(id, input, ignoredPaths = [], time = Date.now()) {
@@ -60,7 +60,7 @@ export class AutomationCatalog {
       throw new IndexInputError('Укажите состояние и версию сценария.')
     }
     const settings = automationSettings(input.settings)
-    if (settings.formats.length && (library.output_root_id ||
+    if (settings.imports && settings.formats.length && (library.output_root_id ||
         [...ignoredPaths, ...this.#index.packageStorage.paths()].some(path => inside(path, library.root)))) {
       throw new IndexInputError('Для автоимпорта выберите папку исходных пакетов.')
     }
@@ -97,7 +97,7 @@ export class AutomationCatalog {
 
   observeScan(job) {
     const { id, libraryId, result } = job
-    if (!result.added && !result.changed && !result.moved && !result.missing) return
+    if (!result.added && !result.changed && !result.moved && !result.missing && !result.packageSourcesChanged) return
     this.#db.prepare(`UPDATE automation_rules SET pending_scan_id = ? WHERE library_id = ?
       AND enabled = 1 AND json_extract(settings, '$.trigger') = 'change' AND NOT EXISTS (
         SELECT 1 FROM automation_runs WHERE library_id = ? AND finished_at IS NULL AND scan_job_id = ?
@@ -125,7 +125,8 @@ export class AutomationCatalog {
       throw new IndexInputError('Некорректная страница заданий.')
     }
     const rows = this.#db.prepare(`SELECT j.id, j.type, j.status, j.attempts, j.progress, j.error,
-      j.library_id AS libraryId, j.asset_id AS assetId, w.format, w.source_path AS source, a.name AS assetName, l.name AS library
+      j.library_id AS libraryId, j.asset_id AS assetId, w.format, w.source_path AS source,
+      j.export_formats AS exportFormats, a.name AS assetName, l.name AS library
       FROM automation_run_jobs r JOIN processing_jobs j ON j.id = r.job_id
       LEFT JOIN package_watch_imports w ON w.job_id = j.id LEFT JOIN assets a ON a.id = j.asset_id
       LEFT JOIN libraries l ON l.id = j.library_id WHERE r.run_id = ?

@@ -19,6 +19,7 @@ The current development version is `0.1.0`. Product and Beta development starts 
 
 - Schema 22 adds one saved workflow per connected library. It can run after a committed change, on a minute interval or on request. Package format and preview type are configurable. A run scans and classifies the source, imports new verified package versions, waits for their output scans, prepares previews and records job and duplicate counts.
 - Rule revisions, timers, queue links and preview cursors persist in SQLite. The UI and CLI show run history, related jobs and failed steps eligible for retry. A missed interval produces one catch-up run. Interrupted workflow scans wait for any concurrent startup scan of the same library and then resume their recorded job. Existing manual jobs and format-by-format auto-import remain available.
+- Workflows save a format list, relative import folder, combined package size limit and conversion recipe. Import, thumbnail generation and duplicate reporting can be enabled separately. A companion change updates the package fingerprint and triggers a new run. Tests cover eligible and excluded sources, restart, conversion recipe snapshots and companion-only updates.
 - The processing queue workspace shows the same durable scan, package and thumbnail jobs with type and status filters, pagination and Russian and English controls. The desktop smoke resumes a parked package from the queue and finds its completed job.
 
 ## Game projects

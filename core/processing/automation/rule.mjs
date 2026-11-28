@@ -2,21 +2,40 @@ import { IndexInputError } from '../../index/index-errors.mjs'
 import { watchedPackageFormats } from '../../packages/watch-formats.mjs'
 
 export const defaultAutomation = Object.freeze({
-  trigger: 'change', intervalMinutes: 30, formats: [], previews: true, kind: 'all', duplicates: true,
+  trigger: 'change', intervalMinutes: 30, formats: [], packageFolder: '', maxPackageMiB: null,
+  imports: true, exportFormats: 'fbx,glb', previews: true, kind: 'all', duplicates: true,
 })
+
+export const storedAutomation = json => ({ ...defaultAutomation, ...JSON.parse(json) })
+
+function relativeFolder(value) {
+  if (typeof value !== 'string' || value.length > 512 || /[\x00-\x1f\x7f:*?"<>|]/.test(value)) {
+    throw new IndexInputError('Укажите подпапку относительно библиотеки.')
+  }
+  const folder = value.trim().replaceAll('\\', '/').replace(/\/+$/, '')
+  if (value.trim().startsWith('/') || value.trim().startsWith('\\') ||
+      (folder && folder.split('/').some(part => !part.trim() || part === '.' || part === '..'))) {
+    throw new IndexInputError('Укажите подпапку относительно библиотеки.')
+  }
+  return folder
+}
 
 export function automationSettings(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     throw new IndexInputError('Укажите настройки сценария.')
   }
-  const { trigger, intervalMinutes, formats, previews, kind, duplicates } = { ...defaultAutomation, ...input }
+  const { trigger, intervalMinutes, formats, packageFolder, maxPackageMiB, imports, exportFormats, previews, kind, duplicates } =
+    { ...defaultAutomation, ...input }
   if (!['change', 'interval'].includes(trigger) || !Number.isSafeInteger(intervalMinutes) ||
       intervalMinutes < 1 || intervalMinutes > 10080 || !Array.isArray(formats) || formats.length > watchedPackageFormats.length ||
       formats.some(format => !watchedPackageFormats.includes(format)) || typeof previews !== 'boolean' ||
-      !['all', 'model', 'image'].includes(kind) || typeof duplicates !== 'boolean') {
+      !['all', 'model', 'image'].includes(kind) || typeof duplicates !== 'boolean' || typeof imports !== 'boolean' ||
+      !['glb', 'fbx,glb'].includes(exportFormats) ||
+      (maxPackageMiB !== null && (!Number.isSafeInteger(maxPackageMiB) || maxPackageMiB < 1 || maxPackageMiB > 32768))) {
     throw new IndexInputError('Некорректные настройки сценария.')
   }
-  return { trigger, intervalMinutes, formats: [...new Set(formats)].sort(), previews, kind, duplicates }
+  return { trigger, intervalMinutes, formats: [...new Set(formats)].sort(), packageFolder: relativeFolder(packageFolder),
+    maxPackageMiB, imports, exportFormats, previews, kind, duplicates }
 }
 
 export const nextAutomationAt = (settings, time) => settings.trigger === 'interval' ? time + settings.intervalMinutes * 60_000 : null

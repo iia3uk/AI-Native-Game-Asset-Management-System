@@ -1,4 +1,5 @@
 import { queueSimilarity } from '../../catalog/similarity/catalog.mjs'
+import { storedAutomation } from './rule.mjs'
 
 const scanning = ['pending', 'running']
 const types = new Set(['scan', 'package-import', 'thumbnail'])
@@ -10,7 +11,7 @@ export class AutomationRun {
     this.run = run
     this.time = time
     this.ignoredPaths = ignoredPaths
-    this.settings = JSON.parse(run.settings)
+    this.settings = storedAutomation(run.settings)
   }
 
   get id() { return this.run.id }
@@ -59,19 +60,14 @@ export class AutomationRun {
     }
     if (job.status !== 'completed') return this.finish(job.status === 'cancelled' ? 'cancelled' : 'failed', null, job.error)
     this.target(this.run.library_id, job.id)
-    this.phase(this.settings.formats.length ? 'import' : 'preview')
+    this.phase(this.settings.imports && this.settings.formats.length ? 'import' : 'preview')
   }
 
   import() {
     const { library_id: libraryId, created_at: createdAt } = this.run
-    const { formats } = this.settings
-    // A separately enabled legacy watcher may have already discovered a package during this run.
-    this.db.prepare(`INSERT OR IGNORE INTO automation_run_jobs (run_id, job_id)
-      SELECT ?, w.job_id FROM package_watch_imports w JOIN processing_jobs j ON j.id = w.job_id
-      WHERE w.library_id = ? AND w.format IN (SELECT value FROM json_each(?))
-        AND (j.created_at >= ? OR j.status IN ('pending','running'))`)
-      .run(this.id, libraryId, JSON.stringify(formats), new Date(createdAt).toISOString())
-    if (!this.index.jobs.automationImports({ libraryId, formats }, this.ignoredPaths, id => this.attach(id))) return
+    const { formats, packageFolder, maxPackageMiB, exportFormats } = this.settings
+    if (!this.index.jobs.automationImports({ libraryId, formats, packageFolder, maxPackageMiB, exportFormats },
+      this.ignoredPaths, this.id, createdAt, id => this.attach(id))) return
     if (this.wait('package-import')) return
     // Import publication already records the output scan in the same transaction as the package result.
     this.db.prepare(`INSERT OR IGNORE INTO automation_run_targets (run_id, library_id, cursor, scan_job_id)
@@ -127,7 +123,7 @@ export class AutomationRun {
       const { libraryId, enabled, status } = target
       let report = { skipped: true }
       if (enabled && status === 'completed') {
-        const coverage = this.index.similarity.coverage(libraryId)
+        const coverage = this.index.similarity.coverage(libraryId, this.settings.kind)
         const groups = this.settings.duplicates ? Object.fromEntries(['bytes', 'geometry', 'visual']
           .map(mode => [mode, this.index.similarity.groupCount(mode, libraryId)])) : {}
         report = { coverage, groups }

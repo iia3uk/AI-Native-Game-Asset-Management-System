@@ -2,44 +2,85 @@ import { join, relative } from 'node:path'
 import { inside, pathKey, portablePath } from '../files/asset-files.mjs'
 import { watchedFormatByExtension, watchedPackageRecipe } from '../packages/watch-formats.mjs'
 
+function candidates({ id, root }, formats, ignoredPaths, { packageFolder, maxPackageMiB } = {}) {
+  if (ignoredPaths.some(path => inside(path, root))) return null
+  const extensions = formats.flatMap(format => watchedPackageRecipe(format).extensions)
+  if (!extensions.length) return null
+  const excluded = ignoredPaths.filter(path => inside(root, path)).map(path => pathKey(portablePath(relative(root, path))) + '/')
+  const prefix = packageFolder && pathKey(packageFolder) + '/'
+  const filters = excluded.map(() => 'AND substr(a.path_key, 1, length(?)) <> ?')
+  const args = [id, ...extensions, ...excluded.flatMap(path => [path, path])]
+  if (prefix) {
+    filters.push('AND substr(a.path_key, 1, length(?)) = ?')
+    args.push(prefix, prefix)
+  }
+  if (maxPackageMiB != null) {
+    // IoStore includes its TOC in resources. Unity records only companions there.
+    filters.push(`AND (CASE WHEN a.ext = 'utoc' AND s.resources IS NOT NULL THEN 0 ELSE a.size END)
+      + COALESCE((SELECT sum(json_extract(value, '$.size')) FROM json_each(s.resources)), 0) <= ?`)
+    args.push(maxPackageMiB * 1024 ** 2)
+  }
+  return { args, sql: `WITH candidates AS (
+    SELECT a.rowid, a.library_id, a.path_key, a.path, a.ext,
+      CASE WHEN a.ext IN ('asset', 'assets', 'sharedassets', 'utoc') THEN s.source_key
+           WHEN a.ext IN ('bundle', 'unity3d') THEN COALESCE(s.source_key, a.hash) ELSE a.hash END AS source_key
+    FROM assets a LEFT JOIN watched_package_sources s ON s.asset_id = a.id
+    WHERE a.library_id = ? AND a.ext IN ('unitypackage', 'bundle', 'unity3d', 'pak', 'asset', 'assets', 'sharedassets', 'utoc')
+      AND a.ext IN (${extensions.map(() => '?').join(', ')}) AND a.missing_since IS NULL AND a.hash IS NOT NULL
+      ${filters.join(' ')}
+  )` }
+}
+
+const librarySql = 'SELECT id, root FROM libraries WHERE id = ? AND enabled = 1'
+const unclaimed = `c.source_key IS NOT NULL AND NOT EXISTS (
+  SELECT 1 FROM package_watch_imports w WHERE w.library_id = c.library_id AND w.path_key = c.path_key AND w.source_key = c.source_key
+)`
+
+export function hasWatchedImportCandidate(db, scope, ignoredPaths) {
+  const library = db.prepare(librarySql).get(scope.libraryId)
+  const eligible = library && candidates(library, scope.formats, ignoredPaths, scope)
+  return Boolean(eligible && db.prepare(eligible.sql + ' SELECT 1 FROM candidates c WHERE ' + unclaimed + ' LIMIT 1')
+    .get(...eligible.args))
+}
+
+export function adoptWatchedImports(db, scope, ignoredPaths, runId, startedAt) {
+  const library = db.prepare(librarySql).get(scope.libraryId)
+  const eligible = library && candidates(library, scope.formats, ignoredPaths, scope)
+  if (!eligible) return
+  db.prepare(eligible.sql + `
+    INSERT OR IGNORE INTO automation_run_jobs (run_id, job_id)
+    SELECT ?, j.id FROM candidates c JOIN package_watch_imports w
+      ON w.library_id = c.library_id AND w.path_key = c.path_key AND w.source_key = c.source_key
+    JOIN processing_jobs j ON j.id = w.job_id
+    WHERE j.export_formats = ? AND (j.created_at >= ? OR j.status IN ('pending','running'))`)
+    .run(...eligible.args, runId, scope.exportFormats, new Date(startedAt).toISOString())
+}
+
 export function queueWatchedPackages(db, slots, ignoredPaths, enqueue, scope = null) {
   if (slots <= 0) return 0
-  const libraries = scope ? db.prepare('SELECT id, root FROM libraries WHERE id = ? AND enabled = 1').all(scope.libraryId)
+  const libraries = scope ? db.prepare(librarySql).all(scope.libraryId)
     : db.prepare(`SELECT DISTINCT l.id, l.root FROM libraries l JOIN package_watch_libraries w ON w.library_id = l.id
       WHERE l.enabled = 1 ORDER BY l.id`).all()
   const settings = db.prepare('SELECT format FROM package_watch_libraries WHERE library_id = ?')
   const remember = db.prepare(`INSERT INTO package_watch_imports (library_id, path_key, source_path, source_key, job_id, format)
     VALUES (?, ?, ?, ?, ?, ?)`)
   let queued = 0
-  for (const { id, root } of libraries) {
-    if (ignoredPaths.some(path => inside(path, root))) continue
+  for (const library of libraries) {
+    const { id, root } = library
     const formats = scope?.formats ?? settings.all(id).map(row => row.format)
-    const extensions = formats.flatMap(format => watchedPackageRecipe(format).extensions)
-    if (!extensions.length) continue
-    const prefixes = ignoredPaths.filter(path => inside(root, path)).map(path => pathKey(portablePath(relative(root, path))) + '/')
-    const exclusions = prefixes.map(() => ' AND substr(a.path_key, 1, length(?)) <> ?').join('')
-    const find = db.prepare(`WITH candidates AS (
-      SELECT a.rowid, a.library_id, a.path_key, a.path, a.ext,
-        CASE WHEN a.ext IN ('asset', 'assets', 'sharedassets', 'utoc') THEN s.source_key
-             WHEN a.ext IN ('bundle', 'unity3d') THEN COALESCE(s.source_key, a.hash) ELSE a.hash END AS source_key
-      FROM assets a LEFT JOIN watched_package_sources s ON s.asset_id = a.id
-      WHERE a.library_id = ? AND a.ext IN ('unitypackage', 'bundle', 'unity3d', 'pak', 'asset', 'assets', 'sharedassets', 'utoc')
-        AND a.ext IN (${extensions.map(() => '?').join(', ')}) AND a.missing_since IS NULL AND a.hash IS NOT NULL
-        AND a.rowid > ?${exclusions}
-    )
-    SELECT c.rowid, c.path_key AS pathKey, c.path, c.source_key AS sourceKey, c.ext FROM candidates c
-    WHERE c.source_key IS NOT NULL AND NOT EXISTS (
-      SELECT 1 FROM package_watch_imports w WHERE w.library_id = c.library_id AND w.path_key = c.path_key AND w.source_key = c.source_key
-    ) ORDER BY c.rowid LIMIT ?`)
-    const exclusionsArgs = prefixes.flatMap(prefix => [prefix, prefix])
+    const eligible = candidates(library, formats, ignoredPaths, scope ?? undefined)
+    if (!eligible) continue
+    const find = db.prepare(eligible.sql + `
+      SELECT c.rowid, c.path_key AS pathKey, c.path, c.source_key AS sourceKey, c.ext FROM candidates c
+      WHERE c.rowid > ? AND ${unclaimed} ORDER BY c.rowid LIMIT ?`)
     let cursor = 0
     while (queued < slots) {
-      const candidates = find.all(id, ...extensions, cursor, ...exclusionsArgs, slots - queued)
-      if (!candidates.length) break
-      for (const candidate of candidates) {
+      const page = find.all(...eligible.args, cursor, slots - queued)
+      if (!page.length) break
+      for (const candidate of page) {
         cursor = candidate.rowid
         const format = watchedFormatByExtension.get(candidate.ext)
-        const job = enqueue(join(root, candidate.path), candidate.sourceKey, watchedPackageRecipe(format).formats)
+        const job = enqueue(join(root, candidate.path), candidate.sourceKey, scope?.exportFormats ?? watchedPackageRecipe(format).formats)
         if (!job) continue
         remember.run(id, candidate.pathKey, candidate.path, candidate.sourceKey, job.id, format)
         queued++

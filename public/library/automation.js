@@ -1,3 +1,5 @@
+import { automationForm } from './automation/form.js'
+
 const endpoint = '/api/index/automation'
 const phases = {
   scan: 'Сканирование', import: 'Импорт пакетов', preview: 'Индексация результатов и миниатюры',
@@ -24,7 +26,7 @@ function fill(list, lines) {
 export function mountAutomation(panel, { json, post, library, dialog, onSaved }) {
   const $ = name => panel.querySelector('[data-' + name + ']')
   const form = $('rule')
-  const fields = form.elements
+  const ruleForm = automationForm(form)
   let id
   let state
   let request = 0
@@ -37,22 +39,9 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
   const visible = () => dialog.open && panel.open
   const currentRun = () => state?.runs.find(run => run.id === $('runs').value)
 
-  function toggleFields() {
-    $('interval').hidden = fields.trigger.value !== 'interval'
-    fields.kind.disabled = !fields.previews.checked
-  }
-
   function setForm() {
-    const { settings } = state
     draftRevision = state.revision
-    fields.enabled.checked = state.enabled
-    fields.trigger.value = settings.trigger
-    fields.interval.value = settings.intervalMinutes
-    fields.previews.checked = settings.previews
-    fields.kind.value = settings.kind
-    fields.duplicates.checked = settings.duplicates
-    for (const option of fields.format) option.checked = settings.formats.includes(option.value)
-    toggleFields()
+    ruleForm.set(state)
   }
 
   function renderRun() {
@@ -64,6 +53,7 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
     const report = run?.report
     fill($('report'), report ? [
       'Файлов в исходной библиотеке: ' + fmt.format(report.scan.assets),
+      ...(report.scan.packageSourcesChanged ? ['Изменившиеся составные пакеты: ' + fmt.format(report.scan.packageSourcesChanged)] : []),
       'Проверено библиотек: ' + fmt.format(report.libraries - report.skipped),
       'Подготовлено для поиска похожих: ' + fmt.format(report.previews.indexed) + ' из ' + fmt.format(report.previews.eligible),
       ...report.jobs.map(job => jobTypes[job.type] + ' · ' + jobStatuses[job.status] + ' · ' + fmt.format(job.count)),
@@ -114,7 +104,8 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
       const page = await json(endpoint + '/' + run.id + '/jobs?offset=' + offset)
       if (revision !== jobRequest || currentRun()?.id !== run.id) return
       fill($('jobs'), page.jobs.map(job => [
-        jobTypes[job.type], job.source || job.assetName || job.library, job.format, jobStatuses[job.status], job.error,
+        jobTypes[job.type], job.source || job.assetName || job.library, job.format, job.exportFormats?.toUpperCase(),
+        jobStatuses[job.status], job.error,
       ].filter(Boolean).join(' · ')))
       $('prior').hidden = offset === 0
       $('next').hidden = page.nextOffset === null
@@ -149,15 +140,11 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
     }
   }
 
-  form.addEventListener('input', () => { dirty = true; $('start').disabled = true; toggleFields() })
+  form.addEventListener('input', () => { dirty = true; $('start').disabled = true; ruleForm.toggle() })
   form.addEventListener('submit', event => {
     event.preventDefault()
     if (!state) return
-    const payload = { libraryId: id, enabled: fields.enabled.checked, revision: draftRevision, settings: {
-      trigger: fields.trigger.value, intervalMinutes: fields.interval.valueAsNumber,
-      formats: [...fields.format].filter(option => option.checked).map(option => option.value),
-      previews: fields.previews.checked, kind: fields.kind.value, duplicates: fields.duplicates.checked,
-    } }
+    const payload = { libraryId: id, revision: draftRevision, ...ruleForm.get() }
     void write(async () => { await json(endpoint, post(payload)); await onSaved() })
   })
   for (const action of ['start', 'retry', 'cancel']) {

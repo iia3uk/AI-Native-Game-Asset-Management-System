@@ -76,10 +76,11 @@ export class SimilarityRecords {
       .get(plan.id, plan.key, pathKey(plan.path))?.image_sha256
   }
 
-  coverage(libraryId) {
+  coverage(libraryId, kind = 'all') {
     const { where, args } = scope({ libraryId })
     return this.#db.prepare(`SELECT count(*) AS total, count(s.asset_id) AS indexed FROM ${assets}
-      LEFT JOIN asset_similarity s ON ${current} WHERE ${where} AND ${eligible}`).get(...args)
+      LEFT JOIN asset_similarity s ON ${current} WHERE ${where} AND ${eligible}
+      AND (? = 'all' OR a.kind = ?)`).get(...args, kind, kind)
   }
 
   batch(libraryId, after, limit, kind = 'all') {

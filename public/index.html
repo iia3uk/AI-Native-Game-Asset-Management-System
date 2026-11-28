@@ -423,18 +423,21 @@
       <summary>Автоматизация</summary>
       <p data-status class="notice" role="status"></p>
       <form data-rule hidden>
-        <div class="index-toolbar">
-          <label><input type="checkbox" name="enabled"> Запускать автоматически</label>
-          <label>Триггер
-            <select name="trigger">
-              <option value="change">При изменении файлов</option>
-              <option value="interval">По расписанию</option>
-            </select>
-          </label>
-          <label data-interval hidden>Интервал, мин <input type="number" name="interval" min="1" max="10080" value="30"></label>
-        </div>
         <fieldset>
-          <legend>Форматы для автоимпорта</legend>
+          <legend>Триггер</legend>
+          <div class="index-toolbar">
+            <label><input type="checkbox" name="enabled"> Запускать автоматически</label>
+            <label>Когда
+              <select name="trigger">
+                <option value="change">При изменении файлов</option>
+                <option value="interval">По расписанию</option>
+              </select>
+            </label>
+            <label data-interval hidden>Интервал, мин <input type="number" name="interval" min="1" max="10080" value="30"></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Условия импорта</legend>
           <div class="index-toolbar">
             <label><input type="checkbox" name="format" value="unitypackage"> .unitypackage</label>
             <label><input type="checkbox" name="format" value="unityfs"> UnityFS</label>
@@ -442,18 +445,38 @@
             <label><input type="checkbox" name="format" value="unreal-pak"> Unreal Pak</label>
             <label><input type="checkbox" name="format" value="unreal-iostore"> Unreal IoStore</label>
           </div>
+          <div class="index-toolbar automation-conditions">
+            <label>Подпапка
+              <input name="packageFolder" maxlength="512" placeholder="Вся библиотека" autocomplete="off">
+            </label>
+            <label>Макс. размер, МиБ
+              <input type="number" name="maxPackageMiB" min="1" max="32768" placeholder="Любой">
+            </label>
+          </div>
         </fieldset>
-        <div class="index-toolbar">
-          <label><input type="checkbox" name="previews" checked> Миниатюры и визуальное сравнение</label>
-          <label>Тип
-            <select name="kind">
-              <option value="all">Все поддерживаемые</option>
-              <option value="model">Модели</option>
-              <option value="image">Текстуры</option>
-            </select>
-          </label>
-          <label><input type="checkbox" name="duplicates" checked> Дубликаты в отчёте</label>
-        </div>
+        <fieldset>
+          <legend>Действия после индексации</legend>
+          <div class="index-toolbar">
+            <label><input type="checkbox" name="imports" checked> Импортировать пакеты</label>
+            <label>Конвертация моделей
+              <select name="exportFormats">
+                <option value="glb">GLB</option>
+                <option value="fbx,glb">GLB и FBX через Blender</option>
+              </select>
+            </label>
+          </div>
+          <div class="index-toolbar">
+            <label><input type="checkbox" name="previews" checked> Миниатюры</label>
+            <label>Тип
+              <select name="kind">
+                <option value="all">Все поддерживаемые</option>
+                <option value="model">Модели</option>
+                <option value="image">Текстуры</option>
+              </select>
+            </label>
+            <label><input type="checkbox" name="duplicates" checked> Дубликаты в отчёте</label>
+          </div>
+        </fieldset>
         <div class="index-toolbar">
           <button class="control primary-control" type="submit">Сохранить сценарий</button>
           <button class="control" type="button" data-start disabled>Запустить сейчас</button>

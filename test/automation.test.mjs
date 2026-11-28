@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -32,12 +33,17 @@ async function settled(read, accept, ms = 16_000) {
 test('a change rule resumes after restart, imports a scoped package and prepares reports for its source and output', { timeout: 40_000 }, async t => {
   const directory = await testDirectory(t)
   const root = join(directory, 'incoming')
-  await mkdir(root)
-  const source = join(root, 'drop.unitypackage')
+  const selected = join(root, 'Selected', 'Nested')
+  const sibling = join(root, 'Selected-old')
+  await Promise.all([mkdir(selected, { recursive: true }), mkdir(sibling, { recursive: true })])
+  const source = join(selected, 'drop.unitypackage')
   await writeUnityFixture(source, unityEntries('1'.repeat(32), 'Assets/imported.png', texture))
   const original = await readFile(source)
+  await writeUnityFixture(join(sibling, 'unselected.unitypackage'), unityEntries('2'.repeat(32), 'Assets/unselected.png', texture))
+  await writeUnityFixture(join(selected, 'oversized.unitypackage'),
+    unityEntries('3'.repeat(32), 'Assets/oversized.png', randomBytes(1024 ** 2 + 1)))
   const unreal = makePak([{ path: 'Audio/automation-tone.wav', content: wavTone() }])
-  const pak = join(root, 'Unreal.pak')
+  const pak = join(root, 'Selected', 'Unreal.pak')
   await writeFile(pak, unreal)
   await Promise.all(['copy-a.obj', 'copy-b.obj'].map(name => writeFile(join(root, name), fixtureModel)))
 
@@ -51,13 +57,16 @@ test('a change rule resumes after restart, imports a scoped package and prepares
     const { library } = await (await app.post('/api/index/libraries', { path: root })).json()
     const status = () => request(route + '?library=' + library.id)
     const input = { libraryId: library.id, enabled: true, revision: 0,
-      settings: { trigger: 'change', formats: ['unitypackage', 'unreal-pak'], previews: true, duplicates: true } }
+      settings: { trigger: 'change', formats: ['unitypackage', 'unreal-pak'], previews: true, duplicates: true,
+        packageFolder: 'Selected/', maxPackageMiB: 1, exportFormats: 'glb' } }
     assert.equal((await app.post(route, input, { Origin: 'https://example.invalid' })).status, 403)
     assert.equal((await app.post(route, { ...input, settings: { formats: ['anything'] } })).status, 400)
+    assert.equal((await app.post(route, { ...input, settings: { packageFolder: 'Selected/../other' } })).status, 400)
     const configured = await app.post(route, input)
     assert.equal(configured.status, 200, await configured.clone().text())
     const { runs: [initial] } = await configured.json()
     assert.equal(initial.phase, 'scan')
+    assert.equal(initial.settings.packageFolder, 'Selected')
     assert.equal((await app.post(route, input)).status, 409)
     await app.close()
     app = await startServer(directory)
@@ -71,7 +80,11 @@ test('a change rule resumes after restart, imports a scoped package and prepares
     assert.equal(ready.run.report.previews.indexed, ready.run.report.previews.eligible)
     assert.equal(ready.run.report.libraries, 3)
     const { jobs } = await request(route + '/' + initial.id + '/jobs')
-    assert.deepEqual(jobs.filter(job => job.type === 'package-import').map(job => job.format).sort(), ['unitypackage', 'unreal-pak'])
+    const imports = jobs.filter(job => job.type === 'package-import')
+    assert.deepEqual(imports.map(job => [job.source, job.format, job.exportFormats]).sort(), [
+      ['Selected/Nested/drop.unitypackage', 'unitypackage', 'glb'],
+      ['Selected/Unreal.pak', 'unreal-pak', 'glb'],
+    ])
     assert.equal(jobs.filter(job => job.type === 'thumbnail').length, ready.run.report.previews.indexed)
     assert.ok(jobs.every(job => job.status === 'completed'))
     const { assets: [imported] } = await request('/api/index/search?q=imported.png')
@@ -79,6 +92,8 @@ test('a change rule resumes after restart, imports a scoped package and prepares
     assert.notEqual(imported.libraryId, library.id)
     const { assets: [audio] } = await request('/api/index/search?q=automation-tone.wav')
     assert.equal(audio.classification.type, 'audio')
+    assert.deepEqual((await request('/api/index/search?q=unselected.png')).assets, [])
+    assert.deepEqual((await request('/api/index/search?q=oversized.png')).assets, [])
     assert.deepEqual(await readFile(pak), unreal)
     assert.deepEqual(await readFile(source), original)
     const forbidden = await app.post(route, { ...input, revision: 0, libraryId: imported.libraryId })
@@ -95,6 +110,95 @@ test('a change rule resumes after restart, imports a scoped package and prepares
     assert.deepEqual(await readFile(source), original)
   } finally {
     await app.close()
+  }
+})
+
+test('standalone Unity companion changes start a new run and count toward the package limit', async t => {
+  const directory = await testDirectory(t)
+  const source = Buffer.alloc(128)
+  source.writeUInt32BE(22, 8)
+  source.writeUInt32BE(24, 20)
+  source.writeBigUInt64BE(128n, 24)
+  source.writeBigUInt64BE(80n, 32)
+  source.write('6000.3.10f1', 48, 'ascii')
+  const main = join(directory, 'level.assets')
+  const companion = main + '.resS'
+  await writeFile(main, source)
+  await writeFile(companion, Buffer.alloc(1024 ** 2))
+  const index = await AssetIndex.open(':memory:')
+  const worker = new ProcessingWorker(index, { pollMs: 10 })
+  try {
+    const { id } = await index.connect(directory)
+    const { runs: [initial] } = index.automations.save(id, { enabled: true, revision: 0, settings: {
+      formats: ['unity-serialized'], maxPackageMiB: 1, exportFormats: 'glb', previews: false, duplicates: false,
+    } })
+    index.automations.tick()
+    const originalScan = index.automations.get(initial.id).scanJobId
+    assert.equal((await worker.wait(originalScan, AbortSignal.timeout(5000))).status, 'completed')
+    for (let i = 0; i < 5; i++) index.automations.tick()
+    assert.equal(index.automations.get(initial.id).phase, 'complete')
+    assert.deepEqual(index.jobs.list({ type: 'package-import' }), [])
+
+    await writeFile(companion, Buffer.from('changed companion'))
+    const job = index.jobs.enqueue(id)
+    const finished = await worker.wait(job.id, AbortSignal.timeout(5000))
+    assert.equal(finished.result.assets, 1)
+    assert.equal(finished.result.changed, 0)
+    assert.equal(finished.result.packageSourcesChanged, 1)
+    index.automations.tick()
+    const [change] = index.automations.status(id).runs
+    assert.equal(change.trigger, 'change')
+    assert.equal(change.scanJobId, job.id)
+    index.automations.tick()
+    const [pending] = index.jobs.list({ type: 'package-import' })
+    assert.deepEqual(pending.exportFormats, ['glb'])
+    assert.equal(pending.packageName, 'level.assets')
+    assert.deepEqual(await readFile(main), source)
+  } finally {
+    await worker.stop()
+    await index.close()
+  }
+})
+
+test('an active run retains its conditions and adopts only matching legacy watch jobs', async t => {
+  const root = await testDirectory(t)
+  for (const name of ['selected', 'elsewhere']) {
+    const folder = join(root, name)
+    await mkdir(folder)
+    await writeUnityFixture(join(folder, name + '.unitypackage'))
+  }
+  const index = await AssetIndex.open(':memory:')
+  const worker = new ProcessingWorker(index, { pollMs: 10 })
+  try {
+    const { id } = await index.connect(root)
+    index.setPackageWatching(id, true, [], 'unitypackage')
+    const settings = { formats: ['unitypackage'], previews: false, packageFolder: 'selected' }
+    const { runs: [initial] } = index.automations.save(id, { enabled: true, revision: 0, settings })
+    index.automations.save(id, { enabled: true, revision: 1,
+      settings: { ...settings, packageFolder: 'elsewhere', exportFormats: 'glb' } })
+    const scan = async run => {
+      index.automations.tick()
+      const { scanJobId } = index.automations.get(run.id)
+      assert.equal((await worker.wait(scanJobId, AbortSignal.timeout(5000))).status, 'completed')
+    }
+    await scan(initial)
+    assert.equal(index.jobs.refillWatchedImports([]), 2)
+    index.automations.tick()
+    index.automations.tick()
+    const linked = run => index.automations.jobs(run.id).jobs.filter(job => job.type === 'package-import')
+    assert.deepEqual(linked(initial).map(job => [job.source, job.exportFormats]),
+      [['selected/selected.unitypackage', 'fbx,glb']])
+    assert.equal(index.automations.get(initial.id).phase, 'import')
+    index.automations.cancel(initial.id)
+    const latest = index.automations.start(id)
+    await scan(latest)
+    for (let i = 0; i < 5; i++) index.automations.tick()
+    assert.deepEqual(linked(latest), [])
+    assert.equal(index.automations.get(latest.id).phase, 'complete')
+    assert.equal(index.jobs.list({ type: 'package-import' }).length, 2)
+  } finally {
+    await worker.stop()
+    await index.close()
   }
 })
 
@@ -116,11 +220,21 @@ test('a persisted interval coalesces downtime and an explicit retry keeps the sa
   const jobId = index.automations.get(initial.id).scanJobId
   await index.close()
 
+  const old = new DatabaseSync(database)
+  try {
+    for (const table of ['automation_rules', 'automation_runs']) {
+      old.exec(`UPDATE ${table} SET settings = json_remove(settings, '$.packageFolder', '$.maxPackageMiB', '$.imports', '$.exportFormats')`)
+    }
+  } finally {
+    old.close()
+  }
   index = await AssetIndex.open(database)
   const raw = new DatabaseSync(database)
   let scanWorker
   try {
     assert.equal(index.automations.get(initial.id).scanJobId, jobId)
+    assert.equal(index.automations.get(initial.id).settings.imports, true)
+    assert.equal(index.automations.status(id).settings.exportFormats, 'fbx,glb')
     assert.equal(index.jobs.claim('lost-process', 'scan', jobId).id, jobId)
     raw.prepare('UPDATE processing_jobs SET lease_until = 0 WHERE id = ?').run(jobId)
     assert.equal(index.jobs.claim('reconcile', 'scan', jobId), null)

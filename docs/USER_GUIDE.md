@@ -94,11 +94,15 @@ The build command handles one page. When it returns `nextCursor`, use that value
 
 ### Automate a library
 
-Select a connected library under **Индекс** and open **Автоматизация**. Choose **При изменении файлов** or **По расписанию**. You can select package formats for engine-free import, generate previews for models or textures and add duplicate counts to the report. Save the workflow with **Запускать автоматически** checked to start its initial run. **Запустить сейчас** runs any saved workflow on request.
+Select a connected library under **Индекс** and open **Автоматизация**. Choose **При изменении файлов** or **По расписанию** under **Триггер**. Under **Условия импорта**, select package formats and optionally a relative subfolder such as `Incoming/Reviewed` and a maximum package size in MiB. The subfolder includes its descendants. The size includes recorded companions such as Unity resource files and IoStore partitions.
+
+Under **Действия после индексации**, choose whether to import, request GLB or also FBX through Blender, generate previews, and count duplicate groups. The import conditions apply to package selection. The scan still catalogs the connected library. Save the workflow with **Запускать автоматически** checked to start its initial run. **Запустить сейчас** runs any saved workflow on request.
 
 Each run scans and indexes the source library. Selected new packages use the existing managed import, material reconstruction and GLB/FBX conversion paths where supported. The run then indexes the results, prepares the requested previews and records work and duplicate counts for the source and output libraries. The report totals groups computed within each library. The files in the source library remain in place.
 
 The app or local server processes schedules while it is running. Reopening the app resumes unfinished workflow steps and processes one missed interval. The history shows linked jobs, failed items and their messages. **Повторить ошибки** reuses the records of eligible failed jobs. **Остановить запуск** stops adding work from that run. Queued jobs have their own controls. Clear **Запускать автоматически** and save to turn off future automatic runs.
+
+An active run retains the settings it started with. If the separate automatic package toggles are enabled, they continue to use their own format selection and default conversion settings. Both paths record the processed package version in the same ledger. Use manual import to process an existing version with a different conversion recipe.
 
 ```sh
 npm run cli -- automation-status <library-id> --json

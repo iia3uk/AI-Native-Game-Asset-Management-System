@@ -55,6 +55,7 @@ export default async function verifyPackagedViewer({ appOutDir, electronPlatform
     'core/packages/unity/material-outputs.mjs',
     'public/library/index-thumbnail.js',
     'public/library/preview-intelligence.js',
+    'public/library/automation/form.js',
     'public/processing-queue/index.js',
     'public/processing-queue/rows.js',
     'public/processing-queue/labels.js',

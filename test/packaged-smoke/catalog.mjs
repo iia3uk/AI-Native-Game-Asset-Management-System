@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { promisify } from 'node:util'
 import { startServer, testDirectory } from '../server-fixture.mjs'
+import { fixtureTexture, unityEntries, writeUnityFixture } from '../fixtures/unitypackage.mjs'
 
 const execute = promisify(execFile)
 const release = resolve(process.env.ASSET_VIEWER_TEST_PACKAGED_DIR || 'release/win-unpacked')
@@ -59,11 +60,23 @@ test('the packaged app classifies an indexed file and searches offline in Russia
   assert.equal(duplicates.groups[0].count, 2)
   const similar = await query('similar', assets[0].id, '--library', id)
   assert.deepEqual(similar.matches.map(match => [match.name, match.sameGeometry]), [['ShiftedPine.obj', true]])
+  const incoming = join(library, 'Selected')
+  await mkdir(incoming)
+  await writeUnityFixture(join(incoming, 'allowed.unitypackage'),
+    unityEntries('1'.repeat(32), 'Assets/selected-texture.png', fixtureTexture))
+  await writeUnityFixture(join(library, 'ignored.unitypackage'),
+    unityEntries('2'.repeat(32), 'Assets/ignored-texture.png', fixtureTexture))
   await query('automation-set', id, '--set-json', JSON.stringify({ enabled: false, revision: 0,
-    settings: { previews: false, duplicates: true } }))
+    settings: { formats: ['unitypackage'], packageFolder: 'Selected', maxPackageMiB: 1,
+      exportFormats: 'glb', previews: false, duplicates: true } }))
   const run = await query('automation-run', id)
   assert.equal(run.phase, 'complete')
   assert.equal(run.report.duplicates.geometry, 1)
+  const { jobs: workflowJobs } = await query('automation-jobs', run.id)
+  assert.deepEqual(workflowJobs.filter(job => job.type === 'package-import').map(job => [job.source, job.exportFormats]),
+    [['Selected/allowed.unitypackage', 'glb']])
+  assert.equal((await query('search', 'selected-texture.png')).assets[0].classification.type, 'texture')
+  assert.deepEqual((await query('search', 'ignored-texture.png')).assets, [])
   const project = await query('project-save', '--set-json', JSON.stringify({
     name: 'Pine lakeside game', brief: 'Нужны сосны', engine: 'defold', platform: 'Desktop', libraryIds: [id],
     limits: { maxTriangles: 1 },
