@@ -17,6 +17,11 @@ export function buildLargeAtlasFixture(root, editor) {
   return buildFixture(root, editor, ['BuildAtlas.cs'], 'AssetViewerAtlasFixture.BuildLarge', 'Atlas/large-atlas.bundle')
 }
 
+export function buildSpecularFixture(root, editor) {
+  return buildFixture(root, editor, ['BuildMaterials.cs', 'BuildPbrMaterials.cs', 'BuildSpecularMaterials.cs'],
+    'AssetViewerSpecularFixture.Build', 'specular.bundle')
+}
+
 async function buildFixture(root, editor, files, entry, output) {
   const project = join(root, 'BundleProject')
   for (const directory of ['Assets/Editor', 'Packages', 'ProjectSettings']) {

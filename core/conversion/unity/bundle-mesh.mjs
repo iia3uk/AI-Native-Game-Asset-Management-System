@@ -35,6 +35,8 @@ async function exportFbx(artifact, relative, stage, store, options, { materials,
     const issues = ['fbx-occlusion-unsupported', 'fbx-texture-sampling', 'fbx-material-channel-unavailable', 'fbx-animation-sampling-unsupported']
       .filter(issue => Array.isArray(conversion.issues) && conversion.issues.includes(issue))
     if (materials?.alphaCutout) issues.push('fbx-alpha-cutoff')
+    if (materials?.alphaBlend) issues.push('fbx-alpha-blend-model')
+    if (materials?.specular) issues.push('fbx-specular-model')
     return await store.save(relative, file, { format, status: 'converted', method: 'blender', converterVersion: conversion.version,
       ...(issues.length && { issues }) })
   } finally {

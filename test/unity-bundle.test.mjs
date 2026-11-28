@@ -140,8 +140,14 @@ test('UnityFS validates decoder reports and rejects non-bundle sources without t
   const pbr = { ...material, keywords: ['_EMISSION'], emissionColor: [2, .5, .25, 1],
     mainTransform: { scale: [1, 2], offset: [.25, 0] } }
   assert.deepEqual(bundleResult({ ...report, assets: [row, { ...paint, material: pbr }] }, false).assets[1].material, pbr)
+  const specular = { ...pbr, profile: 'standard-specular', shader: { fileId: 1, pathId: '45' },
+    shaderName: 'Standard (Specular setup)', specularColor: [.2, .3, .4, 1], keywords: ['_SPECGLOSSMAP', 'AUTHORED_KEYWORD'],
+    inactiveKeywords: ['FORMER_SHADER_KEYWORD'] }
+  assert.deepEqual(bundleResult({ ...report, assets: [row, { ...paint, material: specular }] }, false).assets[1].material, specular)
   for (const bad of [{ ...material, shader: null }, { ...material, textures: [binding, binding] },
-    { ...pbr, keywords: ['_EMISSION', '_EMISSION'] }, { ...pbr, keywords: ['unexpected'] },
+    { ...pbr, keywords: ['_EMISSION', '_EMISSION'] }, { ...pbr, keywords: ['unexpected keyword'] },
+    { ...pbr, inactiveKeywords: [42] }, { ...specular, shaderName: 'Custom/Fade' },
+    { ...specular, specularColor: [0, 0, 0] },
     { ...pbr, emissionColor: [Infinity, 0, 1, 1] }, { ...pbr, mainTransform: { scale: [], offset: [1, 0] } },
     { ...material, textures: [{ ...binding, texture: { fileId: -1, pathId: '42' } }] },
     { ...material, textures: [{ ...binding, texture: { fileId: 0, pathId: '9223372036854775808' } }] }]) {

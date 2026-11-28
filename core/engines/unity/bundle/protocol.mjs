@@ -7,7 +7,7 @@ import { maximumBundleOutput } from './budget.mjs'
 const issuePattern = /^unity-bundle-[a-z0-9-]{1,64}$/
 const versionPattern = /^\d{1,4}\.\d{1,3}\.\d{1,4}[abfp]\d{1,4}$/
 const pathIdPattern = /^-?\d{1,19}$/
-export const bundleDecoderRevision = 15
+export const bundleDecoderRevision = 16
 const maximumDimension = 8192
 const pixelDimension = value => Number.isInteger(value) && value >= 1 && value <= maximumDimension
 const validCount = (value, max) => Number.isSafeInteger(value) && value > 0 && value <= max
@@ -74,7 +74,8 @@ export function bundleResult(report, inspectOnly, serialized = false, dependency
         status !== (inspectOnly ? 'available' : 'decoded')) return null
     if (classId === 21 && asset.format === 'material' && output === null) {
       const material = materialSource(asset.material)
-      if (!material || (materialBudget -= material.textures.length + 1) < 0) return null
+      if (!material || (materialBudget -= material.textures.length + 1 +
+          (material.keywords?.length ?? 0) + (material.inactiveKeywords?.length ?? 0)) < 0) return null
       assets.push({ ...row, name, material, format: 'json' })
       continue
     }

@@ -4,6 +4,7 @@ import { bundleGlbParts } from '../bundle-glb-parts.mjs'
 import { bundleImages } from './bundle-image.mjs'
 import { bundleTarget } from './bundle-material.mjs'
 import { standardPreview } from './standard-preview.mjs'
+import { standardSurface } from './standard-surface.mjs'
 
 export async function applyBundleMaterials(file, entry, output, objects, budget, signal) {
   const bindings = entry.meshMaterials
@@ -24,9 +25,13 @@ export async function applyBundleMaterials(file, entry, output, objects, budget,
     signal?.throwIfAborted()
     const source = bundleTarget(objects, bindings.rendererMember ?? entry.member, reference, 21)
     const material = source?.material
-    const mode = material?.numbers._Mode ?? 0
-    if (material?.profile !== 'standard' || (mode !== 0 && mode !== 1)) {
+    if (material?.profile !== 'standard' && material?.profile !== 'standard-specular') {
       issues.add(!source ? 'material-reference-missing' : 'unsupported-shader-or-alpha')
+      continue
+    }
+    const surface = standardSurface(material)
+    if (!surface.alphaMode) {
+      issues.add(surface.issue)
       continue
     }
     const primitive = primitives[index]
@@ -34,7 +39,7 @@ export async function applyBundleMaterials(file, entry, output, objects, budget,
     const tangent = primitive.attributes?.TANGENT !== undefined && primitive.attributes?.NORMAL !== undefined
     const key = source.id + ':' + uv + ':' + tangent
     if (!materials.has(key)) {
-      const material = await standardPreview(source, primitive, { output, objects, images, extensions, signal })
+      const material = await standardPreview(source, primitive, surface, { output, objects, images, extensions, signal })
       for (const issue of material.issues) issues.add(issue)
       for (const channel of material.channels) channels.add(channel)
       materials.set(key, gltfMaterials.length)
@@ -56,5 +61,7 @@ export async function applyBundleMaterials(file, entry, output, objects, budget,
   return {
     status: issues.size ? 'partial' : 'bound', issues: [...issues], channels: [...channels],
     alphaCutout: gltfMaterials.some(material => material.alphaMode === 'MASK'),
+    alphaBlend: gltfMaterials.some(material => material.alphaMode === 'BLEND'),
+    specular: gltfMaterials.some(material => material.extensions?.KHR_materials_specular),
   }
 }

@@ -35,10 +35,12 @@ export function unityMaterialSlot(profile, property, numbers, keywords) {
       default: return []
     }
   }
-  const specularWorkflow = profile === 'urp-lit' && (numbers._WorkflowMode === 0 || keywords.has('_SPECULAR_SETUP'))
+  const standard = profile === 'standard' || profile === 'standard-specular'
+  const specularWorkflow = profile === 'standard-specular' ||
+    profile === 'urp-lit' && (numbers._WorkflowMode === 0 || keywords.has('_SPECULAR_SETUP'))
   const albedoSmoothness = keywords.has('_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A') ||
     (profile === 'urp-lit' ? numbers._SmoothnessTextureChannel : numbers._SmoothnessTextureChannel ?? numbers._SmoothnessTextureChannelMode) === 1
-  if (property === (profile === 'standard' ? '_MainTex' : '_BaseMap')) {
+  if (property === (standard ? '_MainTex' : '_BaseMap')) {
     return [base, ...(albedoSmoothness ? [smoothness] : [opacity])]
   }
   switch (property) {

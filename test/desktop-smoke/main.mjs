@@ -18,6 +18,7 @@ import { verifyUnityAudio } from './unity-audio.mjs'
 import { verifyUnityBundle } from './unity-bundle.mjs'
 import { verifyUnityFolder } from './unity-folder.mjs'
 import { verifyUnitySprites } from './unity-sprites.mjs'
+import { verifyUnitySpecular } from './unity-specular.mjs'
 import { verifyUnrealLoose } from './unreal-loose.mjs'
 import { verifyUnrealIoStore } from './unreal-iostore.mjs'
 import { verifyUnrealPak } from './unreal-pak.mjs'
@@ -197,6 +198,7 @@ void launchSmoke().then(async ({ window, origin }) => {
   const bundleMaterials = process.env.ASSET_VIEWER_SMOKE_BUNDLE_MATERIALS
   const linkedBundles = process.env.ASSET_VIEWER_SMOKE_BUNDLE_LINKED
   const bundlePbr = process.env.ASSET_VIEWER_SMOKE_BUNDLE_PBR
+  const specular = process.env.ASSET_VIEWER_SMOKE_SPECULAR
   const bundleSkin = process.env.ASSET_VIEWER_SMOKE_BUNDLE_SKIN
   const sprites = process.env.ASSET_VIEWER_SMOKE_SPRITES
   const atlas = process.env.ASSET_VIEWER_SMOKE_ATLAS
@@ -221,6 +223,7 @@ void launchSmoke().then(async ({ window, origin }) => {
   if (bundleMaterials) await verifyUnityBundle(webContents, waitFor, bundleMaterials, { materials: true })
   if (linkedBundles) await verifyUnityBundle(webContents, waitFor, linkedBundles, { linked: true })
   if (bundlePbr) await verifyUnityBundle(webContents, waitFor, bundlePbr, { pbr: true })
+  if (specular) await verifyUnitySpecular(webContents, waitFor, specular)
   if (bundleSkin) await verifyUnityBundle(webContents, waitFor, bundleSkin, { skin: true })
   if (sprites) await verifyUnitySprites(webContents, waitFor, sprites)
   if (atlas) await verifyUnitySprites(webContents, waitFor, atlas, { atlas: true })
@@ -238,6 +241,7 @@ void launchSmoke().then(async ({ window, origin }) => {
   if (bundleMaterials) console.log('UnityFS material links, conflict reporting and two textured submeshes in the indexed GLB passed.')
   if (linkedBundles) console.log('UnityFS manifest dependencies and textured GLB preview across three bundles passed.')
   if (bundlePbr) console.log('UnityFS PBR material coverage, sampling diagnostics and indexed GLB preview passed.')
+  if (specular) console.log('Three.js opened indexed Standard Specular with its reflection map and transparent material.')
   if (bundleSkin) console.log('UnityFS skeletal geometry linked across archives and opened with its materials in the indexed GLB preview.')
   if (sprites) console.log('UnityFS sprite inspection, queued import, dependency reporting and indexed PNG preview passed.')
   if (atlas) console.log('UnityFS SpriteAtlas inspection, queued import and indexed PNG preview passed.')

@@ -12,6 +12,7 @@ import { bundleDecoderRevision, bundleResult } from '../../core/engines/unity/bu
 import { locateUnrealDecoder } from '../../core/engines/unreal/decoder/run.mjs'
 import { startServer, testDirectory } from '../server-fixture.mjs'
 import { readTexture, sampleTexture } from '../unity-bundle/png.mjs'
+import { verifySpecularBundle } from '../unity-bundle/specular.mjs'
 
 const cli = fileURLToPath(new URL('../../scripts/asset-viewer.mjs', import.meta.url))
 const fixture = name => new URL('../fixtures/decoder-ci/' + name, import.meta.url)
@@ -22,6 +23,13 @@ function queryAt(data) {
   const env = { ...process.env, ASSET_VIEWER_DATA_DIR: data }
   return async (...args) => JSON.parse((await execute(process.execPath, [cli, ...args, '--json'], { env, windowsHide: true })).stdout)
 }
+
+test('Unity preserves Standard Specular maps, blend state and original material evidence', async t => {
+  const root = await testDirectory(t)
+  const source = join(root, 'specular.bundle')
+  await copyFile(fixture('specular.bundle'), source)
+  await verifySpecularBundle(root, source, queryAt(join(root, 'data')))
+})
 
 test('both decoder workers are built and the Unity worker rejects an invalid request with its protocol version', async t => {
   const [unity, unreal] = await Promise.all([locateBundleWorker(), locateUnrealDecoder()])

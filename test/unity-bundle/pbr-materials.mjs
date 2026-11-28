@@ -12,7 +12,7 @@ const loadJson = async path => JSON.parse(await readFile(path, 'utf8'))
 const asset = (report, name) => report.assets.find(item => item.name === name)
 const pngPixel = image => [...image.rows.subarray(1, image.channels + 1)]
 
-function embedded(model, info) {
+export function embedded(model, info) {
   const { document, bin } = model
   const { source } = document.textures[info.index]
   const view = document.bufferViews[document.images[source].bufferView]

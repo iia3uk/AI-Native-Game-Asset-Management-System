@@ -4,22 +4,10 @@ namespace AssetViewer.UnityBundle.Objects.Materials;
 
 internal static class MaterialKeywords
 {
-    private static readonly HashSet<string> StandardKeywords =
-    [
-        "_METALLICGLOSSMAP", "_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A", "_NORMALMAP", "_EMISSION",
-        "_PARALLAXMAP", "_DETAIL_MULX2", "_DETAIL_MUL", "_DETAIL_ADD", "_DETAIL_LERP",
-        "_SPECULARHIGHLIGHTS_OFF", "_GLOSSYREFLECTIONS_OFF", "_ALPHATEST_ON", "_ALPHABLEND_ON",
-        "_ALPHAPREMULTIPLY_ON",
-    ];
-
     public static string[]? Read(AssetTypeValueField material)
     {
         var current = material["m_ValidKeywords.Array"];
-        if (!current.IsDummy)
-        {
-            if (current.Children.Count > 256) throw new BundleException("unity-bundle-material-layout");
-            return Select(current.Children.Select(keyword => keyword.AsString));
-        }
+        if (!current.IsDummy) return ReadArray(current);
         var legacy = material["m_ShaderKeywords"];
         if (legacy.IsDummy) return null;
         var keywords = legacy.AsString;
@@ -27,6 +15,19 @@ internal static class MaterialKeywords
         return Select(keywords.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
     }
 
-    private static string[] Select(IEnumerable<string> keywords) =>
-        keywords.Where(StandardKeywords.Contains).Distinct().Order(StringComparer.Ordinal).ToArray();
+    public static string[]? ReadArray(AssetTypeValueField value)
+    {
+        if (value.IsDummy) return null;
+        if (value.Children.Count > 256) throw new BundleException("unity-bundle-material-layout");
+        return Select(value.Children.Select(keyword => keyword.AsString));
+    }
+
+    private static string[] Select(IEnumerable<string> keywords)
+    {
+        var values = keywords.Distinct().Order(StringComparer.Ordinal).ToArray();
+        if (values.Length > 256 || values.Any(keyword => keyword.Length is < 1 or > 80 ||
+            keyword.Any(character => char.IsControl(character) || char.IsWhiteSpace(character))))
+            throw new BundleException("unity-bundle-material-layout");
+        return values;
+    }
 }

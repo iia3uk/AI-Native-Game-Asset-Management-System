@@ -1,5 +1,7 @@
 const channels = {
   baseColor: 'базовый цвет',
+  specular: 'цвет отражений',
+  roughness: 'шероховатость',
   metallicRoughness: 'металличность и шероховатость',
   occlusion: 'затенение',
   normal: 'нормали',
@@ -10,6 +12,8 @@ const issues = {
   'material-reference-missing': 'Материал отсутствует в импорте',
   'unsupported-shader-or-alpha': 'Шейдер или режим прозрачности не поддерживается',
   'unsupported-alpha': 'Режим смешивания не восстановлен',
+  'transparent-specular-approximation': 'Прозрачность перенесена с упрощённой обработкой отражений',
+  'specular-color-unavailable': 'Исходный цвет отражений недоступен',
   'inactive-smoothness-source': 'Источник гладкости из настроек не активирован в шейдере',
   'material-keywords': 'Вариант шейдера не подтверждён',
   'unsupported-material-feature': 'Часть свойств шейдера не восстановлена',

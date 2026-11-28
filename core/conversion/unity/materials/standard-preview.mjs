@@ -8,13 +8,15 @@ const linearColor = value => value <= 0.04045 ? value / 12.92 : ((value + 0.055)
 const decodedAlpha = new Set(['rgba32', 'dxt5', 'bc7'])
 const decodedGreen = new Set(['rgba32', 'dxt1', 'dxt5', 'bc5', 'bc7'])
 const packedNormal = new Set(['dxt5', 'bc5'])
-const supportedSlots = new Set(['_MainTex', '_MetallicGlossMap', '_BumpMap', '_EmissionMap', '_OcclusionMap'])
+const commonSlots = ['_MainTex', '_BumpMap', '_EmissionMap', '_OcclusionMap']
 const unsupportedKeywords = new Set(['_PARALLAXMAP', '_DETAIL_MULX2', '_DETAIL_MUL', '_DETAIL_ADD', '_DETAIL_LERP',
   '_SPECULARHIGHLIGHTS_OFF', '_GLOSSYREFLECTIONS_OFF'])
 const transformName = 'KHR_texture_transform'
 const strengthName = 'KHR_materials_emissive_strength'
+const specularName = 'KHR_materials_specular'
+const defaultGltfF0 = .04
 
-export async function standardPreview(source, primitive, { output, objects, images, extensions, signal }) {
+export async function standardPreview(source, primitive, surface, { output, objects, images, extensions, signal }) {
   const material = source.material
   const active = new Set(material.keywords)
   const slots = new Map(material.textures.map(slot => [slot.property, slot]))
@@ -23,13 +25,15 @@ export async function standardPreview(source, primitive, { output, objects, imag
   const uv = primitive.attributes?.TEXCOORD_0 !== undefined
   const transform = material.mainTransform ?? slots.get('_MainTex')
   const smoothAlbedo = active.has(smoothnessFromAlbedo)
+  const specular = material.profile === 'standard-specular'
+  const supportedSlots = new Set([...commonSlots, specular ? '_SpecGlossMap' : '_MetallicGlossMap'])
   const color = (material.color ?? [1, 1, 1, 1]).map(unit)
   const pbr = { baseColorFactor: color.map((value, channel) => channel < 3 ? linearColor(value) : value),
-    metallicFactor: unit(material.numbers._Metallic ?? 0), roughnessFactor: 1 - unit(material.numbers._Glossiness ?? .5) }
+    metallicFactor: specular ? 0 : unit(material.numbers._Metallic ?? 0), roughnessFactor: 1 - unit(material.numbers._Glossiness ?? .5) }
   const preview = { name: source.name, pbrMetallicRoughness: pbr }
-  const cutout = material.numbers._Mode === 1
-  if (cutout) Object.assign(preview, { alphaMode: 'MASK', alphaCutoff: unit(material.numbers._Cutoff ?? .5) })
-  if (active.has('_ALPHABLEND_ON') || active.has('_ALPHAPREMULTIPLY_ON')) issues.add('unsupported-alpha')
+  if (surface.alphaMode !== 'OPAQUE') preview.alphaMode = surface.alphaMode
+  if (surface.alphaCutoff !== undefined) preview.alphaCutoff = surface.alphaCutoff
+  if (surface.issue) issues.add(surface.issue)
   if (material.numbers._SmoothnessTextureChannel === 1 && !smoothAlbedo) issues.add('inactive-smoothness-source')
   if (!material.keywords && [...slots.keys()].some(property => !['_MainTex', '_OcclusionMap'].includes(property))) {
     issues.add('material-keywords')
@@ -39,13 +43,23 @@ export async function standardPreview(source, primitive, { output, objects, imag
 
   const base = await load('_MainTex', 'srgb', null, smoothAlbedo)
   if (base) {
-    const strip = cutout && smoothAlbedo
+    const strip = surface.alphaMode !== 'OPAQUE' && smoothAlbedo
     const key = strip ? 'opaque:' + base.texture.id : base.texture.id
     pbr.baseColorTexture = add(key, strip ? () => withoutAlpha(base.image, signal) : base.bytes, base.texture, 'baseColor')
     if (!pbr.baseColorTexture) delete pbr.baseColorTexture
   }
-  const metal = active.has('_METALLICGLOSSMAP') && await load('_MetallicGlossMap', 'linear', null, true, true)
-  const smooth = smoothAlbedo ? base : metal
+  const metal = !specular && active.has('_METALLICGLOSSMAP') ? await load('_MetallicGlossMap', 'linear', null, true, true) : null
+  const gloss = specular && active.has('_SPECGLOSSMAP') ? await load('_SpecGlossMap', 'srgb', null, !smoothAlbedo, true) : null
+  if (specular) {
+    const mapped = gloss && add(gloss.texture.id, gloss.bytes, gloss.texture, 'specular')
+    const sourceColor = material.specularColor?.slice(0, 3)
+    if (!mapped && !sourceColor) issues.add('specular-color-unavailable')
+    const specularColorFactor = mapped ? Array(3).fill(1 / defaultGltfF0) :
+      (sourceColor ? sourceColor.map(value => linearColor(unit(value)) / defaultGltfF0) : [1, 1, 1])
+    extensions.add(specularName)
+    preview.extensions = { [specularName]: { specularColorFactor, ...(mapped && { specularColorTexture: mapped }) } }
+  }
+  const smooth = smoothAlbedo ? base : gloss ?? metal
   const hasAlpha = smooth && decodedAlpha.has(smooth.texture.textureEncoding)
   if (smooth && !hasAlpha) issues.add('smoothness-source-unsupported')
   const packable = !metal || !hasAlpha || comparableSampling(metal.texture, smooth.texture)
@@ -56,7 +70,7 @@ export async function standardPreview(source, primitive, { output, objects, imag
   if (metal || smoothMap) {
     const key = ['metal-rough', metal?.texture.id, smoothMap?.texture.id, scale].join(':')
     const bytes = () => metalRoughness(metal?.image, smoothMap?.image, scale, signal)
-    const info = add(key, bytes, (metal || smoothMap).texture, 'metallicRoughness')
+    const info = add(key, bytes, (metal || smoothMap).texture, specular ? 'roughness' : 'metallicRoughness')
     if (info) {
       pbr.metallicRoughnessTexture = info
       if (metal) pbr.metallicFactor = 1
@@ -89,7 +103,7 @@ export async function standardPreview(source, primitive, { output, objects, imag
     const strength = Math.max(1, ...color)
     if (strength > 1) {
       extensions.add(strengthName)
-      preview.extensions = { [strengthName]: { emissiveStrength: strength } }
+      preview.extensions = { ...preview.extensions, [strengthName]: { emissiveStrength: strength } }
     }
     preview.emissiveFactor = color.map(value => value / strength)
     const emission = await load('_EmissionMap', 'srgb')

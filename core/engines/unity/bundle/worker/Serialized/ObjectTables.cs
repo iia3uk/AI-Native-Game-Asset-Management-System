@@ -10,7 +10,7 @@ internal sealed class ObjectTables
 {
     private readonly Dictionary<string, SerializedMember> members;
     private readonly Dictionary<string, Dictionary<long, AssetFileInfo>> tables = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<ObjectAddress, bool> standardShaders = [];
+    private readonly Dictionary<ObjectAddress, string?> shaderNames = [];
 
     public ObjectTables(IReadOnlyList<SerializedMember> inputs)
     {
@@ -69,22 +69,29 @@ internal sealed class ObjectTables
     public bool IsClass(string name, long id, int classId) =>
         tables[name].TryGetValue(id, out var info) && info.GetTypeId(members[name].File) == classId;
 
-    public bool IsStandard(SerializedMember source, ObjectReference reference)
+    public string? ShaderName(SerializedMember source, ObjectReference reference)
     {
         var address = Address(source, reference, 48);
         if (address is not { } key)
-            return reference is { TargetMember: null, PathId: "46" } &&
-                ExternalPath(source, reference.FileId)?.ToLowerInvariant() is
-                    "resources/unity_builtin_extra" or "library/unity default resources" or "resources/unity default resources";
-        if (standardShaders.TryGetValue(key, out var standard)) return standard;
+        {
+            if (reference.TargetMember != null || ExternalPath(source, reference.FileId)?.ToLowerInvariant() is not
+                ("resources/unity_builtin_extra" or "library/unity default resources" or "resources/unity default resources")) return null;
+            return reference.PathId switch
+            {
+                "45" => "Standard (Specular setup)",
+                "46" => "Standard",
+                _ => null,
+            };
+        }
+        if (shaderNames.TryGetValue(key, out var name)) return name;
         var target = members[key.Member];
         var info = In(target)[key.PathId];
         try
         {
-            standard = target.File.Metadata.TypeTreeEnabled && info.ByteSize <= 2L << 20 &&
-                target.ReadField(info)["m_ParsedForm.m_Name"].AsString == "Standard";
+            name = target.File.Metadata.TypeTreeEnabled && info.ByteSize <= 2L << 20
+                ? target.ReadField(info)["m_ParsedForm.m_Name"].AsString : null;
         }
-        catch (Exception error) when (error is not OutOfMemoryException) { standard = false; }
-        return standardShaders[key] = standard;
+        catch (Exception error) when (error is not OutOfMemoryException) { name = null; }
+        return shaderNames[key] = name is { Length: > 0 and <= 180 } && !name.Any(char.IsControl) ? name : null;
     }
 }

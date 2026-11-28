@@ -23,7 +23,7 @@ internal static class SerializedObjects
         var atlases = new SpriteAtlasReader(pathId => ReadLocal(pathId, SpriteAtlasReader.ClassId, SpriteAtlasReader.ReferenceIssue));
         var sprites = new SpriteReader(member.Name, resources, inspectOnly,
             pathId => ReadLocal(pathId, 28, "unity-bundle-sprite-texture-reference"), atlases);
-        var materials = new MaterialReader(field => tables.ReadReference(member, field), reference => tables.IsStandard(member, reference));
+        var materials = new MaterialReader(field => tables.ReadReference(member, field), reference => tables.ShaderName(member, reference));
         foreach (var info in file.AssetInfos)
         {
             var classId = info.GetTypeId(file);

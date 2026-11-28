@@ -6,6 +6,7 @@ import { test } from 'node:test'
 import { promisify } from 'node:util'
 import { testDirectory } from '../server-fixture.mjs'
 import { readTexture } from '../unity-bundle/png.mjs'
+import { glb } from '../unity-bundle/materials.mjs'
 
 const execute = promisify(execFile)
 const release = resolve(process.env.ASSET_VIEWER_TEST_PACKAGED_DIR || 'release/win-unpacked')
@@ -44,4 +45,16 @@ test('the packaged Unity decoder extracts a BC3 sprite from a wide atlas', { tim
   assert.deepEqual(badge.pixel(3, 10), [255, 0, 255, 51])
   const strip = manifest.assets.find(asset => asset.name === 'WideStrip')
   assert.deepEqual([strip.width, strip.height, strip.previewDimensions], [5003, 129, { width: 1024, height: 26 }])
+})
+
+test('the packaged Unity decoder publishes Standard Specular and Fade materials', { timeout: 30_000 }, async t => {
+  const { query, bundle } = await packagedUnity(t, 'specular.bundle')
+  const result = await query('unity-bundle', bundle)
+  assert.equal(result.status, 'completed')
+  const manifest = JSON.parse(await readFile(join(result.output, 'manifest.json'), 'utf8'))
+  const mesh = manifest.assets.find(asset => asset.name === 'SpecularMesh')
+  const { document } = glb(await readFile(join(result.output, mesh.artifact.path)))
+  const [mapped, faded] = document.materials
+  assert.ok(mapped.extensions.KHR_materials_specular.specularColorTexture)
+  assert.deepEqual([faded.alphaMode, faded.pbrMetallicRoughness.baseColorFactor[3]], ['BLEND', .75])
 })

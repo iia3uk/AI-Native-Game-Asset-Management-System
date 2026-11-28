@@ -12,6 +12,8 @@ const packageIssues = {
   'fbx-texture-sampling': 'Часть параметров выборки текстур сохранена в GLB',
   'fbx-material-channel-unavailable': 'Часть каналов материала сохранена в GLB',
   'fbx-alpha-cutoff': 'Порог отсечения прозрачности сохранён в GLB',
+  'fbx-alpha-blend-model': 'Исходный режим смешивания описан в GLB и отчёте',
+  'fbx-specular-model': 'Модель отражений Standard Specular описана в GLB',
   'metadata-guid-invalid': 'Неверный GUID в файле .meta',
   'unity-material-yaml-unrecognized': 'Не удалось разобрать описание материала Unity',
   'unity-material-output-limit': 'Достигнут лимит описаний материалов',
@@ -330,7 +332,8 @@ export function assetLabel(asset) {
   const atlas = asset.sprite?.packed && `, атлас #${asset.sprite.packed.atlasPathId}`
   const sprite = asset.sprite && `Спрайт ${asset.width} × ${asset.height} (текстура #${asset.sprite.texturePathId}${atlas || ''})`
   const audio = asset.audio && `PCM 16 бит, ${asset.audio.sampleRate} Гц, ${asset.audio.channels} кан.`
-  const material = asset.material && (asset.material.profile === 'standard' ? 'Материал Standard' : 'Привязки материала')
+  const material = asset.material && (asset.material.shaderName ? 'Материал ' + asset.material.shaderName :
+    asset.material.profile === 'standard' ? 'Материал Standard' : 'Привязки материала')
   const skin = asset.skin && `Костей ${asset.skin.joints}, влияний до ${asset.skin.maxInfluences}`
   const clips = asset.clips?.length && 'Клипов ' + asset.clips.length
   const animation = asset.animation && `Кривых ${asset.animation.tracks}, ключей ${asset.animation.keys}`

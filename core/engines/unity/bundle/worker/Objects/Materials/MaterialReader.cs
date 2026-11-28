@@ -9,10 +9,13 @@ internal sealed record MaterialSource(ObjectReference? Shader, string? Profile, 
     Dictionary<string, float> Numbers, float[]? Color,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? Keywords,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] float[]? EmissionColor,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TextureTransform? MainTransform);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TextureTransform? MainTransform,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ShaderName,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] float[]? SpecularColor,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? InactiveKeywords);
 
 internal sealed class MaterialReader(Func<AssetTypeValueField, ObjectReference?> readReference,
-    Func<ObjectReference, bool> isStandard)
+    Func<ObjectReference, string?> shaderName)
 {
     public MaterialSource Read(AssetTypeValueField field, ref int budget)
     {
@@ -49,7 +52,7 @@ internal sealed class MaterialReader(Func<AssetTypeValueField, ObjectReference?>
             {
                 var name = pair["first"].AsString;
                 if (name is not ("_Mode" or "_Cutoff" or "_Metallic" or "_Glossiness" or "_GlossMapScale" or
-                    "_OcclusionStrength" or "_BumpScale" or "_SmoothnessTextureChannel")) continue;
+                    "_OcclusionStrength" or "_BumpScale" or "_SmoothnessTextureChannel" or "_SrcBlend" or "_DstBlend" or "_ZWrite")) continue;
                 var value = array == "m_Ints.Array" ? pair["second"].AsInt : pair["second"].AsFloat;
                 if (!float.IsFinite(value) || !numbers.TryAdd(name, value))
                     throw new BundleException("unity-bundle-material-layout");
@@ -57,6 +60,7 @@ internal sealed class MaterialReader(Func<AssetTypeValueField, ObjectReference?>
         }
         float[]? color = null;
         float[]? emission = null;
+        float[]? specular = null;
         var colors = saved["m_Colors.Array"];
         if (colors.Children.Count > 1024) throw new BundleException("unity-bundle-material-layout");
         foreach (var pair in colors.Children)
@@ -69,16 +73,28 @@ internal sealed class MaterialReader(Func<AssetTypeValueField, ObjectReference?>
                 case "_EmissionColor" when emission == null:
                     emission = Vector(pair["second"], "r", "g", "b", "a");
                     break;
-                case "_Color" or "_EmissionColor":
+                case "_SpecColor" when specular == null:
+                    specular = Vector(pair["second"], "r", "g", "b", "a");
+                    break;
+                case "_Color" or "_EmissionColor" or "_SpecColor":
                     throw new BundleException("unity-bundle-material-layout");
             }
         }
-        if (textures.Count + 1 > budget) throw new BundleException("unity-bundle-material-limit");
-        budget -= textures.Count + 1;
+        var keywords = MaterialKeywords.Read(field);
+        var inactive = MaterialKeywords.ReadArray(field["m_InvalidKeywords.Array"]);
+        var units = textures.Count + 1 + (keywords?.Length ?? 0) + (inactive?.Length ?? 0);
+        if (units > budget) throw new BundleException("unity-bundle-material-limit");
+        budget -= units;
         var shader = readReference(field["m_Shader"]);
-        var standard = shader != null && isStandard(shader);
-        return new MaterialSource(shader, standard ? "standard" : null, textures.Values.ToArray(), numbers, color,
-            MaterialKeywords.Read(field), emission, mainTransform);
+        var nameOfShader = shader != null ? shaderName(shader) : null;
+        var profile = nameOfShader switch
+        {
+            "Standard" => "standard",
+            "Standard (Specular setup)" => "standard-specular",
+            _ => null,
+        };
+        return new MaterialSource(shader, profile, textures.Values.ToArray(), numbers, color, keywords,
+            emission, mainTransform, nameOfShader, specular, inactive);
     }
 
     private static float[] Vector(AssetTypeValueField field, params string[] axes) => axes.Select(axis =>
