@@ -8,7 +8,7 @@ export function bundleDependencies(assets) {
     to: { member, pathId: sprite.texturePathId },
   }))
   for (const asset of assets) {
-    const { member, pathId, material, meshMaterials } = asset
+    const { member, pathId, material, meshMaterials, clips } = asset
     const from = { member, pathId }
     const link = (reference, classId, owner = member) => {
       const pointer = bundlePointer(owner, reference)
@@ -26,6 +26,10 @@ export function bundleDependencies(assets) {
       }
     } else if (meshMaterials) {
       entries.push({ type: 'mesh-material', from, status: meshMaterials.status })
+    }
+    for (const to of clips ?? []) {
+      const target = objects.get(bundleObjectKey(to.member, to.pathId))
+      entries.push({ type: 'mesh-animation', from, to, status: target?.artifact?.path ? 'resolved' : 'missing' })
     }
   }
   return { version: 1, status: entries.length ? 'partial' : 'unavailable', entries }

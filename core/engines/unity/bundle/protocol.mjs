@@ -1,11 +1,12 @@
 import { isSerializedVersion } from '../serialized/header.mjs'
 import { materialSource, meshMaterialSlots } from './material-protocol.mjs'
 import { bundleMemberPattern } from './member.mjs'
+import { animationReferences, animationSummary } from './animation-protocol.mjs'
 
 const issuePattern = /^unity-bundle-[a-z0-9-]{1,64}$/
 const versionPattern = /^\d{1,4}\.\d{1,3}\.\d{1,4}[abfp]\d{1,4}$/
 const pathIdPattern = /^-?\d{1,19}$/
-export const bundleDecoderRevision = 12
+export const bundleDecoderRevision = 13
 const pixelDimension = value => Number.isInteger(value) && value >= 1 && value <= 2048
 const validCount = (value, max) => Number.isSafeInteger(value) && value > 0 && value <= max
 const cropCoordinate = (value, length, limit = 2048) => Number.isInteger(value) && value >= 0 && value + length <= limit
@@ -46,7 +47,8 @@ export function bundleResult(report, inspectOnly, serialized = false, dependency
         (serialized && asset.member !== 'input.assets') ||
         typeof asset.pathId !== 'string' || !pathIdPattern.test(asset.pathId) ||
         !Number.isInteger(asset.classId)) return null
-    if (asset.skin !== undefined && asset.classId !== 43) return null
+    if (((asset.skin !== undefined || asset.clips !== undefined || asset.unboundClips !== undefined) && asset.classId !== 43) ||
+        (asset.animation !== undefined && asset.classId !== 74)) return null
     const sourceArchive = asset.sourceArchive ?? 0
     const memberKey = asset.member.toLowerCase()
     const previous = members.get(memberKey)
@@ -101,6 +103,11 @@ export function bundleResult(report, inspectOnly, serialized = false, dependency
         if (!validCount(joints, 1024) || !validCount(maxInfluences, Math.min(8, joints))) return null
         metrics.skin = { joints, maxInfluences }
       }
+      if (asset.clips !== undefined && (!metrics.skin || !(metrics.clips = animationReferences(asset.clips)))) return null
+      if (asset.unboundClips !== undefined) {
+        if (!metrics.skin || !validCount(asset.unboundClips, 8192)) return null
+        metrics.unboundClips = asset.unboundClips
+      }
       if (asset.meshMaterials != null) {
         const slots = meshMaterialSlots(asset.meshMaterials)
         if (!slots || (materialBudget -= slots.slots?.length ?? 0) < 0) return null
@@ -108,6 +115,12 @@ export function bundleResult(report, inspectOnly, serialized = false, dependency
       }
       size = asset.bytes
       if (!inspectOnly && (!validCount(size, 16 * 1024 ** 2) || size < 52)) return null
+    } else if (classId === 74 && asset.format === 'clip') {
+      const animation = animationSummary(asset.animation)
+      if (!animation || (!inspectOnly && !validCount(asset.bytes, 8 * 1024 ** 2))) return null
+      format = 'clip'
+      metrics = { animation }
+      size = asset.bytes
     } else if (classId === 83 && asset.format === 'wav' && [1, 2].includes(audio?.channels) &&
         validCount(audio.frames, 32 * 1024 ** 2 / 2) && Number.isInteger(audio.sampleRate) &&
         audio.sampleRate >= 4000 && audio.sampleRate <= 96000) {
@@ -123,7 +136,8 @@ export function bundleResult(report, inspectOnly, serialized = false, dependency
   }
   const hasMember = name => members.get(name.toLowerCase())?.name === name
   const knownTarget = reference => !reference?.targetMember || hasMember(reference.targetMember)
-  for (const { member, sprite, material, meshMaterials } of assets) {
+  for (const { member, sprite, material, meshMaterials, clips } of assets) {
+    if (clips?.some(clip => !hasMember(clip.member) || classes.get(clip.member.toLowerCase() + ':' + clip.pathId) !== 74)) return null
     if (material && (!knownTarget(material.shader) || material.textures.some(slot => !knownTarget(slot.texture)))) return null
     if (meshMaterials && ((meshMaterials.rendererMember && !hasMember(meshMaterials.rendererMember)) ||
         meshMaterials.slots?.some(reference => !knownTarget(reference)))) return null

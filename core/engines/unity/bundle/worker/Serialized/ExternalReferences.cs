@@ -12,7 +12,7 @@ internal static class ExternalReferences
         foreach (var info in member.File.AssetInfos)
         {
             var classId = info.GetTypeId(member.File);
-            if (classId is not (4 or 21 or 23 or 33 or 137) || info.ByteSize > 2L << 20) continue;
+            if (classId is not (4 or 21 or 23 or 33 or 91 or 95 or 111 or 137) || info.ByteSize > 2L << 20) continue;
             try
             {
                 var field = member.ReadField(info);
@@ -44,6 +44,18 @@ internal static class ExternalReferences
                     case 33:
                         Add(field["m_Mesh"]);
                         break;
+                    case 91:
+                        AddClips(field["m_AnimationClips.Array"]);
+                        break;
+                    case 95:
+                        Add(field["m_GameObject"]);
+                        Add(field["m_Controller"]);
+                        break;
+                    case 111:
+                        Add(field["m_GameObject"]);
+                        Add(field["m_Animation"]);
+                        AddClips(field["m_Animations.Array"]);
+                        break;
                 }
             }
             catch (Exception error) when (error is not OutOfMemoryException) { }
@@ -55,6 +67,12 @@ internal static class ExternalReferences
             if (ObjectReference.Read(field) is { FileId: > 0 } reference &&
                 reference.FileId <= member.File.Metadata.Externals.Count)
                 ids.Add(reference.FileId);
+        }
+
+        void AddClips(AssetTypeValueField field)
+        {
+            if (field.Children.Count <= 256)
+                foreach (var pointer in field.Children) Add(pointer);
         }
     }
 }

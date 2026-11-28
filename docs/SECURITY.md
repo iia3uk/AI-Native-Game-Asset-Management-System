@@ -40,6 +40,8 @@ Standard shader conversion checks the full SHA-256 of each staged PNG, bounds it
 
 The Unity skin reader follows class-checked references in mounted object tables. It bounds ordered joints to 1,024, hierarchy nodes to 2,048, parent depth to 128 and vertex influences to eight. It checks stream bounds, weight offsets, joint indices, finite affine bind matrices and transform validity. Missing and conflicting rig assignments are isolated to their affected meshes.
 
+The Unity animation reader validates the clip layout, owner references, track counts and finite transform values. It limits a clip to 600 seconds, 256 tracks, 4,096 keys per track and 32,768 keys in total. It rejects ambiguous transform paths and unsupported properties or interpolation. The optional FBX bridge verifies the model GLB hash and limits derived cubic samples to 262,144 per model. Its additional input file lives in the disposable Blender workspace.
+
 UnityFS and binary Unity cleanup requires converted artifacts for every reported resource object. The standard bundle metadata and an atlas referenced by converted sprites have no separate artifact. Failed or unsupported resources, material descriptions and declared sibling bundles keep the binary source out of the recycle plan.
 
 Audio decoding reads a bounded range of the owner's internal `.resource` entry. Inspection reads the bank and sample headers. Export checks their layout, matches the clip metadata, limits each WAV to 32 MiB and checks the remaining worker output budget before allocation. Publication verifies the WAV header, expected size and data chunk length. The browser uses the existing scoped local-file and byte-range routes for playback.

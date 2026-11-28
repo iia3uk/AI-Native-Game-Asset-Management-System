@@ -11,10 +11,10 @@ export async function buildAssetBundleFixture(root, editor) {
   const log = join(root, 'bundle-fixture-editor.log')
   await Promise.all([
     ...['BuildFixture.cs', 'BuildTextures.cs', 'BuildSprites.cs', 'BuildAtlas.cs', 'BuildAudio.cs', 'BuildMaterials.cs',
-      'BuildMaterialScenes.cs', 'BuildPbrMaterials.cs', 'BuildSkin.cs'].map(name =>
+      'BuildMaterialScenes.cs', 'BuildPbrMaterials.cs', 'BuildSkin.cs', 'BuildSkinClips.cs'].map(name =>
       copyFile(new URL('./' + name, import.meta.url), join(project, 'Assets', 'Editor', name))),
     writeFile(join(project, 'Packages', 'manifest.json'), JSON.stringify({
-      dependencies: { 'com.unity.modules.audio': '1.0.0' },
+      dependencies: { 'com.unity.modules.animation': '1.0.0', 'com.unity.modules.audio': '1.0.0' },
     })),
     writeFile(join(project, 'ProjectSettings', 'ProjectVersion.txt'), 'm_EditorVersion: ' + editor.version + '\n'),
   ])

@@ -1,24 +1,15 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { encodeGlb } from '../../glb.mjs'
+import { bundleGlbParts } from '../bundle-glb-parts.mjs'
 import { bundleImages } from './bundle-image.mjs'
 import { bundleTarget } from './bundle-material.mjs'
 import { standardPreview } from './standard-preview.mjs'
-
-function parts(bytes) {
-  if (bytes.length < 28) return null
-  const end = 20 + bytes.readUInt32LE(12)
-  if (bytes.length < end + 8 || bytes.toString('ascii', 16, 20) !== 'JSON' ||
-      bytes.toString('ascii', end + 4, end + 8) !== 'BIN\0' || bytes.readUInt32LE(end) !== bytes.length - end - 8) return null
-  const document = JSON.parse(bytes.toString('utf8', 20, end))
-  const data = bytes.subarray(end + 8)
-  return { document, data }
-}
 
 export async function applyBundleMaterials(file, entry, output, objects, budget, signal) {
   const bindings = entry.meshMaterials
   if (bindings.status !== 'linked') return { status: bindings.status }
   const bytes = await readFile(file.path, { signal })
-  const model = parts(bytes)
+  const model = bundleGlbParts(bytes)
   const primitives = model?.document.meshes?.[0]?.primitives
   if (model?.document.meshes?.length !== 1 || !Array.isArray(primitives) || primitives.length !== bindings.slots.length ||
       model.document.buffers?.length !== 1 || !Array.isArray(model.document.bufferViews)) return { status: 'slot-count' }

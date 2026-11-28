@@ -60,7 +60,14 @@ internal static class SkinRenderers
         var bones = pointers.Select(pointer => Required(tables, renderer, pointer, 4)).ToArray();
         if (bones.Distinct().Count() != bones.Length)
             throw new BundleException("unity-bundle-skin-rig-reference");
-        var gameObject = Required(tables, renderer, field["m_GameObject"], 1);
+        var owner = Owner(tables, renderer, field);
+        var root = Optional(tables, renderer, field["m_RootBone"], 4);
+        return new SkinBinding(owner, root, bones);
+    }
+
+    internal static ObjectAddress Owner(ObjectTables tables, ObjectAddress component, AssetTypeValueField field)
+    {
+        var gameObject = Required(tables, component, field["m_GameObject"], 1);
         var components = tables.ReadField(gameObject)["m_Component.Array"].Children;
         if (components.Count is < 1 or > 1024)
             throw new BundleException("unity-bundle-skin-rig-reference");
@@ -68,8 +75,7 @@ internal static class SkinRenderers
             .OfType<ObjectAddress>().ToArray();
         if (transforms.Length != 1 || tables.Address(transforms[0], tables.ReadField(transforms[0])["m_GameObject"], 1) != gameObject)
             throw new BundleException("unity-bundle-skin-rig-reference");
-        var root = Optional(tables, renderer, field["m_RootBone"], 4);
-        return new SkinBinding(transforms[0], root, bones);
+        return transforms[0];
     }
 
     internal static ObjectAddress Required(ObjectTables tables, ObjectAddress source, AssetTypeValueField pointer, int classId) =>

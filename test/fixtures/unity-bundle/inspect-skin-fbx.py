@@ -20,4 +20,27 @@ for mesh in bpy.context.scene.objects:
         "materials": [item.material.name for item in mesh.material_slots],
         "uvLayers": len(mesh.data.uv_layers),
     })
-Path(output).write_text(json.dumps(meshes), encoding="utf-8")
+actions = {}
+fps = bpy.context.scene.render.fps / bpy.context.scene.render.fps_base
+for action in bpy.data.actions:
+    name = action.name.split("|")[-1]
+    start, end = action.frame_range
+    curves = [curve for layer in action.layers for strip in layer.strips for slot in action.slots
+              if (bag := strip.channelbag(slot)) for curve in bag.fcurves]
+    head_x = next((curve for curve in curves if curve.data_path == 'pose.bones["Head"].location'
+                   and curve.array_index == 0), None)
+    arm = [curve for curve in curves if curve.data_path.startswith('pose.bones["Arm"].rotation_')]
+    actions[name] = {
+        "duration": (end - start) / fps,
+        "location": [max(point.co[1] for point in curve.keyframe_points) -
+                     min(point.co[1] for point in curve.keyframe_points)
+                     for curve in curves if curve.data_path == 'pose.bones["Head"].location'],
+        "scale": [max(point.co[1] for point in curve.keyframe_points) -
+                  min(point.co[1] for point in curve.keyframe_points)
+                  for curve in curves if curve.data_path == 'pose.bones["Head"].scale'],
+        "headX": [head_x.evaluate(start + time * fps) - head_x.evaluate(start)
+                  for time in (.1875, .375, .625, 1.375)] if head_x else [],
+        "armRotation": [max(point.co[1] for point in curve.keyframe_points) -
+                        min(point.co[1] for point in curve.keyframe_points) for curve in arm],
+    }
+Path(output).write_text(json.dumps({"meshes": meshes, "actions": actions}), encoding="utf-8")

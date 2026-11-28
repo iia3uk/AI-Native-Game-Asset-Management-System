@@ -8,6 +8,7 @@ import { encodeGlb } from '../../core/conversion/glb.mjs'
 import { locateBatchBlender } from '../../core/engines/blender/batch.mjs'
 import { runBlender } from '../../core/engines/blender/runner.mjs'
 import { glb } from './materials.mjs'
+import { verifyBrokenClip, verifyClipFiles, verifyClipMotion } from './clips.mjs'
 
 const rig = { joints: 7, maxInfluences: 7 }
 const names = ['Pelvis', 'Spine', 'Arm', 'Hand', 'Thumb', 'Finger', 'Head']
@@ -20,19 +21,20 @@ export async function verifySkinBundle(root, query) {
   const bundle = join(root, 'Bundles', 'skin.bundle')
   const inspect = await query('unity-bundle', bundle, '--inspect')
   assert.equal(inspect.status, 'completed', JSON.stringify(inspect))
-  assert.deepEqual(inspect.resources.map(entry => entry.name), ['skin-geometry.bundle'])
+  assert.deepEqual(inspect.resources.map(entry => entry.name), ['skin-clips.bundle', 'skin-geometry.bundle'])
   const inspected = meshOf(inspect)
   assert.deepEqual(inspected.skin, rig)
-  assert.equal(inspected.sourceArchive, 1)
+  assert.equal(inspected.sourceArchive, 2)
   assert.notEqual(inspected.meshMaterials.rendererMember, inspected.member)
   assert.equal(inspected.meshMaterials.status, 'linked')
   assert.ok(inspected.meshMaterials.slots.every(slot => slot.fileId === 0))
+  assert.equal(inspected.clips.length, 2)
   const orphan = await query('unity-bundle', join(root, 'Bundles', 'skin-geometry.bundle'), '--inspect')
   assert.equal(meshOf(orphan).issue, 'unity-bundle-skin-rig-missing')
 
   const result = await query('unity-bundle', bundle, '--fbx')
   assert.equal(result.status, 'completed', JSON.stringify(result))
-  assert.equal(result.converted, 3)
+  assert.equal(result.converted, 5)
   const manifest = await loadJson(join(result.output, 'manifest.json'))
   const mesh = meshOf(manifest)
   assert.deepEqual(mesh.skin, rig)
@@ -40,19 +42,21 @@ export async function verifySkinBundle(root, query) {
   assert.equal(mesh.materialPreview, 'bound')
   const bytes = await readFile(join(result.output, mesh.artifact.path))
   await verifyGlbRig(bytes)
+  await verifyClipFiles(manifest, result.output, result.library, query)
   const { job } = await query('package-import', bundle)
   assert.equal(job.status, 'completed', JSON.stringify(job))
   const exportArgs = ['package-export', job.id, root, '--asset', String(manifest.assets.indexOf(mesh))]
   const exportPlan = await query(...exportArgs)
-  assert.deepEqual([exportPlan.assets, exportPlan.unresolved], [3, 0])
+  assert.deepEqual([exportPlan.assets, exportPlan.unresolved], [5, 0])
   const saved = await query(...exportArgs, '--plan-key', exportPlan.key)
   assert.deepEqual((await loadJson(join(saved.directory, 'manifest.json'))).assets.map(item => item.name).sort(),
-    ['SkinFabric', 'SkinFabricColor', 'SkinnedBody'])
+    ['SkinFabric', 'SkinFabricColor', 'SkinPulse', 'SkinReach', 'SkinnedBody'])
   assert.equal((await query('unity-bundle', bundle, '--fbx')).reused, true)
 
   const fbx = mesh.exports[0]
   if (fbx.status !== 'requires-tool') await verifyFbxRig(root, result.output, fbx)
   await verifyBrokenSkin(root, query)
+  await verifyBrokenClip(root, query)
 }
 
 async function verifyGlbRig(bytes) {
@@ -83,7 +87,9 @@ async function verifyGlbRig(bytes) {
   delete document.images
   delete document.textures
   delete document.samplers
-  const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(encodeGlb(document, [bin], bin.length)).buffer, '')
+  const loaded = await new GLTFLoader().parseAsync(Uint8Array.from(encodeGlb(document, [bin], bin.length)).buffer, '')
+  const { scene } = loaded
+  verifyClipMotion(loaded)
   const sections = []
   scene.traverse(object => { if (object.isSkinnedMesh) sections.push(object) })
   assert.equal(sections.length, 2)
@@ -110,15 +116,24 @@ async function verifyFbxRig(root, output, fbx) {
   assert.equal(fbx.status, 'converted', JSON.stringify(fbx))
   const blender = await locateBatchBlender()
   const report = join(root, 'unity-skin-fbx.json')
+  const source = join(root, 'verify-skin.fbx')
+  // Blender's Windows FBX importer may fail on the full cache path.
+  await copyFile(join(output, fbx.path), source)
   const script = fileURLToPath(new URL('../fixtures/unity-bundle/inspect-skin-fbx.py', import.meta.url))
-  await runBlender(blender.executable, ['--threads', '2', '--python-exit-code', '1', '--python', script, '--', join(output, fbx.path), report],
+  await runBlender(blender.executable, ['--threads', '2', '--python-exit-code', '1', '--python', script, '--', source, report],
     { cwd: root, timeout: 30_000 })
-  const meshes = await loadJson(report)
+  const { meshes, actions } = await loadJson(report)
   const weights = meshes.flatMap(item => item.weights).find(row => Object.keys(row).length === names.length)
   assert.ok(weights, JSON.stringify(meshes))
   names.forEach((name, index) => close(weights[name], seven[index]))
   assert.ok(meshes.every(mesh => names.every(name => mesh.bones.includes(name)) &&
     mesh.materials.some(name => name === 'SkinFabric') && mesh.uvLayers === 2))
+  close(actions.SkinReach.duration, 1.375)
+  close(actions.SkinPulse.duration, .6)
+  close(Math.max(...actions.SkinReach.location), 1.5)
+  close(Math.max(...actions.SkinPulse.scale), .5)
+  ;[.75, 1.5, 1.078125, 0].forEach((value, index) => close(actions.SkinReach.headX[index], value, .00015))
+  assert.ok(Math.max(...actions.SkinReach.armRotation) > .2)
 }
 
 async function verifyBrokenSkin(root, query) {
@@ -127,6 +142,7 @@ async function verifyBrokenSkin(root, query) {
   await mkdir(target)
   await copyFile(join(source, 'skin.bundle'), join(target, 'skin.bundle'))
   await copyFile(join(source, 'skin.bundle.manifest'), join(target, 'skin.bundle.manifest'))
+  await copyFile(join(source, 'skin-clips.bundle'), join(target, 'skin-clips.bundle'))
   const original = await readFile(join(source, 'skin-geometry.bundle'))
   const offsets = Buffer.alloc(28)
   ;[7, 8, 12, 19, 20, 22, 26].forEach((value, index) => offsets.writeUInt32LE(value, index * 4))

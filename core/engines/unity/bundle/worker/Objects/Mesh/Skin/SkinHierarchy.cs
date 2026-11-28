@@ -3,7 +3,7 @@ using AssetViewer.UnityBundle.Serialized;
 
 namespace AssetViewer.UnityBundle.Objects.Mesh.Skin;
 
-internal sealed record SkinNode(string Name, int Parent, float[] Translation, float[] Rotation, float[] Scale);
+internal sealed record SkinNode(ObjectAddress Address, string Name, int Parent, float[] Translation, float[] Rotation, float[] Scale);
 internal sealed record SkinHierarchy(SkinNode[] Nodes, int Owner, int Skeleton, int[] Joints)
 {
     public const int NodeLimit = 2048;
@@ -52,7 +52,7 @@ internal sealed record SkinHierarchy(SkinNode[] Nodes, int Owner, int Skeleton, 
             var name = tables.ReadField(gameObject)["m_Name"].AsString;
             if (name.Length > 160) name = name[..160];
             var node = nodes.Count;
-            nodes.Add(new SkinNode(name, parent, position, rotation, scale));
+            nodes.Add(new SkinNode(address, name, parent, position, rotation, scale));
             visited.Add(address, node);
             path.Remove(address);
             return node;

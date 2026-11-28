@@ -23,6 +23,19 @@ const packageIssues = {
   'unity-animation-requires-target-rig': 'Для анимации требуется исходный риг',
   'unity-synthetic-animation-hierarchy': 'Иерархия анимации восстановлена по путям объектов',
   'unity-bundle-type-tree': 'Для объекта отсутствует поддерживаемая схема Unity',
+  'unity-bundle-animation-layout': 'Тип кривых или формат анимации Unity не поддерживается',
+  'unity-bundle-animation-curve': 'Кривая Unity повреждена или использует неподдерживаемые параметры',
+  'unity-bundle-animation-stream': 'Поток ключей Unity повреждён или имеет неподдерживаемую структуру',
+  'unity-bundle-animation-binding': 'Анимация управляет неподдерживаемым свойством Unity',
+  'unity-bundle-animation-path': 'Путь цели анимации Unity неоднозначен или повреждён',
+  'unity-bundle-animation-interpolation': 'Интерполяцию Unity нельзя сохранить в GLB для этого клипа',
+  'unity-bundle-animation-quaternion': 'Ключ поворота Unity повреждён или нарушает непрерывность',
+  'unity-bundle-animation-value': 'Значение ключа Unity выходит за границы поддержки',
+  'unity-bundle-animation-limit': 'Достигнут лимит длительности или числа ключей анимации Unity',
+  'unity-bundle-animation-output': 'Файл кривых Unity не прошёл проверку',
+  'unity-bundle-animation-fbx-input': 'Данные анимации для FBX не прошли проверку',
+  'unity-bundle-animation-fbx-sample-limit': 'Кубические кривые Unity превысили лимит выборки для FBX',
+  'fbx-animation-sampling-unsupported': 'Эта версия Blender не сохранила дополнительные точки анимации FBX',
   'unity-bundle-skin-object-layout': 'Структура объекта скелета Unity не поддерживается',
   'unity-bundle-skin-rig-missing': 'Для меша отсутствует связанный SkinnedMeshRenderer',
   'unity-bundle-skin-rig-ambiguous': 'Несколько рендеров назначают мешу разные скелеты',
@@ -316,7 +329,9 @@ export function assetLabel(asset) {
   const audio = asset.audio && `PCM 16 бит, ${asset.audio.sampleRate} Гц, ${asset.audio.channels} кан.`
   const material = asset.material && (asset.material.profile === 'standard' ? 'Материал Standard' : 'Привязки материала')
   const skin = asset.skin && `Костей ${asset.skin.joints}, влияний до ${asset.skin.maxInfluences}`
-  return asset.sourcePath ?? asset.path ?? [asset.name, sprite, audio, material, skin, asset.textureEncoding?.toUpperCase(),
+  const clips = asset.clips?.length && 'Клипов ' + asset.clips.length
+  const animation = asset.animation && `Кривых ${asset.animation.tracks}, ключей ${asset.animation.keys}`
+  return asset.sourcePath ?? asset.path ?? [asset.name, sprite, audio, material, skin, clips, animation, asset.textureEncoding?.toUpperCase(),
     asset.textureStorage === 'companion' && 'Внешние данные',
     [asset.member, asset.pathId].filter(Boolean).join(' #')].filter(Boolean).join(' · ')
 }
@@ -356,6 +371,7 @@ export function appendManifest({ details, record, json, element, button, assetSt
         }
         const materialPreview = unityPreviewMaterials[asset.materialPreview]
         if (materialPreview) row.append(element('p', materialPreview))
+        if (asset.unboundClips) row.append(element('p', 'Клипов без привязки к этому мешу · ' + asset.unboundClips))
         for (const detail of unityMaterialDetails(asset)) row.append(element('p', detail))
         if (asset.soundCue) row.append(element('p', 'Связанных WAV · ' + asset.soundCue.linkedWaves))
         const artifacts = [asset.artifact, ...(asset.exports ?? [])].filter(item => item && item.format !== 'meta')

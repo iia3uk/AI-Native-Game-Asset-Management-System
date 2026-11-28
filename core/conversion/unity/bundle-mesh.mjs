@@ -4,8 +4,9 @@ import { convertBatchModel } from '../../engines/blender/batch.mjs'
 import { modelArtifact } from '../artifacts.mjs'
 import { bundleIdentity } from './bundle-names.mjs'
 import { applyBundleMaterials } from './materials/bundle-glb.mjs'
+import { unityAnimationFbxInput } from './animation/fbx-input.mjs'
 
-async function exportFbx(source, relative, stage, store, options, materials, signal) {
+async function exportFbx(artifact, relative, stage, store, options, { materials, animated }, signal) {
   const format = 'fbx'
   if (!options.blender) return { format, status: 'requires-tool', issue: 'blender-unavailable' }
   if (options.deadline.aborted) return { format, status: 'failed', issue: 'batch-time-limit' }
@@ -15,8 +16,12 @@ async function exportFbx(source, relative, stage, store, options, materials, sig
   try {
     let conversion
     try {
+      // Blender translates the cubic glTF handles on import. Bake from the original spline before it does.
+      const input = animated ? await unityAnimationFbxInput(store.root, artifact, workspace, options.signal) :
+        { source: join(store.root, artifact.path), root: store.root }
+      if (input.issue) return { format, status: 'failed', issue: input.issue }
       conversion = await convertBatchModel(options.blender, {
-        source: join(store.root, source), root: store.root, workspace, formats: [format],
+        ...input, workspace, formats: [format],
         unityMaterials: materials?.channels?.some(channel => channel !== 'baseColor'), signal: options.signal,
       })
     } catch (error) {
@@ -27,7 +32,7 @@ async function exportFbx(source, relative, stage, store, options, materials, sig
     const result = conversion.error ?? conversion.outputs?.fbx
     const file = result === 'written' && await modelArtifact(workspace, 'model.fbx', format, signal)
     if (!file) return { format, status: 'failed', issue: !result || result === 'written' ? 'invalid-converter-output' : result }
-    const issues = ['fbx-occlusion-unsupported', 'fbx-texture-sampling', 'fbx-material-channel-unavailable']
+    const issues = ['fbx-occlusion-unsupported', 'fbx-texture-sampling', 'fbx-material-channel-unavailable', 'fbx-animation-sampling-unsupported']
       .filter(issue => Array.isArray(conversion.issues) && conversion.issues.includes(issue))
     if (materials?.alphaCutout) issues.push('fbx-alpha-cutoff')
     return await store.save(relative, file, { format, status: 'converted', method: 'blender', converterVersion: conversion.version,
@@ -53,7 +58,8 @@ export async function saveBundleMesh(asset, stage, store, { method, converterVer
     status: 'converted', format: 'glb', method: method + (entry.skin ? '-skinned-mesh' : '-static-mesh'), converterVersion,
   })
   const outputs = fbx && artifact.status === 'converted' &&
-    [await exportFbx(artifact.path, 'Models/' + id + '/' + filename + '.fbx', stage, store, fbx, materials, signal)]
+    [await exportFbx(artifact, 'Models/' + id + '/' + filename + '.fbx', stage, store, fbx,
+      { materials, animated: !!entry.clips?.length }, signal)]
   return { ...entry, id, status: artifact.status, artifact, ...(materialPreview && { materialPreview }),
     ...(materials?.issues?.length && { materialIssues: materials.issues }),
     ...(materials?.channels?.length && { materialChannels: materials.channels }),

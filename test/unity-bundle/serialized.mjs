@@ -51,6 +51,23 @@ export async function verifyStandaloneUnity(root, data, query, worker, version) 
   assert.deepEqual(await readFile(mesh), meshBytes)
   assert.deepEqual(await readFile(assets), meshBytes)
 
+  const clip = join(originals, 'Skin', 'SkinReach.anim')
+  const clipBytes = await readFile(clip)
+  const clipPlan = await query('package-inspect', clip)
+  assert.equal(clipPlan.format, 'unity-serialized')
+  assert.deepEqual(clipPlan.assets[0].animation, { duration: 1.375, tracks: 2, keys: 5, layout: 'named' })
+  const { job: clipJob } = await query('package-import', clip)
+  assert.equal(clipJob.status, 'completed')
+  const clipDirectory = clipJob.result.directory
+  const [entry] = JSON.parse(await readFile(join(clipDirectory, 'manifest.json'), 'utf8')).assets
+  assert.equal(entry.artifact.role, 'animation')
+  assert.equal(entry.artifact.method, 'assetstools-unity-serialized-transform-animation')
+  assert.equal(entry.exports, undefined)
+  const curves = JSON.parse(await readFile(join(clipDirectory, entry.artifact.path), 'utf8'))
+  assert.deepEqual(curves.tracks[0].times, [0, .375, 1.375])
+  assert.equal((await query('package-import', clip)).job.result.reused, true)
+  assert.deepEqual(await readFile(clip), clipBytes)
+
   const workspace = join(root, 'standalone-invalid')
   const invalid = Buffer.from(meshBytes)
   invalid.writeBigUInt64BE(BigInt(invalid.length + 1), 32)

@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ExportArtifacts, exportFolders } from '../../../conversion/artifacts.mjs'
 import { saveBundleAudio } from '../../../conversion/unity/bundle-audio.mjs'
+import { saveBundleClip } from '../../../conversion/unity/animation/publish.mjs'
+import { saveClipPreviews } from '../../../conversion/unity/animation/preview.mjs'
 import { saveBundleMesh } from '../../../conversion/unity/bundle-mesh.mjs'
 import { saveBundleTexture } from '../../../conversion/unity/bundle-texture.mjs'
 import { bundleObjectKey, saveBundleMaterial } from '../../../conversion/unity/materials/bundle-material.mjs'
@@ -32,6 +34,7 @@ async function saveOutputs(workspace, source, fingerprint, recipe, report, { met
   const save = {
     png: asset => saveBundleTexture(asset, results, store, decoder, signal),
     wav: asset => saveBundleAudio(asset, results, store, decoder),
+    clip: asset => saveBundleClip(asset, results, store, decoder, signal),
     json: asset => saveBundleMaterial(asset, results, store, decoder, objects, signal),
     glb: asset => saveBundleMesh(asset, results, store, decoder, fbx, materials, signal),
   }
@@ -48,6 +51,7 @@ async function saveOutputs(workspace, source, fingerprint, recipe, report, { met
       onProgress?.(50 + Math.floor(40 * ++processed / assets.length))
     }
   }
+  await saveClipPreviews(assets, results, store, decoder, signal)
   const counts = {}
   for (const { status } of assets) counts[status] = (counts[status] ?? 0) + 1
   const converted = counts.converted ?? 0

@@ -89,6 +89,7 @@ test('Unity binary cleanup retains packages with undecoded objects or manifest d
   assert.equal(unityBinaryReadyForCleanup([sprite, atlas, bundle, { status: 'unsupported', classId: 114 }]), false)
   assert.equal(unityBinaryReadyForCleanup([sprite, atlas, bundle, { status: 'converted', artifact: null }]), false)
   assert.equal(unityBinaryReadyForCleanup([sprite, atlas, bundle, { ...sprite, classId: 21 }]), false)
+  assert.equal(unityBinaryReadyForCleanup([sprite, atlas, bundle, { ...sprite, classId: 74 }]), false)
   const source = { size: 128, sha256: '1'.repeat(64) }
   const candidates = resources => Array.fromAsync(cleanupCandidates('unityfs', 'original.bundle',
     { source: { ...source, resources } }, [sprite, atlas, bundle]))

@@ -55,12 +55,14 @@ internal static class BundleFixtureSkin
         renderer.bones = bones;
         renderer.rootBone = pelvis;
         renderer.sharedMaterials = new[] { material, material };
+        var clips = BundleFixtureSkinClips.Attach(avatar, root);
         var path = root + "/SkinAvatar.prefab";
         PrefabUtility.SaveAsPrefabAsset(avatar, path);
         Object.DestroyImmediate(avatar);
         return new[] {
             new AssetBundleBuild { assetBundleName = "skin.bundle", assetNames = new[] { path } },
             new AssetBundleBuild { assetBundleName = "skin-geometry.bundle", assetNames = new[] { geometry } },
+            new AssetBundleBuild { assetBundleName = "skin-clips.bundle", assetNames = clips },
         };
     }
 

@@ -1,5 +1,6 @@
 using System.Globalization;
 using AssetsTools.NET;
+using AssetViewer.UnityBundle.Objects.Animation;
 using AssetViewer.UnityBundle.Objects.Audio;
 using AssetViewer.UnityBundle.Objects.Materials;
 using AssetViewer.UnityBundle.Objects.Mesh;
@@ -35,7 +36,7 @@ internal static class SerializedObjects
                 else materialBudget -= slots.Length;
             }
             var skin = bindings.Skins.GetValueOrDefault(address);
-            entries.Add(ReadObject(member, info, row, resources, sprites, materials, binding, skin, tables, inspectOnly,
+            entries.Add(ReadObject(member, info, row, resources, sprites, materials, binding, skin, tables, bindings.Animations, inspectOnly,
                 entries.Count, ref outputLimit, ref materialBudget, allowPlayerLayout));
         }
 
@@ -49,12 +50,12 @@ internal static class SerializedObjects
 
     private static Asset ReadObject(SerializedMember member, AssetFileInfo info,
         Asset row, SerializedResources resources, SpriteReader sprites, MaterialReader materials, MeshBindings? binding,
-        SkinBinding? skin, ObjectTables tables, bool inspectOnly, int output, ref long outputLimit, ref int materialBudget,
+        SkinBinding? skin, ObjectTables tables, AnimationCatalog animations, bool inspectOnly, int output, ref long outputLimit, ref int materialBudget,
         bool allowPlayerLayout)
     {
         if (row.ClassId == SpriteAtlasReader.ClassId)
             return row with { Issue = "unity-bundle-sprite-atlas-container" };
-        if (row.ClassId is not (21 or 28 or 43 or 83 or 213)) return row;
+        if (row.ClassId is not (21 or 28 or 43 or 74 or 83 or 213)) return row;
         var embedded = member.File.Metadata.TypeTreeEnabled;
         if (!embedded && (!allowPlayerLayout || !PlayerLayout.Matches(member.File, info, row.ClassId)))
             return row with { Issue = "unity-bundle-type-tree" };
@@ -73,9 +74,10 @@ internal static class SerializedObjects
                 product = row.ClassId switch
                 {
                     28 => Texture2D.Read(field, row.Member, resources, inspectOnly, outputLimit),
+                    74 => animations.Read(new ObjectAddress(member.Name, info.PathId)).ToProduct(inspectOnly),
                     83 => AudioClip.Read(field, row.Member, resources, inspectOnly, outputLimit),
                     213 => sprites.Read(field, outputLimit),
-                    _ => MeshGeometry.Read(field, member.File.Metadata.UnityVersion, skin, tables).ToProduct(inspectOnly),
+                    _ => MeshGeometry.Read(field, member.File.Metadata.UnityVersion, skin, tables, animations).ToProduct(inspectOnly),
                 };
             }
             else
@@ -99,7 +101,7 @@ internal static class SerializedObjects
         var available = row with { Name = product.Name, Format = product.Format, Width = product.Width, Height = product.Height,
             TextureEncoding = product.TextureEncoding, TextureStorage = product.TextureStorage, Sprite = product.Sprite,
             TextureColorSpace = product.TextureColorSpace, Sampler = product.Sampler,
-            MeshMaterials = binding, Skin = product.Skin,
+            MeshMaterials = binding, Skin = product.Skin, Animation = product.Animation, Clips = product.Clips, UnboundClips = product.UnboundClips,
             Vertices = product.Vertices, Triangles = product.Triangles, Audio = product.Audio, Status = "available", Issue = null };
         if (inspectOnly) return available;
         if (product.Bytes.Length > outputLimit) return row with { Issue = "unity-bundle-output-limit" };

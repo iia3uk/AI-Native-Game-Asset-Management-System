@@ -41,6 +41,7 @@ export async function verifyUnityBundle(webContents, waitFor, fixture,
       (${row})?.textContent.includes('разные параметры выборки')`)
   } else if (skin) {
     await waitFor(`(${row})?.textContent.includes('Костей 7, влияний до 7') &&
+      (${row})?.textContent.includes('Клипов 2') && (${row})?.textContent.includes('Clip-SkinReach.glb') &&
       (${row})?.textContent.includes('Texture-SkinFabricColor.png')`)
   } else if (!standalone) await waitFor(`(${row})?.textContent.includes('Texture-Albedo.png')`)
   if (compressed) {
@@ -56,4 +57,30 @@ export async function verifyUnityBundle(webContents, waitFor, fixture,
   await waitFor("!document.querySelector('#index-dialog').open && document.querySelector('#model-stats').textContent.includes('2 треугольника')")
   if (materials) await waitFor("document.querySelector('#color-source').textContent.includes('с текстурой 2')")
   if (linked || pbr || skin) await waitFor("document.querySelector('#color-source').textContent.includes('с текстурой')")
+  if (skin) await verifySkinClips(webContents, waitFor)
+}
+
+async function verifySkinClips(webContents, waitFor) {
+  const clips = "Array.from(document.querySelector('#animation').options).map(item => item.textContent).sort().join(',')"
+  const player = "document.querySelector('#play')"
+  await waitFor(`!document.querySelector('#animation-tools').hidden && ${clips} === 'SkinPulse,SkinReach'`)
+  await webContents.executeJavaScript(`${player}.click()`)
+  await waitFor(`${player}.getAttribute('aria-pressed') === 'true'`)
+
+  const preview = 'Clip-SkinReach.glb'
+  const item = "Array.from(document.querySelectorAll('#index-results button'))" +
+    ".find(button => button.textContent.startsWith('" + preview + "'))"
+  await webContents.executeJavaScript("document.querySelector('#index-mode').click()")
+  await waitFor(`document.querySelector('#index-dialog').open &&
+    document.querySelector('#index-results').getAttribute('aria-busy') === 'false' && Boolean(${item})`)
+  await webContents.executeJavaScript(`(${item}).click()`)
+  await waitFor(`document.querySelector('#index-name').textContent === '${preview}' && !document.querySelector('#index-preview').disabled`)
+  await webContents.executeJavaScript("document.querySelector('#index-preview').click()")
+  const stats = "document.querySelector('#model-stats').textContent"
+  await waitFor(`!document.querySelector('#index-dialog').open && ${stats}.includes('Скелет') && ${stats}.includes('7 костей') &&
+    !document.querySelector('#animation-tools').hidden && ${clips} === 'SkinReach'`)
+  await webContents.executeJavaScript(`${player}.click()`)
+  await waitFor(`${player}.getAttribute('aria-pressed') === 'true'`)
+  await webContents.executeJavaScript(`${player}.click()`)
+  await waitFor(`${player}.getAttribute('aria-pressed') === 'false'`)
 }

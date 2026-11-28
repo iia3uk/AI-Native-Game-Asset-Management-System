@@ -52,6 +52,8 @@ internal static class Glb
             primitives.Add(new { attributes, indices = accessors.Count, mode = 4 });
             accessors.Add(new { bufferView = views.Count - 1, componentType = 5125, count = group.Length, type = "SCALAR" });
         }
+        var animations = mesh.Animations is { Clips.Length: > 0 } clips
+            ? GlbAnimation.Write(clips.Clips, binary, views, accessors) : null;
         var document = new Dictionary<string, object>
         {
             ["asset"] = new { version = "2.0", generator = "Asset Viewer UnityFS" },
@@ -64,6 +66,7 @@ internal static class Glb
             ["accessors"] = accessors,
         };
         if (skin != null) document["skins"] = skin.Skins;
+        if (animations != null) document["animations"] = animations;
         var json = JsonSerializer.SerializeToUtf8Bytes(document);
         var padded = (json.Length + 3) & ~3;
         using var glb = new MemoryStream((int)buffer.Length + padded + 28);
