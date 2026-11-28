@@ -4,6 +4,7 @@ The current development version is `0.1.0`. Stabilization uses published `main` 
 
 ## Active stabilization
 
+- Unity decoder revision 22 bakes stock HDRP Lit packed detail maps. A Unity 6000.3.10f1 and HDRP 17.3 fixture verifies blue-channel coverage, color, tangent-space normal slopes, roughness, alpha remapping, secondary UVs for standalone detail and a fallback for incompatible UV sets. Native maps and binding reports remain independently exportable.
 - Unity decoder revision 21 bakes URP Lit detail color and reoriented normals into UnityFS GLB exports. A Unity 6000.3.10f1 and URP 17.3 fixture verifies alpha masking, texture transforms, repeated detail, normals with no primary normal map, a non-periodic fallback and a linear-filtering diagnostic. The original maps and their bindings remain available for export.
 - Unity decoder revision 20 reconstructs stock Built-in, URP and HDRP Unlit from UnityFS using `KHR_materials_unlit`. Three Unity 6000.3.10f1 fixtures cover solid colors, maps, authored texture transforms, cutout, double-sided rendering, alpha blending and HDRP alpha remapping. URP Additive and HDRP's separate emission retain their source evidence and produce a diagnostic.
 - Unity decoder revision 19 restores stock HDRP Lit materials from UnityFS. A Unity 6000.3.10f1 and HDRP 17.3 bundle verifies Mask Map remapping, alpha remapping and cutoff, double-sided rendering, straight alpha blend, specular tint, and secondary UVs for base textures and emission. Planar projection retains its geometry and appears in the material report.

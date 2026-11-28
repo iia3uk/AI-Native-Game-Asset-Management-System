@@ -16,6 +16,7 @@ import { verifySpecularBundle } from '../unity-bundle/specular.mjs'
 import { verifyUrpBundle } from '../unity-bundle/urp-lit.mjs'
 import { verifySimpleLitBundle } from '../unity-bundle/simple-lit.mjs'
 import { verifyHdrpBundle } from '../unity-bundle/hdrp-lit.mjs'
+import { verifyHdrpDetail } from '../unity-bundle/hdrp-detail.mjs'
 import { verifyUnlitBundle } from '../unity-bundle/unlit.mjs'
 import { verifyUrpDetail } from '../unity-bundle/urp-detail.mjs'
 
@@ -62,6 +63,13 @@ test('Unity reconstructs a native HDRP Lit mask, UV sets and surface modes', asy
   const source = join(root, 'hdrp-lit.bundle')
   await copyFile(fixture('hdrp-lit.bundle'), source)
   await verifyHdrpBundle(root, source, queryAt(join(root, 'data')))
+})
+
+test('Unity bakes an HDRP detail map and retains independent sampling evidence', async t => {
+  const root = await testDirectory(t)
+  const source = join(root, 'hdrp-detail.bundle')
+  await copyFile(fixture('hdrp-detail.bundle'), source)
+  await verifyHdrpDetail(root, source, queryAt(join(root, 'data')))
 })
 
 for (const family of ['Urp', 'Hdrp', 'Builtin']) {

@@ -1,13 +1,14 @@
 import { bundleTextureBindings, decodedAlpha, emissiveFactor, linearColor, packedNormal, specularName } from './bundle-texture-binding.mjs'
 import { hdrpSlotActive, hdrpUv, hdrpWorkflow } from './hdrp-lit.mjs'
+import { prepareHdrpDetail } from './hdrp-detail.mjs'
 import { hdrpAlpha, hdrpMask, remapped } from './hdrp-pixels.mjs'
 import { tangentNormal } from './standard-pixels.mjs'
 import { unit } from './standard-slots.mjs'
 
 const baseProperty = '_BaseColorMap'
 const emissionProperty = '_EmissiveColorMap'
-const supported = new Set([baseProperty, '_MaskMap', '_NormalMap', emissionProperty, '_SpecularColorMap'])
-const advanced = new Set(['_DETAIL_MAP', '_HEIGHTMAP', '_BENTNORMALMAP', '_TANGENTMAP',
+const supported = new Set([baseProperty, '_MaskMap', '_NormalMap', emissionProperty, '_SpecularColorMap', '_DetailMap'])
+const advanced = new Set(['_HEIGHTMAP', '_BENTNORMALMAP', '_TANGENTMAP',
   '_MATERIAL_FEATURE_CLEAR_COAT', '_SPECULAR_OCCLUSION_FROM_BENT_NORMAL_MAP', '_ENABLE_GEOMETRIC_SPECULAR_AA'])
 
 export async function hdrpPreview(source, primitive, surface, context) {
@@ -30,8 +31,9 @@ export async function hdrpPreview(source, primitive, surface, context) {
   const range = name => [numbers['_' + name + 'RemapMin'] ?? 0, numbers['_' + name + 'RemapMax'] ?? 1]
   const sourceColor = (material.baseColor ?? [1, 1, 1, 1]).map(unit)
   const specular = workflow === 'specular'
+  const smoothness = unit(numbers._Smoothness ?? .5)
   const pbr = { baseColorFactor: sourceColor.map((value, channel) => channel < 3 ? linearColor(value) : value),
-    metallicFactor: specular ? 0 : unit(numbers._Metallic ?? 0), roughnessFactor: 1 - unit(numbers._Smoothness ?? .5) }
+    metallicFactor: specular ? 0 : unit(numbers._Metallic ?? 0), roughnessFactor: 1 - smoothness }
   const preview = { name: source.name, pbrMetallicRoughness: pbr }
   if (surface.alphaMode !== 'OPAQUE') preview.alphaMode = surface.alphaMode
   if (surface.alphaCutoff !== undefined) preview.alphaCutoff = surface.alphaCutoff
@@ -39,11 +41,18 @@ export async function hdrpPreview(source, primitive, surface, context) {
   if ([...slots.keys()].some(property => !supported.has(property) && uses(property)) ||
       [...active].some(keyword => advanced.has(keyword))) issues.add('unsupported-material-feature')
 
+  const mask = uses('_MaskMap') ? await load('_MaskMap', 'linear', decodedAlpha, true, true, uv) : null
+  const detail = active.has('_DETAIL_MAP') && await prepareHdrpDetail(material, active,
+    { load, slots, mask, uv, transform, add, issues, channels, signal })
   const alphaRange = range('Alpha')
   const remapAlpha = surface.alphaMode !== 'OPAQUE' && (alphaRange[0] !== 0 || alphaRange[1] !== 1)
   const base = await load(baseProperty, 'srgb', remapAlpha ? decodedAlpha : null, remapAlpha, false, uv)
+  const detailedBase = detail && detail.color(base, [...pbr.baseColorFactor], alphaRange, remapAlpha)
   if (remapAlpha) pbr.baseColorFactor[3] = remapped(sourceColor[3], alphaRange)
-  if (base) {
+  if (detailedBase) {
+    pbr.baseColorTexture = detailedBase
+    pbr.baseColorFactor.fill(1, 0, remapAlpha ? 4 : 3)
+  } else if (base) {
     const { texture, bytes, image } = base
     const key = remapAlpha ? ['hdrp-alpha', texture.id, ...alphaRange, sourceColor[3]].join(':') : texture.id
     const product = remapAlpha ? () => hdrpAlpha(image, alphaRange, sourceColor[3], signal) : bytes
@@ -54,19 +63,20 @@ export async function hdrpPreview(source, primitive, surface, context) {
     }
   }
 
-  if (uses('_MaskMap')) {
-    const mask = await load('_MaskMap', 'linear', decodedAlpha, true, true, uv)
+  const remaps = { metallic: range('Metallic'), occlusion: range('AO'), smoothness: range('Smoothness') }
+  let maskInfo = detail && detail.roughness(remaps, smoothness, specular)
+  if (!maskInfo && mask) {
+    const key = ['hdrp-mask', mask.texture.id, ...Object.values(remaps).flat()].join(':')
+    maskInfo = addBase(key, () => hdrpMask(mask.image, remaps, signal),
+      mask.texture, specular ? 'roughness' : 'metallicRoughness')
+  }
+  if (maskInfo) {
+    pbr.metallicRoughnessTexture = maskInfo
+    pbr.roughnessFactor = 1
     if (mask) {
-      const remaps = { metallic: range('Metallic'), occlusion: range('AO'), smoothness: range('Smoothness') }
-      const key = ['hdrp-mask', mask.texture.id, ...Object.values(remaps).flat()].join(':')
-      const product = () => hdrpMask(mask.image, remaps, signal)
-      const info = addBase(key, product, mask.texture, specular ? 'roughness' : 'metallicRoughness')
-      if (info) {
-        pbr.metallicRoughnessTexture = info
-        pbr.roughnessFactor = 1
-        if (!specular) pbr.metallicFactor = 1
-        preview.occlusionTexture = addBase(key, product, mask.texture, 'occlusion')
-      }
+      if (!specular) pbr.metallicFactor = 1
+      preview.occlusionTexture = { ...maskInfo }
+      channels.push('occlusion')
     }
   }
 
@@ -80,14 +90,18 @@ export async function hdrpPreview(source, primitive, surface, context) {
     preview.extensions = { [specularName]: { specularColorFactor: tint, ...(info && { specularColorTexture: info }) } }
   }
 
-  if (active.has('_NORMALMAP')) {
+  const primaryNormal = active.has('_NORMALMAP') &&
+    (!active.has('_DETAIL_MAP') || slots.has('_NormalMap') || slots.has('_NormalMapOS'))
+  if (primaryNormal || detail?.normal) {
     const tangent = primitive.attributes?.TANGENT !== undefined && primitive.attributes?.NORMAL !== undefined
-    if (!uses('_NormalMap') || (numbers._NormalMapSpace ?? 0) !== 0) issues.add('unsupported-material-feature')
+    if ((primaryNormal && !uses('_NormalMap')) || (numbers._NormalMapSpace ?? 0) !== 0) issues.add('unsupported-material-feature')
     else if (!tangent) issues.add('normal-tangent-missing')
     else {
-      const normal = await load('_NormalMap', 'linear', packedNormal, true, !active.has('_DETAIL_MAP'), uv)
-      if (normal) {
-        const scale = numbers._NormalScale ?? 1
+      const normal = primaryNormal && await load('_NormalMap', 'linear', packedNormal, true, true, uv)
+      const scale = numbers._NormalScale ?? 1
+      const detailedNormal = detail?.normal && detail.normalMap(normal, scale, primaryNormal)
+      if (detailedNormal) preview.normalTexture = detailedNormal
+      else if (normal) {
         const info = addBase('normal:' + normal.texture.id + ':' + scale,
           () => tangentNormal(normal.image, scale, signal), normal.texture, 'normal')
         if (info) preview.normalTexture = info

@@ -8,6 +8,7 @@ const channels = {
   emissive: 'свечение',
   detailColor: 'детализация цвета',
   detailNormal: 'детализация нормалей',
+  detailRoughness: 'детализация шероховатости',
 }
 
 const issues = {
@@ -26,6 +27,7 @@ const issues = {
   'detail-sampling-unsupported': 'Карты детализации используют несовместимые UV или параметры выборки',
   'detail-filtering-approximation': 'Линейная фильтрация детализации приближена при запекании',
   'detail-color-clamped': 'Яркость запечённой детализации ограничена диапазоном GLB',
+  'detail-normal-basis-unsupported': 'Нормали детализации используют неподдерживаемую основу UV',
   'inactive-smoothness-source': 'Источник гладкости из настроек не активирован в шейдере',
   'material-keywords': 'Вариант шейдера не подтверждён',
   'unsupported-material-feature': 'Часть свойств шейдера не восстановлена',

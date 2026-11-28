@@ -3,13 +3,13 @@ import { linearColor } from './bundle-texture-binding.mjs'
 import { detailSampler } from './detail-sampling.mjs'
 import { unit } from './standard-slots.mjs'
 
-const byte = value => Math.round(unit(value) * 255)
+export const byte = value => Math.round(unit(value) * 255)
 const linear = Float64Array.from({ length: 256 }, (_, value) => linearColor(value / 255))
-const fromSrgb = value => linear[value]
-const toSrgb = value => value <= .0031308 ? 12.92 * value : 1.055 * value ** (1 / 2.4) - .055
+export const fromSrgb = value => linear[value]
+export const toSrgb = value => value <= .0031308 ? 12.92 * value : 1.055 * value ** (1 / 2.4) - .055
 const normalized = value => value / 255
 
-function detailImage(grid, channels, options, signal, sample) {
+export function detailImage(grid, channels, options, signal, sample) {
   const { width, height } = grid
   const stride = width * channels + 1
   const rows = Buffer.alloc(stride * height)

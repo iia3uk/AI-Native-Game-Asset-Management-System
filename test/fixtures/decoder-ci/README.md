@@ -14,6 +14,7 @@ Unity 6000.3.10f1 generated these bundles from the synthetic geometry, textures 
 - `urp-unlit.bundle` SHA-256 `b5e7000537a3fdd94d11505a557274a17f3c6c91bb953eea2904e03ccbbb42fe`
 - `hdrp-unlit.bundle` SHA-256 `b594eeef1d1a60077ff954df11eddd0a3618eed9cc18fa944c5e7d0085992359`
 - `urp-detail.bundle` SHA-256 `729241cdc055292885ed9cb0761d3938a7575475f75c15375c65f300bd584d9f`
+- `hdrp-detail.bundle` SHA-256 `923277d52eadb58142b9ceddcbc3b86cdf90d06364620c9378b1ac1c10c345ad`
 
 Run `buildLargeTextureFixture` with the same Editor to regenerate the small LZ4-compressed bundle containing synthetic streamed 4096 × 4096 linear RGBA32 and 8192 × 8192 sRGB BC1 textures. The authored quadrant colors and alpha values support orientation and channel checks.
 
@@ -30,5 +31,7 @@ Run `buildHdrpFixture` with HDRP 17.3.0 to regenerate the stock Lit fixture. Its
 Run `buildBuiltinUnlitFixture`, `buildUrpUnlitFixture` or `buildHdrpUnlitFixture` for the stock Unlit materials. The fixtures use independent synthetic colors and opacity values, magenta vertex colors and separate texture transforms. The URP fixture includes an Additive variant. The HDRP fixture includes remapped texture alpha and an independently authored emission map.
 
 Run `buildUrpDetailFixture` with URP 17.3.0. The fixture authors scaled detail color and normals under a texture alpha mask, repeated stripes with an offset, incompatible non-periodic tiling, a normal-only detail transform and a bilinear sRGB detail map.
+
+Run `buildHdrpDetailFixture` with HDRP 17.3.0. The fixture includes a linked packed detail map with blue mask coverage, a material with incompatible primary and detail UV sets, and a standalone detail map on UV1 with uniform metallic and smoothness inputs.
 
 These are engine-generated test outputs. The CI job decodes them without starting Unity. The optional native Editor test still generates fresh inputs.

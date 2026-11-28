@@ -122,3 +122,15 @@ test('the packaged Unity decoder bakes URP Lit detail color and normals', { time
   const { document } = glb(await readFile(join(result.output, mesh.artifact.path)))
   assert.equal(document.materials.find(material => material.name === 'UrpDetailScaled').alphaCutoff, .4375)
 })
+
+test('the packaged Unity decoder keeps HDRP detail roughness on its authored UV channel', { timeout: 30_000 }, async t => {
+  const { query, bundle } = await packagedUnity(t, 'hdrp-detail.bundle')
+  const result = await query('unity-bundle', bundle)
+  assert.equal(result.status, 'completed')
+  const manifest = JSON.parse(await readFile(join(result.output, 'manifest.json'), 'utf8'))
+  const mesh = manifest.assets.find(asset => asset.name === 'HdrpDetailMesh')
+  assert.ok(mesh.materialChannels.includes('detailRoughness'))
+  const { document } = glb(await readFile(join(result.output, mesh.artifact.path)))
+  const standalone = document.materials.find(material => material.name === 'HdrpDetailStandalone')
+  assert.equal(standalone.pbrMetallicRoughness.metallicRoughnessTexture.texCoord, 1)
+})

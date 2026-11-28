@@ -11,7 +11,8 @@ const numericProperties = ['_Mode', '_Cutoff', '_Metallic', '_Glossiness', '_Glo
   '_AlphaCutoffEnable', '_AlphaCutoff', '_DoubleSidedEnable', '_DoubleSidedNormalMode',
   '_EnableBlendModePreserveSpecularLighting', '_UVBase', '_UVDetail', '_UVEmissive',
   '_NormalScale', '_NormalMapSpace', '_AlbedoAffectEmissive', '_EmissiveExposureWeight',
-  '_RefractionModel', '_DistortionEnable', '_DistortionOnly', '_EnableGeometricSpecularAA']
+  '_RefractionModel', '_DistortionEnable', '_DistortionOnly', '_EnableGeometricSpecularAA',
+  '_DetailAlbedoScale', '_DetailNormalScale', '_DetailSmoothnessScale', '_LinkDetailsWithBase']
 const vectorProperties = ['_UVMappingMask', '_UVDetailsMappingMask', '_UVMappingMaskEmissive', '_DoubleSidedConstants',
   '_EmissiveColor', '_SpecularColor', '_UnlitColor']
 const shaders = new Map([

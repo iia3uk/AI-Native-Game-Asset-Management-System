@@ -40,7 +40,8 @@ async function exportFbx(artifact, relative, stage, store, options, { materials,
     if (materials?.specular) issues.push('fbx-specular-model')
     if (materials?.secondaryUv) issues.push('fbx-secondary-uv-binding')
     if (materials?.unlit) issues.push('fbx-unlit-shading')
-    if (materials?.channels?.some(channel => channel === 'detailColor' || channel === 'detailNormal')) issues.push('fbx-detail-baked')
+    if (materials?.channels?.some(channel => channel === 'detailColor' || channel === 'detailNormal' ||
+        channel === 'detailRoughness')) issues.push('fbx-detail-baked')
     return await store.save(relative, file, { format, status: 'converted', method: 'blender', converterVersion: conversion.version,
       ...(issues.length && { issues }) })
   } finally {

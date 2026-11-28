@@ -42,6 +42,11 @@ export function buildHdrpFixture(root, editor) {
     'AssetViewerHdrpFixture.Build', 'hdrp-lit.bundle', { 'com.unity.render-pipelines.high-definition': '17.3.0' }, 300_000)
 }
 
+export function buildHdrpDetailFixture(root, editor) {
+  return buildFixture(root, editor, ['BuildMaterials.cs', 'BuildPbrMaterials.cs', 'BuildHdrpDetail.cs'],
+    'AssetViewerHdrpDetailFixture.Build', 'hdrp-detail.bundle', { 'com.unity.render-pipelines.high-definition': '17.3.0' }, 300_000)
+}
+
 export function buildUrpUnlitFixture(root, editor) {
   return buildFixture(root, editor, ['BuildMaterials.cs', 'BuildPbrMaterials.cs', 'BuildUrpMaterials.cs',
     'BuildUnlitScenes.cs', 'BuildUrpUnlit.cs'],

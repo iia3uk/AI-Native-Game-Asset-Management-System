@@ -10,7 +10,7 @@ import { promisify } from 'node:util'
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { urpSurface } from '../core/conversion/unity/materials/urp-surface.mjs'
-import { detailSampler, planDetailGrid, unitTransform } from '../core/conversion/unity/materials/detail-sampling.mjs'
+import { composeDetailTransform, detailSampler, planDetailGrid, relativeDetailTransform, unitTransform } from '../core/conversion/unity/materials/detail-sampling.mjs'
 import { locateBatchBlender } from '../core/engines/blender/batch.mjs'
 import { locateUnityBridge } from '../core/engines/unity/bridge/run.mjs'
 import { bundleOutputBudget } from '../core/engines/unity/bundle/budget.mjs'
@@ -202,6 +202,14 @@ test('URP Alpha blending requires matching shader keywords and both saved blend 
 })
 
 test('detail baking aligns point grids, preserves Unity V offsets and enforces output bounds', () => {
+  const baseTransform = { scale: [2, .5], offset: [.125, .25] }
+  const detailTransform = { scale: [2, 1], offset: [.25, 0] }
+  const linked = composeDetailTransform(detailTransform, baseTransform)
+  assert.deepEqual(linked, { scale: [4, .5], offset: [.625, .25] })
+  assert.deepEqual(relativeDetailTransform(baseTransform, linked), { scale: [2, 1], offset: [.375, 0] })
+  const staticAxis = { scale: [0, 1], offset: [.25, 0] }
+  assert.deepEqual(relativeDetailTransform(staticAxis, staticAxis), unitTransform)
+  assert.equal(relativeDetailTransform(staticAxis, unitTransform), null)
   const sampler = { filter: 0, wrapU: 0, wrapV: 0, mipmaps: false, anisotropy: 1 }
   const layer = (width, height, relative = unitTransform) => ({ texture: { width, height, sampler }, relative })
   const primary = layer(2, 3)

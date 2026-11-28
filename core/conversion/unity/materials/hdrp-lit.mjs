@@ -6,6 +6,13 @@ const unsupportedWorkflows = ['_MATERIAL_FEATURE_SUBSURFACE_SCATTERING', '_MATER
 const validUv = (mask, index) => Number.isInteger(index) && index >= 0 && index < 4 &&
   (mask?.every((value, channel) => value === Number(index === channel)) ?? index === 0)
 
+function verifiedUv(index, mask, active) {
+  if (!validUv(mask, index)) return null
+  if (index === 2 && !active.has('_REQUIRE_UV2') && !active.has('_REQUIRE_UV3')) return null
+  if (index === 3 && !active.has('_REQUIRE_UV3')) return null
+  return index
+}
+
 export function hdrpUv(material, active, emission = false) {
   const { numbers, vectors } = material
   const index = emission ? numbers._UVEmissive : numbers._UVBase
@@ -13,10 +20,12 @@ export function hdrpUv(material, active, emission = false) {
   const prefix = emission ? '_EMISSIVE_MAPPING_' : '_MAPPING_'
   if (active.has(prefix + 'PLANAR') || active.has(prefix + 'TRIPLANAR') || (emission && active.has(prefix + 'BASE'))) return null
   const mask = emission ? vectors?._UVMappingMaskEmissive : vectors?._UVMappingMask
-  if (!validUv(mask, index)) return null
-  if (index === 2 && !active.has('_REQUIRE_UV2') && !active.has('_REQUIRE_UV3')) return null
-  if (index === 3 && !active.has('_REQUIRE_UV3')) return null
-  return index
+  return verifiedUv(index, mask, active)
+}
+
+export function hdrpDetailUv(material, active) {
+  if (active.has('_MAPPING_PLANAR') || active.has('_MAPPING_TRIPLANAR')) return null
+  return verifiedUv(material.numbers._UVDetail, material.vectors?._UVDetailsMappingMask, active)
 }
 
 export function hdrpWorkflow(material, active) {
@@ -43,6 +52,11 @@ export function hdrpSlotActive(property, active) {
 }
 
 export function hdrpSlotRoles(material, property, active) {
+  if (property === '_DetailMap') return [
+    { role: 'detailColor', channels: 'r', colorSpace: 'linear' },
+    { role: 'detailNormal', channels: 'ag', colorSpace: 'linear' },
+    { role: 'detailRoughness', channels: 'b', colorSpace: 'linear' },
+  ]
   const roles = unityMaterialSlot('hdrp-lit', property, {}, active)
   const coverage = material.numbers._SurfaceType === 1 || material.numbers._AlphaCutoffEnable === 1
   return roles.filter(({ role }) => (role !== 'opacity' || coverage) &&

@@ -34,7 +34,8 @@ internal sealed class MaterialReader(Func<AssetTypeValueField, ObjectReference?>
             var slot = pair["second"];
             var reference = readReference(slot["m_Texture"]);
             var property = pair["first"].AsString;
-            var sharedTransform = property is "_MainTex" or "_BaseMap" or "_BaseColorMap" or "_UnlitColorMap" or "_DetailAlbedoMap";
+            var sharedTransform = property is "_MainTex" or "_BaseMap" or "_BaseColorMap" or "_UnlitColorMap" or
+                "_DetailAlbedoMap" or "_DetailMap";
             if (reference == null && !sharedTransform) continue;
             var scale = Vector(slot["m_Scale"], "x", "y");
             var offset = Vector(slot["m_Offset"], "x", "y");
@@ -128,7 +129,7 @@ internal sealed class MaterialReader(Func<AssetTypeValueField, ObjectReference?>
             profile == "hdrp-lit" ? hdrp.GetValueOrDefault("_SpecularColor") : specular, inactive,
             profile == "hdrp-unlit" ? hdrp.GetValueOrDefault("_UnlitColor") : baseColor,
             transforms.GetValueOrDefault(baseProperty),
-            transforms.GetValueOrDefault("_DetailAlbedoMap"),
+            transforms.GetValueOrDefault(profile == "hdrp-lit" ? "_DetailMap" : "_DetailAlbedoMap"),
             hdrp.Count == 0 ? null : hdrp);
     }
 

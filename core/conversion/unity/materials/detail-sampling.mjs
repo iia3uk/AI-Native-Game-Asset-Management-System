@@ -11,6 +11,13 @@ export function composeDetailTransform(base, detail) {
   }
 }
 
+export function relativeDetailTransform(base, detail) {
+  if (base.scale.some((value, axis) => value === 0 &&
+      (detail.scale[axis] !== 0 || base.offset[axis] !== detail.offset[axis]))) return null
+  const scale = detail.scale.map((value, axis) => base.scale[axis] === 0 ? 1 : value / base.scale[axis])
+  return { scale, offset: detail.offset.map((value, axis) => value - base.offset[axis] * scale[axis]) }
+}
+
 function commonGrid(first, second) {
   let a = first
   let b = second

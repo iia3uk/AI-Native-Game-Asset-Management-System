@@ -6,7 +6,7 @@ import { standardSlotActive, standardSlotRoles } from './standard-slots.mjs'
 import { bundleSurface } from './bundle-surface.mjs'
 import { urpSlotActive, urpSlotRoles } from './urp-lit.mjs'
 import { simpleLitSlotActive, simpleLitSlotRoles } from './urp-simple-lit.mjs'
-import { hdrpSlotActive, hdrpSlotRoles, hdrpUv } from './hdrp-lit.mjs'
+import { hdrpDetailUv, hdrpSlotActive, hdrpSlotRoles, hdrpUv } from './hdrp-lit.mjs'
 import { unlitBindingActive, unlitBindingRoles, unlitProfile } from './unlit-profile.mjs'
 
 export const bundleObjectKey = (member, pathId) => member + ':' + pathId
@@ -42,8 +42,12 @@ export async function saveBundleMaterial(asset, stage, store, decoder, objects, 
     const roles = unlit ? unlitBindingRoles(asset.material, binding.property, surface) : slotRoles(asset.material, binding.property, active)
     const activeSlot = unlit ? unlitBindingActive(asset.material, binding.property, active) : slotActive(binding.property, active)
     const enabled = unlit || profile && keywords && (roles.length || (urp || hdrp) && !activeSlot) ? activeSlot : null
-    const texCoord = enabled && (unlit || urp) ? 0 :
-      enabled && hdrp ? hdrpUv(asset.material, active, binding.property === '_EmissiveColorMap') : null
+    let texCoord = null
+    if (enabled && (unlit || urp)) texCoord = 0
+    if (enabled && hdrp) {
+      texCoord = binding.property === '_DetailMap' ? hdrpDetailUv(asset.material, active) :
+        hdrpUv(asset.material, active, binding.property === '_EmissiveColorMap')
+    }
     return { ...binding, roles, ...(enabled !== null && { active: enabled }), ...(texCoord !== null && { texCoord }), status, ...(target && {
       target: { path: target.artifact.path, sha256: target.artifact.sha256, colorSpace: target.textureColorSpace ?? null,
         ...(target.sampler && { sampler: target.sampler }) },
