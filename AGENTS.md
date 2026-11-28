@@ -2,6 +2,7 @@
 
 - Read `docs/STATUS.md` and the relevant architecture and security docs before changing a subsystem.
 - Use `npm ci` and `npm test`. Add synthetic regression fixtures for changes to indexing, user data, or file-access boundaries.
+- Keep the standard automation test runnable on a fresh checkout. Run the eligible Pak case in the independent decoder gate with a built worker.
 - Preserve the original 3D viewer, Fab layout, selections and existing browser settings across compatible changes.
 - Keep file discovery, indexing and processing independent of the browser and desktop shell. Use the same core from each interface.
 - Organize core code by responsibility. Keep archive handling, engine-specific adapters, conversion, index and UI components in their own directories as they are added.

@@ -56,8 +56,11 @@ test('a change rule resumes after restart, imports a scoped package and prepares
   try {
     const { library } = await (await app.post('/api/index/libraries', { path: root })).json()
     const status = () => request(route + '?library=' + library.id)
+    const importsPak = process.env.ASSET_VIEWER_TEST_CUE4PARSE === '1'
+    const expectedImports = [['Selected/Nested/drop.unitypackage', 'unitypackage', 'glb']]
+    if (importsPak) expectedImports.push(['Selected/Unreal.pak', 'unreal-pak', 'glb'])
     const input = { libraryId: library.id, enabled: true, revision: 0,
-      settings: { trigger: 'change', formats: ['unitypackage', 'unreal-pak'], previews: true, duplicates: true,
+      settings: { trigger: 'change', formats: expectedImports.map(([, format]) => format), previews: true, duplicates: true,
         packageFolder: 'Selected/', maxPackageMiB: 1, exportFormats: 'glb' } }
     assert.equal((await app.post(route, input, { Origin: 'https://example.invalid' })).status, 403)
     assert.equal((await app.post(route, { ...input, settings: { formats: ['anything'] } })).status, 400)
@@ -72,26 +75,23 @@ test('a change rule resumes after restart, imports a scoped package and prepares
     app = await startServer(directory)
 
     const ready = await settled(() => request(route + '/' + initial.id), result => result.run.finishedAt, 22_000)
-    assert.equal(ready.run.phase, 'complete', JSON.stringify(ready))
+    const { jobs } = await request(route + '/' + initial.id + '/jobs')
+    assert.equal(ready.run.phase, 'complete', JSON.stringify({ run: ready.run, failed: jobs.filter(job => job.error) }))
     assert.ok(ready.run.report.duplicates.bytes >= 1)
     assert.equal(ready.run.report.duplicates.geometry, 1)
     assert.ok(ready.run.report.duplicates.visual >= 1)
     assert.ok(ready.run.report.previews.eligible >= 3)
     assert.equal(ready.run.report.previews.indexed, ready.run.report.previews.eligible)
-    assert.equal(ready.run.report.libraries, 3)
-    const { jobs } = await request(route + '/' + initial.id + '/jobs')
+    assert.equal(ready.run.report.libraries, 1 + expectedImports.length)
     const imports = jobs.filter(job => job.type === 'package-import')
-    assert.deepEqual(imports.map(job => [job.source, job.format, job.exportFormats]).sort(), [
-      ['Selected/Nested/drop.unitypackage', 'unitypackage', 'glb'],
-      ['Selected/Unreal.pak', 'unreal-pak', 'glb'],
-    ])
+    assert.deepEqual(imports.map(job => [job.source, job.format, job.exportFormats]).sort(), expectedImports)
     assert.equal(jobs.filter(job => job.type === 'thumbnail').length, ready.run.report.previews.indexed)
     assert.ok(jobs.every(job => job.status === 'completed'))
     const { assets: [imported] } = await request('/api/index/search?q=imported.png')
     assert.equal(imported.classification.type, 'texture')
     assert.notEqual(imported.libraryId, library.id)
-    const { assets: [audio] } = await request('/api/index/search?q=automation-tone.wav')
-    assert.equal(audio.classification.type, 'audio')
+    const { assets: audio } = await request('/api/index/search?q=automation-tone.wav')
+    assert.deepEqual(audio.map(asset => asset.classification.type), importsPak ? ['audio'] : [])
     assert.deepEqual((await request('/api/index/search?q=unselected.png')).assets, [])
     assert.deepEqual((await request('/api/index/search?q=oversized.png')).assets, [])
     assert.deepEqual(await readFile(pak), unreal)

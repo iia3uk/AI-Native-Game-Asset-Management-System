@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 
 const files = [
   './unity.test.mjs',
+  '../automation.test.mjs',
   '../unreal-cooked-material.test.mjs',
   '../unreal-iostore.test.mjs',
   '../unreal-loose-cooked-mesh.test.mjs',
