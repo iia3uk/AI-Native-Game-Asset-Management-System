@@ -22,7 +22,12 @@ export function buildSpecularFixture(root, editor) {
     'AssetViewerSpecularFixture.Build', 'specular.bundle')
 }
 
-async function buildFixture(root, editor, files, entry, output) {
+export function buildUrpFixture(root, editor) {
+  return buildFixture(root, editor, ['BuildMaterials.cs', 'BuildPbrMaterials.cs', 'BuildUrpMaterials.cs'],
+    'AssetViewerUrpFixture.Build', 'urp-lit.bundle', { 'com.unity.render-pipelines.universal': '17.3.0' }, 240_000)
+}
+
+async function buildFixture(root, editor, files, entry, output, packages = {}, timeout = 120_000) {
   const project = join(root, 'BundleProject')
   for (const directory of ['Assets/Editor', 'Packages', 'ProjectSettings']) {
     await mkdir(join(project, directory), { recursive: true })
@@ -32,14 +37,14 @@ async function buildFixture(root, editor, files, entry, output) {
     ...files.map(name =>
       copyFile(new URL('./' + name, import.meta.url), join(project, 'Assets', 'Editor', name))),
     writeFile(join(project, 'Packages', 'manifest.json'), JSON.stringify({
-      dependencies: { 'com.unity.modules.animation': '1.0.0', 'com.unity.modules.audio': '1.0.0' },
+      dependencies: { 'com.unity.modules.animation': '1.0.0', 'com.unity.modules.audio': '1.0.0', ...packages },
     })),
     writeFile(join(project, 'ProjectSettings', 'ProjectVersion.txt'), 'm_EditorVersion: ' + editor.version + '\n'),
   ])
   try {
     await promisify(execFile)(editor.executable, ['-batchmode', '-nographics', '-quit', '-projectPath', project,
       '-executeMethod', entry, '-logFile', log], {
-      timeout: 120_000, killSignal: 'SIGKILL', windowsHide: true,
+      timeout, killSignal: 'SIGKILL', windowsHide: true,
     })
   } catch (error) {
     throw new Error((await readFile(log, 'utf8').catch(() => error.message)).slice(-6000), { cause: error })

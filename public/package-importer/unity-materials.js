@@ -12,6 +12,7 @@ const issues = {
   'material-reference-missing': 'Материал отсутствует в импорте',
   'unsupported-shader-or-alpha': 'Шейдер или режим прозрачности не поддерживается',
   'unsupported-alpha': 'Режим смешивания не восстановлен',
+  'unsupported-cull': 'Отсечение лицевых сторон не поддерживается в GLB',
   'transparent-specular-approximation': 'Прозрачность перенесена с упрощённой обработкой отражений',
   'specular-color-unavailable': 'Исходный цвет отражений недоступен',
   'inactive-smoothness-source': 'Источник гладкости из настроек не активирован в шейдере',

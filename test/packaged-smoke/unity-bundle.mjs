@@ -58,3 +58,15 @@ test('the packaged Unity decoder publishes Standard Specular and Fade materials'
   assert.ok(mapped.extensions.KHR_materials_specular.specularColorTexture)
   assert.deepEqual([faded.alphaMode, faded.pbrMetallicRoughness.baseColorFactor[3]], ['BLEND', .75])
 })
+
+test('the packaged Unity decoder publishes URP Lit cutout and reflection maps', { timeout: 30_000 }, async t => {
+  const { query, bundle } = await packagedUnity(t, 'urp-lit.bundle')
+  const result = await query('unity-bundle', bundle)
+  assert.equal(result.status, 'completed')
+  const manifest = JSON.parse(await readFile(join(result.output, 'manifest.json'), 'utf8'))
+  const mesh = manifest.assets.find(asset => asset.name === 'UrpLitMesh')
+  const { document } = glb(await readFile(join(result.output, mesh.artifact.path)))
+  const [cutout, specular] = document.materials
+  assert.deepEqual([cutout.alphaMode, cutout.alphaCutoff, cutout.doubleSided], ['MASK', .4375, true])
+  assert.ok(specular.extensions.KHR_materials_specular.specularColorTexture)
+})

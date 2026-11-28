@@ -13,6 +13,7 @@ const packageIssues = {
   'fbx-material-channel-unavailable': 'Часть каналов материала сохранена в GLB',
   'fbx-alpha-cutoff': 'Порог отсечения прозрачности сохранён в GLB',
   'fbx-alpha-blend-model': 'Исходный режим смешивания описан в GLB и отчёте',
+  'fbx-double-sided-model': 'Исходное отсечение сторон описано в GLB и отчёте',
   'fbx-specular-model': 'Модель отражений Standard Specular описана в GLB',
   'metadata-guid-invalid': 'Неверный GUID в файле .meta',
   'unity-material-yaml-unrecognized': 'Не удалось разобрать описание материала Unity',

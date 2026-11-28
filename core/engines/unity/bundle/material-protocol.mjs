@@ -2,7 +2,9 @@ import { bundleMemberPattern } from './member.mjs'
 
 const pathIdPattern = /^-?[1-9]\d{0,18}$/
 const numericProperties = ['_Mode', '_Cutoff', '_Metallic', '_Glossiness', '_GlossMapScale',
-  '_OcclusionStrength', '_BumpScale', '_SmoothnessTextureChannel', '_SrcBlend', '_DstBlend', '_ZWrite']
+  '_OcclusionStrength', '_BumpScale', '_SmoothnessTextureChannel', '_SrcBlend', '_DstBlend', '_ZWrite',
+  '_WorkflowMode', '_Smoothness', '_Surface', '_Blend', '_AlphaClip', '_Cull', '_SrcBlendAlpha', '_DstBlendAlpha',
+  '_BlendModePreserveSpecular', '_AlphaToMask', '_DetailAlbedoMapScale', '_DetailNormalMapScale']
 const validKeywords = values => Array.isArray(values) && values.length <= 256 && new Set(values).size === values.length &&
   values.every(value => typeof value === 'string' && /^[^\s\p{Cc}]{1,80}$/u.test(value))
 const vector = (values, length) => Array.isArray(values) && values.length === length &&
@@ -18,19 +20,20 @@ function reference(value) {
   return { fileId, pathId, ...(targetMember && { targetMember }) }
 }
 export function materialSource(value) {
-  if (!value || ![null, 'standard', 'standard-specular'].includes(value.profile) ||
+  if (!value || ![null, 'standard', 'standard-specular', 'urp-lit'].includes(value.profile) ||
       !Array.isArray(value.textures) || value.textures.length > 64 ||
       !value.numbers || typeof value.numbers !== 'object' || Array.isArray(value.numbers) ||
       (value.color !== null && !vector(value.color, 4))) return null
-  const { keywords, inactiveKeywords, emissionColor, mainTransform, shaderName, specularColor } = value
+  const { keywords, inactiveKeywords, emissionColor, mainTransform, shaderName, specularColor, baseColor, baseTransform } = value
   if ((keywords !== undefined && !validKeywords(keywords)) ||
       (inactiveKeywords !== undefined && !validKeywords(inactiveKeywords))) return null
   if (shaderName !== undefined && (typeof shaderName !== 'string' || !/^[^\p{Cc}]{1,180}$/u.test(shaderName))) return null
   if (value.profile === 'standard-specular' && shaderName !== 'Standard (Specular setup)') return null
   if (value.profile === 'standard' && shaderName !== undefined && shaderName !== 'Standard') return null
-  if (specularColor !== undefined && !vector(specularColor, 4)) return null
-  if (emissionColor !== undefined && !vector(emissionColor, 4)) return null
-  if (mainTransform !== undefined && (!vector(mainTransform?.scale, 2) || !vector(mainTransform?.offset, 2))) return null
+  if (value.profile === 'urp-lit' && shaderName !== 'Universal Render Pipeline/Lit') return null
+  if ([specularColor, emissionColor, baseColor].some(color => color !== undefined && !vector(color, 4))) return null
+  if ([mainTransform, baseTransform].some(transform => transform !== undefined &&
+      (!vector(transform?.scale, 2) || !vector(transform?.offset, 2)))) return null
   const shader = reference(value.shader)
   if ((value.shader !== null || value.profile || shaderName) && !shader) return null
   const numbers = {}
@@ -51,7 +54,8 @@ export function materialSource(value) {
   }
   return { shader, profile: value.profile, textures, numbers, color: value.color,
     ...(shaderName && { shaderName }), ...(specularColor && { specularColor }), ...(inactiveKeywords && { inactiveKeywords }),
-    ...(keywords && { keywords }), ...(emissionColor && { emissionColor }),
+    ...(keywords && { keywords }), ...(emissionColor && { emissionColor }), ...(baseColor && { baseColor }),
+    ...(baseTransform && { baseTransform: { scale: baseTransform.scale, offset: baseTransform.offset } }),
     ...(mainTransform && { mainTransform: { scale: mainTransform.scale, offset: mainTransform.offset } }) }
 }
 

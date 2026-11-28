@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { urpSurface } from '../core/conversion/unity/materials/urp-lit.mjs'
 import { locateBatchBlender } from '../core/engines/blender/batch.mjs'
 import { locateUnityBridge } from '../core/engines/unity/bridge/run.mjs'
 import { bundleOutputBudget } from '../core/engines/unity/bundle/budget.mjs'
@@ -144,10 +145,14 @@ test('UnityFS validates decoder reports and rejects non-bundle sources without t
     shaderName: 'Standard (Specular setup)', specularColor: [.2, .3, .4, 1], keywords: ['_SPECGLOSSMAP', 'AUTHORED_KEYWORD'],
     inactiveKeywords: ['FORMER_SHADER_KEYWORD'] }
   assert.deepEqual(bundleResult({ ...report, assets: [row, { ...paint, material: specular }] }, false).assets[1].material, specular)
+  const urp = { ...material, profile: 'urp-lit', shaderName: 'Universal Render Pipeline/Lit',
+    baseColor: [.25, .5, 1, 1], baseTransform: { scale: [1, 2], offset: [.25, 0] } }
+  assert.deepEqual(bundleResult({ ...report, assets: [row, { ...paint, material: urp }] }, false).assets[1].material, urp)
   for (const bad of [{ ...material, shader: null }, { ...material, textures: [binding, binding] },
     { ...pbr, keywords: ['_EMISSION', '_EMISSION'] }, { ...pbr, keywords: ['unexpected keyword'] },
     { ...pbr, inactiveKeywords: [42] }, { ...specular, shaderName: 'Custom/Fade' },
-    { ...specular, specularColor: [0, 0, 0] },
+    { ...specular, specularColor: [0, 0, 0] }, { ...urp, shaderName: 'Custom/Universal Render Pipeline/Lit' },
+    { ...urp, baseTransform: { scale: [1, 2], offset: [0] } },
     { ...pbr, emissionColor: [Infinity, 0, 1, 1] }, { ...pbr, mainTransform: { scale: [], offset: [1, 0] } },
     { ...material, textures: [{ ...binding, texture: { fileId: -1, pathId: '42' } }] },
     { ...material, textures: [{ ...binding, texture: { fileId: 0, pathId: '9223372036854775808' } }] }]) {
@@ -164,6 +169,18 @@ test('UnityFS validates decoder reports and rejects non-bundle sources without t
   assert.equal(bundleResult({ ...report, assets: [external, conflictingArchive] }, false, false, 1), null)
   const conflictingCase = { ...conflictingArchive, member: external.member.toLowerCase(), sourceArchive: 1 }
   assert.equal(bundleResult({ ...report, assets: [external, conflictingCase] }, false, false, 1), null)
+})
+
+test('URP Alpha blending requires matching shader keywords and both saved blend factors', () => {
+  const numbers = { _Surface: 1, _Blend: 0, _AlphaClip: 0, _Cull: 2, _ZWrite: 0, _BlendModePreserveSpecular: 1,
+    _SrcBlend: 1, _DstBlend: 10, _SrcBlendAlpha: 1, _DstBlendAlpha: 10 }
+  const keywords = ['_SURFACE_TYPE_TRANSPARENT', '_ALPHAPREMULTIPLY_ON']
+  assert.deepEqual(urpSurface({ numbers, keywords }), {
+    surface: 1, blend: 0, alphaMode: 'BLEND', doubleSided: false, issue: 'transparent-specular-approximation',
+  })
+  assert.equal(urpSurface({ numbers, keywords: keywords.slice(0, 1) }).issue, 'unsupported-alpha')
+  assert.equal(urpSurface({ numbers: { ...numbers, _DstBlendAlpha: 0 }, keywords }).issue, 'unsupported-alpha')
+  assert.equal(urpSurface({ numbers: { ...numbers, _Cull: 1 }, keywords }).issue, 'unsupported-cull')
 })
 
 test('Unity output budget reserves disk space and limits high-resolution extraction on low-memory hosts', () => {

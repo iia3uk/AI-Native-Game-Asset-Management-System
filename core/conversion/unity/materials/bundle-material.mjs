@@ -3,7 +3,8 @@ import { join } from 'node:path'
 import { fileInfo } from '../../../files/asset-files.mjs'
 import { bundleIdentity } from '../bundle-names.mjs'
 import { standardSlotActive, standardSlotRoles } from './standard-slots.mjs'
-import { standardSurface } from './standard-surface.mjs'
+import { litSurface } from './lit-surface.mjs'
+import { urpSlotActive, urpSlotRoles } from './urp-lit.mjs'
 
 export const bundleObjectKey = (member, pathId) => member + ':' + pathId
 
@@ -22,13 +23,18 @@ export function bundleTarget(objects, member, reference, classId) {
 
 export async function saveBundleMaterial(asset, stage, store, decoder, objects, signal) {
   const { id, label } = bundleIdentity(asset)
-  const { profile, shader, shaderName, numbers, color, keywords, inactiveKeywords, emissionColor, specularColor, mainTransform } = asset.material
+  const { profile, shader, shaderName, numbers, color, keywords, inactiveKeywords, emissionColor, specularColor,
+    mainTransform, baseColor, baseTransform } = asset.material
   const active = new Set(keywords)
+  const urp = profile === 'urp-lit'
+  const surface = litSurface(asset.material)
+  const slotActive = urp ? urpSlotActive : standardSlotActive
   const textures = asset.material.textures.map(binding => {
     const target = bundleTarget(objects, asset.member, binding.texture, 28)
     const status = target ? 'resolved' : bundlePointer(asset.member, binding.texture) ? 'missing' : 'external'
-    const roles = standardSlotRoles(asset.material, binding.property)
-    const enabled = profile && keywords && roles.length ? standardSlotActive(binding.property, active) : null
+    const roles = urp ? urpSlotRoles(asset.material, binding.property, active) : standardSlotRoles(asset.material, binding.property)
+    const activeSlot = slotActive(binding.property, active)
+    const enabled = profile && keywords && (roles.length || urp && !activeSlot) ? activeSlot : null
     return { ...binding, roles, ...(enabled !== null && { active: enabled }), status, ...(target && {
       target: { path: target.artifact.path, sha256: target.artifact.sha256, colorSpace: target.textureColorSpace ?? null },
     }) }
@@ -36,7 +42,7 @@ export async function saveBundleMaterial(asset, stage, store, decoder, objects, 
   const document = { version: 1, source: { member: asset.member, pathId: asset.pathId }, name: asset.name,
     shader, profile, numbers, color, ...(shaderName && { shaderName }), ...(keywords && { keywords }),
     ...(inactiveKeywords && { inactiveKeywords }), ...(emissionColor && { emissionColor }), ...(specularColor && { specularColor }),
-    ...(profile && { surface: standardSurface(asset.material) }),
+    ...(surface && { surface }), ...(baseColor && { baseColor }), ...(baseTransform && { baseTransform }),
     ...(mainTransform && { mainTransform }), textures }
   const staged = join(stage, id + '.json')
   await writeFile(staged, JSON.stringify(document, null, 2) + '\n', { flag: 'wx', signal })

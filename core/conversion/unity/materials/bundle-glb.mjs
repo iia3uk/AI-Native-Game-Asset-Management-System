@@ -3,8 +3,8 @@ import { encodeGlb } from '../../glb.mjs'
 import { bundleGlbParts } from '../bundle-glb-parts.mjs'
 import { bundleImages } from './bundle-image.mjs'
 import { bundleTarget } from './bundle-material.mjs'
-import { standardPreview } from './standard-preview.mjs'
-import { standardSurface } from './standard-surface.mjs'
+import { litPreview } from './lit-preview.mjs'
+import { litSurface } from './lit-surface.mjs'
 
 export async function applyBundleMaterials(file, entry, output, objects, budget, signal) {
   const bindings = entry.meshMaterials
@@ -25,11 +25,11 @@ export async function applyBundleMaterials(file, entry, output, objects, budget,
     signal?.throwIfAborted()
     const source = bundleTarget(objects, bindings.rendererMember ?? entry.member, reference, 21)
     const material = source?.material
-    if (material?.profile !== 'standard' && material?.profile !== 'standard-specular') {
+    const surface = litSurface(material)
+    if (!surface) {
       issues.add(!source ? 'material-reference-missing' : 'unsupported-shader-or-alpha')
       continue
     }
-    const surface = standardSurface(material)
     if (!surface.alphaMode) {
       issues.add(surface.issue)
       continue
@@ -39,7 +39,7 @@ export async function applyBundleMaterials(file, entry, output, objects, budget,
     const tangent = primitive.attributes?.TANGENT !== undefined && primitive.attributes?.NORMAL !== undefined
     const key = source.id + ':' + uv + ':' + tangent
     if (!materials.has(key)) {
-      const material = await standardPreview(source, primitive, surface, { output, objects, images, extensions, signal })
+      const material = await litPreview(source, primitive, surface, { output, objects, images, extensions, signal })
       for (const issue of material.issues) issues.add(issue)
       for (const channel of material.channels) channels.add(channel)
       materials.set(key, gltfMaterials.length)
@@ -47,7 +47,7 @@ export async function applyBundleMaterials(file, entry, output, objects, budget,
     }
     primitive.material = materials.get(key)
     if (primitive.attributes?.COLOR_0 !== undefined) {
-      // Standard reads its albedo texture and tint. Keep authored vertex colors as data without tinting that shader.
+      // These shaders read their base texture and tint. Keep authored vertex colors as data.
       primitive.attributes._UNITY_COLOR_0 = primitive.attributes.COLOR_0
       delete primitive.attributes.COLOR_0
     }
@@ -62,6 +62,7 @@ export async function applyBundleMaterials(file, entry, output, objects, budget,
     status: issues.size ? 'partial' : 'bound', issues: [...issues], channels: [...channels],
     alphaCutout: gltfMaterials.some(material => material.alphaMode === 'MASK'),
     alphaBlend: gltfMaterials.some(material => material.alphaMode === 'BLEND'),
+    doubleSided: gltfMaterials.some(material => material.doubleSided),
     specular: gltfMaterials.some(material => material.extensions?.KHR_materials_specular),
   }
 }

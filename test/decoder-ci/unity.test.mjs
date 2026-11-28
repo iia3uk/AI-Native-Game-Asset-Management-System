@@ -13,6 +13,7 @@ import { locateUnrealDecoder } from '../../core/engines/unreal/decoder/run.mjs'
 import { startServer, testDirectory } from '../server-fixture.mjs'
 import { readTexture, sampleTexture } from '../unity-bundle/png.mjs'
 import { verifySpecularBundle } from '../unity-bundle/specular.mjs'
+import { verifyUrpBundle } from '../unity-bundle/urp-lit.mjs'
 
 const cli = fileURLToPath(new URL('../../scripts/asset-viewer.mjs', import.meta.url))
 const fixture = name => new URL('../fixtures/decoder-ci/' + name, import.meta.url)
@@ -29,6 +30,13 @@ test('Unity preserves Standard Specular maps, blend state and original material 
   const source = join(root, 'specular.bundle')
   await copyFile(fixture('specular.bundle'), source)
   await verifySpecularBundle(root, source, queryAt(join(root, 'data')))
+})
+
+test('Unity restores URP Lit metallic, specular, cutout and alpha materials from an authored bundle', async t => {
+  const root = await testDirectory(t)
+  const source = join(root, 'urp-lit.bundle')
+  await copyFile(fixture('urp-lit.bundle'), source)
+  await verifyUrpBundle(root, source, queryAt(join(root, 'data')))
 })
 
 test('both decoder workers are built and the Unity worker rejects an invalid request with its protocol version', async t => {

@@ -7,11 +7,14 @@ Unity 6000.3.10f1 generated these bundles from the synthetic geometry, textures 
 - `large-textures.bundle` SHA-256 `548c6f3d311cae2514b2212a316370f49d6be8e08ff904fe786af0b697353189`
 - `large-atlas.bundle` SHA-256 `0e08d1365b74f539feaad4b1f39c430c3e242772e7a9316e50c1030c7a383678`
 - `specular.bundle` SHA-256 `2ebc0e7b7aa87a8e385abc752d3e19085e888a345bd0db461ce898e4e127baf4`
+- `urp-lit.bundle` SHA-256 `03036cea79fe7784f355e1fbafdd9f721370c96987a12ebed670d13537fb473f`
 
 Run `buildLargeTextureFixture` with the same Editor to regenerate the small LZ4-compressed bundle containing synthetic streamed 4096 × 4096 linear RGBA32 and 8192 × 8192 sRGB BC1 textures. The authored quadrant colors and alpha values support orientation and channel checks.
 
 Run `buildLargeAtlasFixture` to regenerate the LZ4 bundle with a synthetic 8192 × 256 BC3 atlas. It contains a 5003 × 129 strip and a 19 × 13 badge starting at column 5006, which crosses block boundaries.
 
 Run `buildSpecularFixture` to regenerate the Standard Specular fixture with an authored RGB and smoothness map, a constant specular color, straight-alpha Fade and premultiplied Transparent materials. One material deliberately pairs Fade with inconsistent blend factors.
+
+Run `buildUrpFixture` with URP 17.3.0 to regenerate the stock Lit shader fixture. It contains double-sided metallic cutout, specular with base-map alpha smoothness, straight Alpha blending and Multiply. The synthetic maps exercise normal scale, green-channel occlusion, high-intensity emission, texture sampling and shared base-map UV transforms.
 
 These are engine-generated test outputs. The CI job decodes them without starting Unity. The optional native Editor test still generates fresh inputs.
