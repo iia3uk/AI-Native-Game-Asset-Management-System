@@ -15,6 +15,7 @@ import { FolderRunWorker } from '../packages/folder-processing/runner.mjs'
 import { prepareFolderRun } from '../packages/folder-processing/source.mjs'
 import { folderRunSummary } from '../packages/folder-processing/state.mjs'
 import { sharedDirectoryAvailable } from '../packages/storage/shared.mjs'
+import { assetGroup, assetGroupDocument } from '../catalog/relations/asset-group.mjs'
 
 export function indexRoutes({ database, thumbnailDirectory, importDirectory, ignoredWatchPaths = [], exportProtectedRoots = [],
   json, body, allowsWrite, openFolder, invalidateFolder, desktop = false }) {
@@ -212,6 +213,12 @@ export function indexRoutes({ database, thumbnailDirectory, importDirectory, ign
         if (method === 'POST') return json(response, 200, { asset: index.updateAsset(id, await body(request).catch(() => null)) })
         const details = index.inspect(id, { profileId: params.get('profile') ?? undefined })
         if (details) return json(response, 200, details)
+      }
+      if (method === 'GET' && resource === 'assets' && id && ['related', 'related-document'].includes(action)) {
+        const options = { importDirectory, signal: shutdown.signal }
+        const value = action === 'related'
+          ? await assetGroup(index, id, options) : await assetGroupDocument(index, id, params.get('path'), options)
+        if (value) return json(response, 200, value)
       }
       if (method === 'POST' && resource === 'assets' && id && action === 'open') {
         const asset = index.asset(id)

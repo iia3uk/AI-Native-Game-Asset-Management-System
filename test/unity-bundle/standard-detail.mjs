@@ -72,6 +72,14 @@ export async function verifyStandardDetail(root, source, query) {
   assert.deepEqual((await readTexture(manifest, result.output, 'StandardDetailAlpha')).pixel(0, 0), [255, 17, 8, 128])
 
   const { job } = await query('package-import', source)
+  const { assets: [indexed] } = await query('search', 'Mesh-StandardDetailMesh', '--library', job.result.library.id)
+  const related = await query('related', indexed.id)
+  assert.deepEqual(related.origin, { jobId: job.id, asset: manifest.assets.indexOf(mesh) })
+  const material = related.members.find(item => item.role === 'material' && item.name.includes('StandardDetailLayered'))
+  assert.equal(material.status, 'document')
+  const details = await query('related', indexed.id, '--document', material.document)
+  assert.equal(details.data.shaderName, 'Standard')
+  assert.ok(related.members.some(item => item.role === 'texture' && item.name.includes('StandardDetailColor') && item.assetId))
   const destination = join(root, 'export')
   await mkdir(destination)
   const args = ['package-export', job.id, destination, '--asset', String(manifest.assets.indexOf(mesh))]

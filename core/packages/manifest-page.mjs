@@ -6,13 +6,13 @@ import { packageRecovery } from './fidelity/recovery.mjs'
 import { sharedDirectoryAvailable } from './storage/shared.mjs'
 import { isUnrealArchive } from './unreal/containers.mjs'
 
-export async function readPackageDocument(directory, name) {
-  const text = await readBoundedText(directory, name + '.json', 64 * 1024 ** 2)
+export async function readPackageDocument(directory, name, maxBytes = 64 * 1024 ** 2) {
+  const text = await readBoundedText(directory, name + '.json', maxBytes)
   if (text === null) return null
   try { return { text, data: JSON.parse(text) } } catch { return null }
 }
 
-export async function readPackageResult(importDirectory, job) {
+export async function readPackageResult(importDirectory, job, maxBytes) {
   if (job?.type !== 'package-import' || job.status !== 'completed' || !job.result?.directory) return null
   let root
   if (job.result.storage) {
@@ -23,7 +23,7 @@ export async function readPackageResult(importDirectory, job) {
   } else if (!job.outputRootId) root = await realpath(importDirectory).catch(() => null)
   const directory = root && await checkedPath(root, job.result.directory)
   if (!directory || directory === root) return null
-  const manifest = await readPackageDocument(directory, 'manifest')
+  const manifest = await readPackageDocument(directory, 'manifest', maxBytes)
   const archive = isUnrealArchive(job.result.report?.packageFormat)
   const assets = archive ? manifest?.data?.entries : manifest?.data?.assets
   if (manifest?.data?.source?.sha256 !== job.sourceKey || !Array.isArray(assets)) return null

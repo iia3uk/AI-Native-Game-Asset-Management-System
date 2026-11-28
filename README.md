@@ -32,6 +32,7 @@ Use `npm run desktop` for the Electron app. Use `npm run build:windows` to creat
 - Persistent indexing, SHA-256 duplicate detection, incremental scans and version history. Background scans report progress and support cancellation and retry. Search results open in the existing viewer.
 - Indexed tags, categories, notes, review decisions and license text.
 - Offline classification and ranked search with English and Russian terms and measured triangle budgets. File cards show how suggested tags were inferred.
+- Related asset cards connect models, textures, materials, skeletons, animation, LODs and collisions where verified file or import evidence is available.
 - JSON CLI commands for asset search, export, scans, backups and diagnostics. A read-only local [MCP server](docs/MCP.md) exposes paginated metadata access.
 
 Blender is optional. The viewer uses it to prepare GLB previews for BLEND, USD and Alembic. See the [user guide](docs/USER_GUIDE.md) for formats and settings.

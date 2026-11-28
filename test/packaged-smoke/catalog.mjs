@@ -16,8 +16,9 @@ test('the packaged app classifies an indexed file and searches offline in Russia
   const library = join(root, 'library')
   await mkdir(library)
   const source = join(library, 'StylizedPine.obj')
-  const geometry = 'v 0 0 0\nv 0 1 0\nv 1 0 0\nf 1 2 3\n'
+  const geometry = 'mtllib Pine.mtl\nv 0 0 0\nv 0 1 0\nv 1 0 0\nusemtl Pine\nf 1 2 3\n'
   await writeFile(source, geometry)
+  await writeFile(join(library, 'Pine.mtl'), 'newmtl Pine\nKd 0.2 0.6 0.3\n')
   const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1', ASSET_VIEWER_DATA_DIR: join(root, 'data') }
   const query = async (...args) => JSON.parse((await execute(executable, [cli, ...args, '--json'], { env, windowsHide: true })).stdout)
   const { id } = await query('connect', library)
@@ -25,5 +26,7 @@ test('the packaged app classifies an indexed file and searches offline in Russia
   const { assets } = await query('search', 'найди стилизованные сосны до 1 треугольника', '--smart', '--library', id)
   assert.deepEqual(assets.map(asset => asset.name), ['StylizedPine.obj'])
   assert.ok(assets[0].classification.tags.some(tag => tag.id === 'lowpoly' && tag.source === 'analysis'))
+  const group = await query('related', assets[0].id)
+  assert.deepEqual(group.members.map(({ name, role, status }) => [name, role, status]), [['Pine.mtl', 'material', 'indexed']])
   assert.equal(await readFile(source, 'utf8'), geometry)
 })

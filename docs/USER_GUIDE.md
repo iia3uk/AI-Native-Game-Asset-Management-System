@@ -20,6 +20,12 @@ Select a result to edit its metadata or click **Открыть во вьювер
 
 Scans keep running if you close the index dialog. Open it and select the library to see progress or the last result. Use **Отменить сканирование** while a job is active. Use **Повторить задание** after a failure or interruption. Queued jobs persist across restarts.
 
+### Inspect the parts of an asset
+
+Select an indexed file and expand **Состав ассета**. A local OBJ can link to its MTL and that material's textures. A managed Unity or Unreal import can also link to material descriptions, skeletons, animation files, LOD variants and collisions recorded by the importer. Select a named file to open its card. Verified JSON descriptions open inside the same panel. If a file has changed, rescan the library to refresh its references.
+
+Use `asset-viewer related <asset-id> --json` to read the group. The response includes the primary model ID when several model files belong to the same manifest entry. For package files, the recorded import job ID and asset position identify the existing selective export option.
+
 ## Import a Unity package
 
 Open **Индекс → Импорт пакетов Unity и Unreal**. In the desktop app, select or drop up to 16 files. Use **Выбрать папку ресурсов…** for direct folder imports. In the browser, enter the full local path and click **Проанализировать**. Expand a package to see its contents, then choose **Обработать и добавить в индекс**. With multiple packages analyzed, **Обработать проанализированные пакеты** queues the remaining packages using settings supported by each format. The jobs list displays progress and offers cancellation or retry where available.

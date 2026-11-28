@@ -5,6 +5,7 @@ import { AssetIndex } from '../core/index/asset-index.mjs'
 import { dataPaths } from '../core/config/data-paths.mjs'
 import { ThumbnailCache } from '../core/thumbnails/thumbnail-cache.mjs'
 import { assetThumbnail } from '../core/thumbnails/thumbnail-service.mjs'
+import { assetGroup } from '../core/catalog/relations/asset-group.mjs'
 
 const uuid = z.string().uuid()
 const limit = z.number().int().min(1).max(20).default(20)
@@ -31,7 +32,8 @@ export async function startMcp(database, env = process.env) {
   const libraryIds = env.ASSET_VIEWER_MCP_LIBRARIES === undefined ? undefined :
     z.array(uuid).max(100).parse(env.ASSET_VIEWER_MCP_LIBRARIES.split(',').map(value => value.trim()).filter(Boolean))
   const allow = id => libraryIds === undefined || libraryIds.includes(id)
-  const cache = new ThumbnailCache(dataPaths(env).thumbnails)
+  const paths = dataPaths(env)
+  const cache = new ThumbnailCache(paths.thumbnails)
   const index = new AssetIndex(database, { readOnly: true })
   const server = new McpServer({ name: 'Asset Viewer', version: '0.1.0' })
   const audit = env.ASSET_VIEWER_MCP_LOG === '1'
@@ -67,6 +69,13 @@ export async function startMcp(database, env = process.env) {
     const { root, generation, ...asset } = find(id)
     return asset
   })
+  tool('get_asset_group', 'Read a model and its related parts from indexed references and managed import records.',
+    { id: uuid, limit: z.number().int().min(1).max(10).default(10), offset }, async ({ id, limit, offset }) => {
+      const group = await assetGroup(index, id, { importDirectory: paths.imports, libraryIds })
+      if (!group) throw new Error('Asset unavailable.')
+      return { ...group, members: group.members.slice(offset, offset + limit),
+        nextOffset: offset + limit < group.members.length ? offset + limit : null }
+    })
   tool('get_asset_preview', 'Return the cached PNG thumbnail of an indexed asset if available.', { id: uuid }, async ({ id }) => {
     const preview = await assetThumbnail(index, cache, id, { libraryIds })
     if (!preview) throw new Error('Asset unavailable.')

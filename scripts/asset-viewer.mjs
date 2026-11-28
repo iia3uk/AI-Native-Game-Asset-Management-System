@@ -18,6 +18,7 @@ import { processIoStore } from '../core/packages/unreal/iostore/import.mjs'
 import { isIoStorePath } from '../core/packages/unreal/iostore/source.mjs'
 import { runPackageFolder } from './cli/package-folder.mjs'
 import { runPackageExport } from './cli/package-export.mjs'
+import { assetGroup, assetGroupDocument } from '../core/catalog/relations/asset-group.mjs'
 
 const string = { type: 'string' }
 const flag = { type: 'boolean' }
@@ -31,6 +32,7 @@ const commands = {
   'watch-packages': { args: ['library-id', 'on|off'], options: { format: string } },
   search: { args: ['query?'], options: { ...paging, library: string, kind: string, hash: string, smart: flag } },
   inspect: { args: ['asset-id'], options: { profile: string } },
+  related: { args: ['asset-id'], options: { document: string } },
   preview: { args: ['asset-id'], options: { 'dry-run': flag, queue: flag, status: flag } },
   jobs: { args: ['job-id?'], options: { ...paging, library: string, type: string,
     ...Object.fromEntries(Object.keys(jobActions).map(action => [action, flag])) } },
@@ -167,6 +169,13 @@ async function execute(index, paths, command, [input, setting], values) {
       const details = index.inspect(input, { profileId: values.profile })
       if (!details) throw new Error('Asset unavailable.')
       return details
+    }
+    case 'related': {
+      const options = { importDirectory: paths.imports }
+      const value = values.document === undefined ? await assetGroup(index, input, options) :
+        await assetGroupDocument(index, input, values.document, options)
+      if (!value) throw new IndexInputError('Asset or related document unavailable.')
+      return value
     }
     case 'preview': {
       const result = await preview(index, new ThumbnailCache(paths.thumbnails), input, values)

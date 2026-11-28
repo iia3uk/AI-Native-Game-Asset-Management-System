@@ -45,7 +45,7 @@ test('stdio MCP exposes bounded read-only tools and filters the configured libra
   try {
     await client.connect(transport)
     const { tools } = await client.listTools()
-    assert.equal(tools.length, 10)
+    assert.equal(tools.length, 11)
     assert.ok(tools.every(tool => tool.annotations.readOnlyHint))
     const call = async (name, args = {}) => {
       const response = await client.callTool({ name, arguments: args })
@@ -62,6 +62,10 @@ test('stdio MCP exposes bounded read-only tools and filters the configured libra
     assert.deepEqual(smart.assets.map(item => item.id), [asset.id])
     assert.equal(smart.assets[0].classification.type, 'model')
     assert.equal((await call('get_asset_metadata', { id: asset.id })).root, undefined)
+    const relations = await call('get_asset_group', { id: asset.id, limit: 1 })
+    assert.equal(relations.asset.root, undefined)
+    assert.deepEqual(relations.members.map(({ path, status }) => ({ path, status })), [{ path: 'first.mtl', status: 'missing' }])
+    assert.equal(relations.nextOffset, 1)
     const { profiles } = await call('list_quality_profiles')
     assert.equal(profiles.length, 6)
     const analysis = await call('get_asset_analysis', { id: asset.id, profileId: 'mobile-game', limit: 1 })
@@ -81,6 +85,7 @@ test('stdio MCP exposes bounded read-only tools and filters the configured libra
     assert.equal((await call('find_identical_assets', { hash: asset.hash })).assets.length, 1)
     const denied = await client.callTool({ name: 'get_asset', arguments: { id: hiddenAsset.id } })
     assert.equal(denied.isError, true)
+    assert.equal((await client.callTool({ name: 'get_asset_group', arguments: { id: hiddenAsset.id } })).isError, true)
     assert.equal((await client.callTool({ name: 'get_asset_analysis', arguments: { id: hiddenAsset.id } })).isError, true)
     assert.equal((await client.callTool({ name: 'get_asset_preview', arguments: { id: hiddenAsset.id } })).isError, true)
     const invalid = await client.callTool({ name: 'list_assets', arguments: { limit: 200 } })

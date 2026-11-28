@@ -3,6 +3,7 @@ import { mountIndexThumbnail } from './index-thumbnail.js'
 import { mountPackageImporter } from '../package-importer/index.js'
 import { mountPackageWatch } from './package-watch.js'
 import { renderClassification } from './classification.js'
+import { mountAssetRelations } from './asset-relations.js'
 
 const $ = id => document.getElementById('index-' + id)
 const number = new Intl.NumberFormat('ru')
@@ -99,6 +100,7 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
   let pollTimer
   const quality = mountQualityProfile({ json, post, run, currentAsset: () => asset?.id })
   const thumbnail = mountIndexThumbnail({ json, post })
+  const relations = mountAssetRelations($('relations'), { json, openAsset: selectIndexed })
   const packages = mountPackageImporter({ dialog, json, post, openIndex,
     hasWatchedLibraries: () => libraries.some(library => library.packageWatchFormats.length),
     openLibrary: id => run(async () => {
@@ -174,6 +176,7 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
     details.hidden = !record
     quality.visible(Boolean(record))
     thumbnail.select(record)
+    relations.select(record?.id)
     renderClassification($('classification'), record?.classification)
     if (!record) return
     $('name').textContent = record.name
@@ -270,6 +273,7 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
           if (automatic && asset) {
             const { asset: refreshed, analysis, validation } = await json(quality.assetUrl(asset.id))
             renderClassification($('classification'), refreshed.classification)
+            relations.refresh()
             renderAnalysis(analysis, { keepOpen: true })
             quality.show(validation)
             void thumbnail.refresh()
@@ -359,9 +363,8 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
   }))
   $('prev').addEventListener('click', () => void run(() => search(Math.max(0, offset - 50))))
   $('next').addEventListener('click', () => void run(() => search(nextOffset)))
-  results.addEventListener('click', event => {
-    const id = event.target.closest('button')?.dataset.id
-    if (id) void run(async () => {
+  function selectIndexed(id) {
+    void run(async () => {
       const { asset: record, analysis, validation } = await json(quality.assetUrl(id))
       setAsset(record)
       renderAnalysis(analysis)
@@ -369,6 +372,10 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
       await quality.load()
       details.scrollIntoView({ block: 'nearest' })
     })
+  }
+  results.addEventListener('click', event => {
+    const id = event.target.closest('button')?.dataset.id
+    if (id) selectIndexed(id)
   })
   details.addEventListener('submit', event => {
     event.preventDefault()

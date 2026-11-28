@@ -1,11 +1,10 @@
 import { createHash } from 'node:crypto'
 import { realpath, stat, statfs } from 'node:fs/promises'
-import { exportFolders } from '../../conversion/artifacts.mjs'
 import { checkedPath, fileInfo, folderPath, inside } from '../../files/asset-files.mjs'
 import { IndexConflictError, IndexInputError } from '../../index/index-errors.mjs'
 import { readPackageDocument, readPackageResult } from '../manifest-page.mjs'
 import { availablePackageAssets } from '../cleanup/retired.mjs'
-import { packageHashPattern, validPackageSegment } from '../source.mjs'
+import { packageArtifactPaths, recordedArtifact } from '../artifact-files.mjs'
 import { isUnrealLoose } from '../unreal/loose/source.mjs'
 import { selectPackageAssets } from './dependencies.mjs'
 import { processedAssets } from './processed.mjs'
@@ -13,7 +12,6 @@ import { processedAssets } from './processed.mjs'
 const exportLimit = 9 * 1024 ** 3
 const spaceReserve = 64 * 1024 ** 2
 const documents = ['manifest', 'dependencies', 'conversion-report']
-const dataFolders = new Set(['Source', ...exportFolders])
 const changed = () => new IndexConflictError('Файлы или отчёт импорта изменились. Проверьте результат импорта.')
 const json = data => JSON.stringify(data, null, 2) + '\n'
 const hashText = text => createHash('sha256').update(text).digest('hex')
@@ -48,24 +46,13 @@ export async function verifyExportSpace(path, bytes) {
   if (bavail * bsize < BigInt(bytes + spaceReserve)) throw new IndexConflictError('Недостаточно свободного места для экспорта.')
 }
 
-function assetFiles(asset) {
-  return [
-    asset.output && { path: asset.output, sha256: asset.hash, size: asset.size },
-    asset.metadata && { path: asset.metadata, sha256: asset.metadataHash },
-    asset.preview && { path: asset.preview, sha256: asset.previewHash },
-    asset.materialDescription, asset.artifact, ...(asset.exports ?? []),
-  ].filter(file => file?.path)
-}
-
 async function collectFiles(directory, rows, byteLimit, signal) {
   const files = new Map()
   let bytes = 0
-  for (const row of rows) for (const { path, sha256, size } of assetFiles(row)) {
+  for (const row of rows) for (const artifact of packageArtifactPaths(row)) {
     signal.throwIfAborted()
-    const segments = typeof path === 'string' && path.length <= 4096 ? path.split('/') : []
-    if (segments.length < 2 || !dataFolders.has(segments[0]) ||
-        segments.some(segment => !validPackageSegment(segment, 255)) ||
-        typeof sha256 !== 'string' || !packageHashPattern.test(sha256)) throw changed()
+    if (!recordedArtifact(artifact)) throw changed()
+    const { path, sha256, size } = artifact
     const key = path.normalize('NFC').toLowerCase()
     const prior = files.get(key)
     if (prior) {
@@ -122,7 +109,7 @@ export async function preparePackageExport(importDirectory, protectedRoots, job,
   const available = processedOnly ? managed.assets : await availablePackageAssets(managed.directory, managed.assets, signal)
   const entryKey = managed.archive ? 'entries' : 'assets'
   const selected = available[ordinal]
-  if (selected && !assetFiles(selected).length) throw new IndexInputError('Для ресурса нет файлов для экспорта.')
+  if (selected && !packageArtifactPaths(selected).length) throw new IndexInputError('Для ресурса нет файлов для экспорта.')
   const selection = selected && await selectPackageAssets({ ...managed, assets: available }, dependencies.data, selected, signal)
   const byteLimit = isUnrealLoose(conversion.data.packageFormat) ? 20 * 1024 ** 3 + spaceReserve : exportLimit
   const assets = selection?.assets ?? (processedOnly ? processedAssets(available) : available)

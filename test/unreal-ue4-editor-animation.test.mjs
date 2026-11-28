@@ -80,6 +80,15 @@ test('loose UE4 import publishes an independent clip and a skinned GLB with the 
   const clip = sourceClip.exports.find(item => item.role === 'animation')
   assert.equal(preview.metrics.animations, 1)
   assert.equal(clip.name, 'Attack')
+  const matches = await query('search', 'SK_Test', '--library', job.result.library.id)
+  const indexed = matches.assets.find(item => item.path === preview.path)
+  const group = await query('related', indexed.id)
+  assert.ok(group.members.some(part => part.path === clip.path && part.role === 'animation' && part.status === 'indexed'))
+  const skeletonPath = find('Character_Skeleton').skeleton.path
+  const skeletonDocument = group.members.find(part => part.document === skeletonPath)
+  assert.equal(skeletonDocument.role, 'skeleton')
+  const skeletonInfo = await query('related', indexed.id, '--document', skeletonDocument.document)
+  assert.ok(skeletonInfo.data.bones.length > 0)
   for (const artifact of [preview, clip]) {
     const loaded = glb(await readFile(join(directory, artifact.path)))
     const [animation] = loaded.document.animations

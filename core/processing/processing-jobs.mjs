@@ -50,6 +50,12 @@ export class ProcessingJobs {
     return shape(this.#db.prepare('SELECT ' + fields + ' FROM processing_jobs WHERE id = ?').get(id))
   }
 
+  completedImport(libraryId) {
+    return shape(this.#db.prepare(`SELECT ${fields} FROM processing_jobs
+      WHERE library_id = ? AND type = 'package-import' AND status = 'completed'
+      ORDER BY rowid DESC LIMIT 1`).get(libraryId))
+  }
+
   list({ libraryId, type, limit = 50, offset = 0 } = {}) {
     const conditions = []
     const args = []

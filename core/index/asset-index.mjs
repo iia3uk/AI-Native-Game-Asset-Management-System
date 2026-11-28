@@ -434,6 +434,15 @@ export class AssetIndex {
     `).get(id))
   }
 
+  assetPaths(libraryId, paths) {
+    validateId(libraryId)
+    if (!paths.length) return []
+    return this.#db.prepare(`SELECT a.id, a.name, a.path, a.ext, a.kind, a.hash, a.size, a.mtime, a.ctime
+      FROM assets a JOIN libraries l ON l.id = a.library_id AND l.enabled = 1
+      WHERE a.library_id = ? AND a.missing_since IS NULL AND a.path_key IN (${paths.map(() => '?').join(',')})`)
+      .all(libraryId, ...paths.map(pathKey))
+  }
+
   thumbnailSource(id, libraryIds) {
     validateId(id)
     const asset = this.#db.prepare(`SELECT a.id, a.library_id AS libraryId, a.path, a.ext, a.size, a.hash,
