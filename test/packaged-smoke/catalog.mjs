@@ -51,5 +51,16 @@ test('the packaged app classifies an indexed file and searches offline in Russia
   const run = await query('automation-run', id)
   assert.equal(run.phase, 'complete')
   assert.equal(run.report.duplicates.geometry, 1)
+  const project = await query('project-save', '--set-json', JSON.stringify({
+    name: 'Pine lakeside game', brief: 'Нужны сосны', engine: 'defold', platform: 'Desktop', libraryIds: [id],
+    limits: { maxTriangles: 1 },
+  }))
+  const picked = await query('project-recommend', project.id, 'модели сосны')
+  assert.ok(picked.assets.some(asset => asset.id === assets[0].id))
+  const { collections: [selection] } = await query('project', project.id)
+  await query('project-members', project.id, selection.id, '--add', assets[0].id)
+  const plan = await query('project-export-plan', project.id, selection.id)
+  assert.deepEqual(plan.assets[0].dependencies.map(item => item.name), ['Pine.mtl'])
+  assert.equal(plan.assets[0].budget, 'pass')
   assert.equal(await readFile(source, 'utf8'), geometry)
 })

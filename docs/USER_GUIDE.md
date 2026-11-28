@@ -80,6 +80,23 @@ npm run cli -- automation-retry <run-id> --json
 
 Use `automation-set --set-json` to save the configuration in the same shape as the API. A CLI run advances only its linked jobs. Use `--queue` to leave the run to the next running application or server.
 
+## Plan a game project
+
+Open **Проекты → Новый проект**. Set the engine, target platform, genre and style and describe the game in a sentence or two. Check specific libraries to limit the catalog scope. In **Технический бюджет**, set the limits needed for the project. Saving runs the first local recommendation against the brief.
+
+Use **Подбор** to narrow the result with a phrase such as `сосны до 5000 треугольников` or an asset type. The list shows the known technical description and the terms matched in the catalog. Measurements required by a configured budget must be available for an asset to appear. Results draw from up to 300 matching candidates. Open **Карточка** to inspect an indexed asset or **Открыть** to preview it.
+
+Select files and use **Добавить в коллекцию**. Open **Коллекции** to create a named collection or review an existing one. Removing members from a collection edits the selection in the index. Archiving a project keeps its description and collections available for later restoration.
+
+**План экспорта · JSON** downloads the plan for the current collection page. It contains relative file names, recorded hashes, budget results and dependency evidence. A managed package entry can include `package.jobId` and `package.asset`, which identify the existing selective package export. Use the package export workflow to preview the destination and publish files.
+
+```sh
+npm run cli -- projects --json
+npm run cli -- project-recommend <project-id> "сосны до 5000 треугольников" --json
+npm run cli -- project-members <project-id> <collection-id> --add <asset-id> --json
+npm run cli -- project-export-plan <project-id> <collection-id> --json
+```
+
 ## Import a Unity package
 
 Open **Индекс → Импорт пакетов Unity и Unreal**. In the desktop app, select or drop up to 16 files. Use **Выбрать папку ресурсов…** for direct folder imports. In the browser, enter the full local path and click **Проанализировать**. Expand a package to see its contents, then choose **Обработать и добавить в индекс**. With multiple packages analyzed, **Обработать проанализированные пакеты** queues the remaining packages using settings supported by each format. The jobs list displays progress and offers cancellation or retry where available.

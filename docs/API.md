@@ -25,6 +25,13 @@ The server binds to IPv4 loopback. Browser writes require the current origin and
 | POST | `/api/index/jobs/:id/retry` | Queues a failed, cancelled or interrupted job with fewer than three started attempts |
 | POST | `/api/index/libraries/:id/disconnect` | Empty object. Hides the library and retains its records |
 | GET | `/api/index/search` | `q`, `library`, `kind`, `mode` (`text` by default or `smart`), `limit` (1–100), `offset`. Returns `assets`, including generated `classification` data, and `nextOffset` |
+| GET | `/api/index/projects` | Paged project settings, including archive state and revision |
+| POST | `/api/index/projects` | Create a project. Accepts `name`, `engine`, `platform`, `genre`, `style`, `brief`, `limits`, optional `maxFileMiB`, `libraryIds` and `archived`. An empty library list means all connected libraries |
+| GET / POST | `/api/index/projects/:id` | Read the project and collection summaries, or replace settings using its current `revision` |
+| GET | `/api/index/projects/:id/recommend` | Optional `q`, `type` and `limit` (1–50). Returns matches, evidence, applied limits and checked budget results |
+| POST | `/api/index/projects/:id/collections` | Create one named collection with `name` |
+| GET / POST | `/api/index/projects/:id/members?collection=<id>` | Page collection members, or atomically update up to 100 IDs with `assetIds` and `action` (`add` or `remove`) |
+| GET | `/api/index/projects/:id/export-plan?collection=<id>` | Read-only plan with budget checks, dependency evidence and optional managed package reference. Accepts `offset` and `limit` (1–20) |
 | GET | `/api/index/semantic` | Provider status and batch size. Optional `library` adds coverage for that library |
 | POST | `/api/index/semantic/build` | `libraryId`, optional `limit` (1–64), and `allowRemote: true` for an external provider. Returns `written`, provider status and updated coverage |
 | POST | `/api/index/semantic/search` | `q`, `libraryId`, optional `kind` and `limit` (1–100), and `allowRemote: true` for external calls. Returns a result page and `semantic` status including fallback or comparison details |

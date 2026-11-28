@@ -7,6 +7,7 @@ import { ThumbnailCache } from '../core/thumbnails/thumbnail-cache.mjs'
 import { assetThumbnail } from '../core/thumbnails/thumbnail-service.mjs'
 import { assetGroup } from '../core/catalog/relations/asset-group.mjs'
 import { similarAssets } from '../core/catalog/similarity/catalog.mjs'
+import { registerProjectTools } from './cli/mcp-projects.mjs'
 
 const uuid = z.string().uuid()
 const limit = z.number().int().min(1).max(20).default(20)
@@ -109,6 +110,7 @@ export async function startMcp(database, env = process.env) {
     })
   tool('find_identical_assets', 'Find available indexed files with exactly this SHA-256.', { ...paging, hash },
     args => page(index.search({ ...args, libraryIds })))
+  registerProjectTools(tool, index, { libraryIds, importDirectory: paths.imports, env, summary })
   const transport = new StdioServerTransport()
   server.server.onclose = () => void index.close()
   try {

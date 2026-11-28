@@ -86,6 +86,28 @@ test('The packaged server automatically imports a stock Pak with its bundled wor
         assert.equal(description.parentStatus, 'missing')
         assert.deepEqual(description.bindings.map(binding => [binding.role, binding.status, binding.path]),
           [['baseColor', 'resolved', texture.path]])
+        const project = await cli('project-save', '--set-json', JSON.stringify({
+          name: 'Packaged Unreal test', engine: 'unreal', libraryIds: [result.id],
+        }))
+        const { collections: [shortlist] } = await cli('project', project.id)
+        const primary = assets.find(asset => asset.name === 'Packaged-Model.glb')
+        await cli('project-members', project.id, shortlist.id, '--add', primary.id)
+        const plan = await cli('project-export-plan', project.id, shortlist.id)
+        assert.equal(plan.assets[0].package.jobId, job.id)
+        assert.ok(Number.isSafeInteger(plan.assets[0].package.asset))
+        assert.ok(plan.assets[0].dependencies.some(item => item.assetId === collision.id))
+        // The mesh references /Game/Example/MI_Panel. The separate packaged paint is not its material.
+        assert.equal(plan.assets[0].status, 'review')
+        assert.ok(plan.assets[0].issues.some(issue => issue.role === 'material' && issue.status === 'missing'))
+        assert.ok(!plan.assets[0].dependencies.some(item => item.assetId === texture.id))
+        const destination = join(directory, 'Project Export')
+        await mkdir(destination)
+        const args = ['package-export', plan.assets[0].package.jobId, destination, '--asset', String(plan.assets[0].package.asset)]
+        const exportPlan = await cli(...args)
+        assert.equal(exportPlan.scope, 'asset')
+        assert.ok(exportPlan.paths.includes(primary.path))
+        const exported = await cli(...args, '--plan-key', exportPlan.key)
+        assert.deepEqual(await readFile(join(exported.directory, primary.path)), await readFile(join(result.root, primary.path)))
         const reused = await cli('unreal-extract', source, '--fbx')
         assert.equal(reused.reused, true)
         assert.deepEqual(reused.meshes.derivatives, job.result.report.meshes.derivatives)

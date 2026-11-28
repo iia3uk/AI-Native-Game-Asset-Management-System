@@ -22,6 +22,7 @@ import { assetGroup, assetGroupDocument } from '../core/catalog/relations/asset-
 import { semanticCatalog } from '../core/catalog/embeddings/search.mjs'
 import { queueSimilarity, similarAssets, similarityBatch } from '../core/catalog/similarity/catalog.mjs'
 import { waitForAutomation } from './cli/automation.mjs'
+import { runProjectCommand } from './cli/projects.mjs'
 
 const string = { type: 'string' }
 const flag = { type: 'boolean' }
@@ -65,6 +66,13 @@ const commands = {
   'automation-retry': { args: ['run-id'], options: { queue: flag } },
   'automation-cancel': { args: ['run-id'], options: {} },
   'automation-jobs': { args: ['run-id'], options: paging },
+  projects: { args: [], options: paging },
+  project: { args: ['project-id'], options: {} },
+  'project-save': { args: ['project-id?'], options: { 'set-json': string } },
+  'project-collection': { args: ['project-id', 'name'], options: {} },
+  'project-members': { args: ['project-id', 'collection-id'], options: { ...paging, add: string, remove: string } },
+  'project-recommend': { args: ['project-id', 'query?'], options: { type: string, limit: string } },
+  'project-export-plan': { args: ['project-id', 'collection-id'], options: paging },
   export: { args: [], options: { library: string } },
   doctor: { args: [], options: {} },
   backup: { args: [], options: { 'dry-run': flag } },
@@ -151,6 +159,9 @@ async function runPackageOperation(paths, label, operation) {
 }
 
 async function execute(index, paths, command, [input, setting], values) {
+  if (command === 'projects' || command === 'project' || command.startsWith('project-')) {
+    return runProjectCommand(index, paths, command, input, setting, values, page)
+  }
   switch (command) {
     case 'libraries': return index.libraries()
     case 'connect': return index.connect(input)
@@ -367,7 +378,10 @@ async function main([command, ...args]) {
   const changesJob = command === 'jobs' && Object.keys(jobActions).filter(action => values[action]).length
   if (changesJob && (!input || changesJob > 1)) throw new IndexInputError('Specify a job ID and one action.')
   const modifiesAutomation = ['automation-set', 'automation-run', 'automation-retry', 'automation-cancel'].includes(command)
-  const readOnly = (!['connect', 'scan', 'watch', 'watch-packages', 'embedding-index', 'similarity-build'].includes(command) && !modifiesAutomation &&
+  const modifiesProject = ['project-save', 'project-collection'].includes(command) ||
+    (command === 'project-members' && (values.add !== undefined || values.remove !== undefined))
+  const readOnly = (!['connect', 'scan', 'watch', 'watch-packages', 'embedding-index', 'similarity-build'].includes(command) &&
+    !modifiesAutomation && !modifiesProject &&
     !modifiesProfile && !queuesPreview && !changesJob) ||
     Boolean(values['dry-run'])
   const index = readOnly ? new AssetIndex(paths.database, { readOnly }) : await AssetIndex.open(paths.database)

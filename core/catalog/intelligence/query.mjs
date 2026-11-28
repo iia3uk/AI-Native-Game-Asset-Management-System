@@ -13,5 +13,5 @@ export function smartQuery(query) {
     return ' '
   })
   const terms = concepts(searchWords(text).filter(word => !filler.has(word)))
-  return { match: terms.map(term => (assetTypes.has(term) ? 'technical_terms : ' : '') + '"' + term + '"').join(' AND '), triangles }
+  return { match: terms.map(term => (assetTypes.has(term) ? 'technical_terms : ' : '') + '"' + term + '"').join(' AND '), triangles, terms }
 }

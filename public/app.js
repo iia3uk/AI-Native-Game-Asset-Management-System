@@ -13,6 +13,7 @@ import { renderFileList } from './catalog/file-list.js'
 import { ensurePreview } from './preview/loaders/prepare.js'
 import { json, post } from './shared/http.js'
 import { mountIndex } from './library/index.js'
+import { mountProjects } from './projects/workspace.js'
 
 const $ = id => document.getElementById(id)
 const ui = Object.fromEntries([
@@ -602,13 +603,15 @@ ui['demo-mode'].addEventListener('click', async () => {
     ui['demo-mode'].disabled = false
   }
 })
-mountIndex({ json, post,
+async function openIndexedPreview({ folder: info, groupId, fileId }) {
+  const folder = registerFolder(info, true)
+  await activateCatalog(folder, { pack: localGroupId(folder, groupId), file: fileId })
+}
+const indexed = mountIndex({ json, post,
   currentFolder: () => state.folder?.demo ? null : state.folder?.root,
-  openPreview: async ({ folder: info, groupId, fileId }) => {
-    const folder = registerFolder(info, true)
-    await activateCatalog(folder, { pack: localGroupId(folder, groupId), file: fileId })
-  },
+  openPreview: openIndexedPreview,
 })
+mountProjects({ json, post, openAsset: indexed.inspect, openPreview: openIndexedPreview })
 ui['add-folder'].addEventListener('click', showFolderDialog)
 ui['remove-folder'].addEventListener('click', () => {
   if (!state.folder) return

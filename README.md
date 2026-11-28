@@ -8,6 +8,8 @@ The library compares local previews, groups normalized geometry matches and iden
 
 Library automation can run after file changes or on an interval. It scans and classifies assets, imports selected package formats into managed storage, prepares previews and reports duplicate groups. [Automation setup](docs/USER_GUIDE.md#automate-a-library).
 
+Game projects save design briefs and technical budgets, find matching assets in selected libraries and curate collections with export plans. [Project workflow](docs/USER_GUIDE.md#plan-a-game-project).
+
 [Русский README](README.ru.md) · [User guide](docs/USER_GUIDE.md) · [Development status](docs/STATUS.md)
 
 ![Asset Viewer with the procedural woodland cabin demo](docs/screenshots/demo.png)

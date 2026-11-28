@@ -1,0 +1,64 @@
+import { assetTypes, labels } from '../intelligence/vocabulary.mjs'
+import { smartQuery } from '../intelligence/query.mjs'
+import { IndexInputError } from '../../index/index-errors.mjs'
+import { libraryScope, pageSize, projectText } from './settings.mjs'
+
+const generic = new Set(('game games gameplay project level scene assets asset setting environment type add create ' +
+  'игра игры игру игровой игровой проект уровень уровней сцена сцену ассет ассеты ассетов создание сделать нужен нужны ' +
+  'мобильная мобильной mobile platform под поддержка').split(' '))
+const evidenceWeight = { name: 5, path: 2, technical: 4, metadata: 3 }
+const searchLimit = 300
+const topics = words => words.filter(term => !assetTypes.has(term) && !generic.has(term) && !/^\d+$/.test(term))
+
+export function projectBudget(project, ...textLimits) {
+  const maximum = Math.min(project.limits.maxTriangles ?? Infinity, ...textLimits.map(value => value ?? Infinity))
+  return Number.isFinite(maximum) ? { ...project.limits, maxTriangles: maximum } : { ...project.limits }
+}
+
+export function recommendProject(index, projectId, { q = '', type = '', limit = 24, libraryIds } = {}) {
+  pageSize(limit, 0, 50)
+  if (type && !assetTypes.has(type)) throw new IndexInputError('Некорректный тип ассета.')
+  const project = index.projects.get(projectId)
+  const request = smartQuery(projectText(q, 300))
+  const brief = smartQuery([project.style, project.genre, project.brief].join(' '))
+  const required = topics(request.terms).slice(0, 28)
+  const context = topics(brief.terms).slice(0, 40)
+  const types = type ? [type] : request.terms.filter(word => assetTypes.has(word))
+  const limits = projectBudget(project, request.triangles, brief.triangles)
+  const records = index.projects.candidates(libraryScope(project, libraryIds), {
+    terms: required.length ? required : context, types, maxTriangles: limits.maxTriangles ?? null,
+    maxFileMiB: project.maxFileMiB, limit: searchLimit + 1,
+  })
+  const queryTerms = new Set(required)
+  const contextTerms = new Set(context)
+  const matches = []
+  let rejected = 0
+  for (const { asset, evidence } of records.slice(0, searchLimit)) {
+    const reasons = new Map()
+    for (const [source, words] of Object.entries(evidence)) {
+      for (const term of words.split(' ')) {
+        if (!queryTerms.has(term) && !contextTerms.has(term)) continue
+        const weight = evidenceWeight[source] * (queryTerms.has(term) ? 3 : 1)
+        if ((reasons.get(term)?.weight ?? 0) < weight) reasons.set(term, { term, source, weight, label: labels.get(term) })
+      }
+    }
+    if ((required.length || context.length) && !reasons.size) continue
+    matches.push({ asset, reasons: [...reasons.values()].sort((a, b) => b.weight - a.weight),
+      score: [...reasons.values()].reduce((sum, reason) => sum + reason.weight, 0) })
+  }
+  matches.sort((left, right) => right.score - left.score)
+  const assets = []
+  let examined = 0
+  for (const match of matches) {
+    const validation = index.projectQuality(match.asset, limits)
+    examined++
+    if (['fail', 'unknown'].includes(validation.status)) {
+      rejected++
+      continue
+    }
+    assets.push({ ...match.asset, reasons: match.reasons.slice(0, 5).map(({ weight, ...reason }) => reason),
+      checks: validation.checks })
+    if (assets.length === limit) break
+  }
+  return { assets, limits, examined, rejected, limited: records.length > searchLimit }
+}

@@ -22,6 +22,7 @@ import { IntelligenceRecords } from './intelligence/records.mjs'
 import { SemanticVectors } from './intelligence/vectors.mjs'
 import { SimilarityRecords } from './intelligence/similarity.mjs'
 import { AutomationCatalog } from '../processing/automation/catalog.mjs'
+import { GameProjectCatalog } from '../catalog/projects/catalog.mjs'
 
 const readable = 'a.id, a.library_id AS libraryId, l.name AS library, a.path, a.name, a.ext, a.kind,' +
   ' a.size, a.mtime, a.hash, a.first_seen AS firstSeen, a.missing_since AS missingSince,' +
@@ -95,6 +96,7 @@ export class AssetIndex {
       this.vectors = new SemanticVectors(this.#db)
       this.similarity = new SimilarityRecords(this.#db)
       this.automations = new AutomationCatalog(this.#db, this)
+      this.projects = new GameProjectCatalog(this.#db)
     } catch (error) {
       this.#db.close()
       throw error
@@ -487,6 +489,11 @@ export class AssetIndex {
     const details = { asset, versions: this.versions(id), analysis }
     if (profileId !== undefined) details.validation = validateQuality(asset, analysis, this.qualityProfiles.get(profileId))
     return details
+  }
+
+  projectQuality(asset, limits) {
+    const analysis = Object.keys(limits).length ? this.#analysis(asset) : null
+    return validateQuality(asset, analysis, { limits })
   }
 
   #analysis(asset) {

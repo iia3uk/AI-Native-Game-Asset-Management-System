@@ -1,0 +1,51 @@
+const $ = name => document.getElementById('projects-' + name)
+const numericLimits = ['maxTriangles', 'maxTextureEdge']
+
+export function projectEditor(form, libraries) {
+  const fields = form.elements
+  const choices = $('libraries')
+  const values = () => [...choices.querySelectorAll('input:checked')].map(input => input.value)
+  const summary = () => {
+    const count = values().length
+    $('scope-summary').textContent = 'Библиотеки · ' + (count || 'все')
+  }
+  choices.addEventListener('change', summary)
+
+  function show(project) {
+    form.reset()
+    const selected = new Set(project?.libraryIds ?? [])
+    const available = new Map(libraries().map(library => [library.id, library.name]))
+    for (const id of selected) if (!available.has(id)) available.set(id, 'Отключённая библиотека · ' + id.slice(0, 8))
+    choices.replaceChildren(...[...available].map(([id, name]) => {
+      const label = document.createElement('label')
+      const input = document.createElement('input')
+      label.className = 'projects-check'
+      input.type = 'checkbox'
+      input.value = id
+      input.checked = selected.has(id)
+      label.append(input, name)
+      return label
+    }))
+    summary()
+    for (const field of ['name', 'engine', 'genre', 'style', 'platform', 'brief', 'maxFileMiB']) {
+      fields[field].value = project?.[field] ?? (field === 'engine' ? 'defold' : '')
+    }
+    for (const key of numericLimits) fields[key].value = project?.limits[key] ?? ''
+    fields.requireVerifiedDependencies.checked = Boolean(project?.limits.requireVerifiedDependencies)
+  }
+
+  function read(project) {
+    const result = {}
+    for (const field of ['name', 'engine', 'genre', 'style', 'platform', 'brief']) result[field] = fields[field].value
+    const limits = { ...project?.limits }
+    for (const key of numericLimits) {
+      delete limits[key]
+      if (fields[key].value !== '') limits[key] = fields[key].valueAsNumber
+    }
+    limits.requireVerifiedDependencies = fields.requireVerifiedDependencies.checked
+    return { ...result, libraryIds: values(), limits, maxFileMiB: fields.maxFileMiB.valueAsNumber || null,
+      archived: project?.archived ?? false, ...(project && { revision: project.revision }) }
+  }
+
+  return { show, read }
+}

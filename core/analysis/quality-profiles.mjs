@@ -32,7 +32,7 @@ function presetFor(id) {
   return preset
 }
 
-function validateLimits(input) {
+export function validateQualityLimits(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new IndexInputError('Укажите пороги профиля.')
   const limits = {}
   for (const [key, value] of Object.entries(input)) {
@@ -83,7 +83,7 @@ export class QualityProfiles {
         (change.reset !== undefined && (change.reset !== true || change.limits !== undefined))) {
       throw new IndexInputError('Некорректное изменение профиля.')
     }
-    const limits = change.reset === true ? null : JSON.stringify(validateLimits(change.limits))
+    const limits = change.reset === true ? null : JSON.stringify(validateQualityLimits(change.limits))
     return transaction(this.#db, () => {
       const saved = this.#db.prepare('SELECT revision FROM quality_profiles WHERE profile_id = ?').get(id)
       if ((saved?.revision ?? 0) !== change.revision) {
@@ -117,7 +117,10 @@ function budget(actual, limit, isMinimum = false) {
 }
 
 function textureBudget(analysis, kind, limit) {
-  if (kind === 'image') return budget(Math.max(analysis.metrics.width, analysis.metrics.height), limit)
+  if (kind === 'image') {
+    const { width, height } = analysis.metrics
+    return width > 0 && height > 0 ? budget(Math.max(width, height), limit) : unknown()
+  }
   if (kind !== 'model') return irrelevant()
   const images = analysis.dependencies.filter(item => item.role === 'image')
   const largest = images.reduce((current, item) => {

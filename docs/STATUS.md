@@ -16,7 +16,12 @@ The current development version is `0.1.0`. Product and Beta development starts 
 ## Automation
 
 - Schema 22 adds one saved workflow per connected library. It can run after a committed change, on a minute interval or on request. Package format and preview type are configurable. A run scans and classifies the source, imports new verified package versions, waits for their output scans, prepares previews and records job and duplicate counts.
-- Rule revisions, timers, queue links and preview cursors persist in SQLite. The UI and CLI show run history, related jobs and failed steps eligible for retry. A missed interval produces one catch-up run. Existing manual jobs and format-by-format auto-import remain available.
+- Rule revisions, timers, queue links and preview cursors persist in SQLite. The UI and CLI show run history, related jobs and failed steps eligible for retry. A missed interval produces one catch-up run. Interrupted workflow scans wait for any concurrent startup scan of the same library and then resume their recorded job. Existing manual jobs and format-by-format auto-import remain available.
+
+## Game projects
+
+- Schema 23 adds editable project briefs, engine and platform settings, technical budgets, library scopes and named collections. The Projects workspace ranks catalog matches from the brief and optional query using local name, path, classification and metadata evidence. It applies measured limits and can open a shortlisted asset in the catalog or viewer.
+- Collections retain indexed asset IDs across rescans and renames. Bulk updates, local JSON export plans and project archival are available in the workspace. Export plans include dependency evidence and the existing selective package export reference when an artifact can be matched to its import manifest. Read-only MCP project tools require explicit project access as well as the library scope.
 
 ## Active stabilization
 

@@ -6,6 +6,7 @@ import { assetIntelligenceSchema } from './schema/asset-intelligence.mjs'
 import { assetVectorsSchema } from './schema/asset-vectors.mjs'
 import { assetSimilaritySchema } from './schema/asset-similarity.mjs'
 import { automationSchema } from './schema/automation.mjs'
+import { gameProjectsSchema } from './schema/game-projects.mjs'
 import { IntelligenceRecords } from './intelligence/records.mjs'
 
 const initial = `
@@ -200,7 +201,7 @@ const packageImportPause = `
     CHECK (pause_requested IN (0, 1) AND (type = 'package-import' OR pause_requested = 0));
 `
 
-export const schemaVersion = 22
+export const schemaVersion = 23
 
 export function transaction(db, write) {
   db.exec('BEGIN IMMEDIATE')
@@ -245,10 +246,13 @@ export function migrate(db) {
         db.exec("ALTER TABLE asset_intelligence ADD COLUMN embedding_key TEXT NOT NULL DEFAULT ''")
       }
       db.exec(assetVectorsSchema)
-      new IntelligenceRecords(db).backfill(db)
     }
     if (lockedVersion < 21) db.exec(assetSimilaritySchema)
     if (lockedVersion < 22) db.exec(automationSchema)
+    if (lockedVersion < 23) {
+      db.exec(gameProjectsSchema)
+      new IntelligenceRecords(db).backfill(db)
+    }
     db.exec('PRAGMA user_version = ' + schemaVersion)
   })
 }

@@ -7,6 +7,7 @@
   <title>Asset Viewer</title>
   <link rel="icon" href="/brand/asset-viewer.ico">
   <link rel="stylesheet" href="/styles/viewer.css">
+  <link rel="stylesheet" href="/projects/projects.css">
   <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
   <script type="module" src="/app.js"></script>
 </head>
@@ -20,6 +21,7 @@
       <button id="fab-mode" class="tab-button" aria-pressed="true">Fab</button>
       <button id="open-folder" class="tab-button" aria-pressed="false">Локальные папки</button>
       <button id="index-mode" class="tab-button" aria-haspopup="dialog">Индекс</button>
+      <button id="projects-mode" class="tab-button" aria-haspopup="dialog">Проекты</button>
       <button id="package-process-folder-quick" type="button" class="tab-button" aria-haspopup="dialog" hidden>Импорт UE / Unity…</button>
       <button id="demo-mode" class="tab-button" aria-pressed="false">Демобиблиотека</button>
     </nav>
@@ -167,6 +169,93 @@
         <button id="folder-submit" type="submit" class="control primary-control">Открыть</button>
       </div>
     </form>
+  </dialog>
+  <dialog id="projects-dialog" class="folder-dialog projects-dialog" aria-labelledby="projects-heading">
+    <header class="projects-header">
+      <h2 id="projects-heading">Игровые проекты</h2>
+      <button id="projects-close" class="control" type="button">Закрыть</button>
+    </header>
+    <div class="projects-selector">
+      <label>Проект <select id="projects-select"></select></label>
+      <button id="projects-new" class="control" type="button">Новый проект</button>
+    </div>
+    <p id="projects-status" class="notice" role="status"></p>
+    <div class="projects-workspace">
+      <form id="projects-form" class="projects-settings">
+        <label>Название <input name="name" maxlength="80" required></label>
+        <div class="projects-pair">
+          <label>Движок
+            <select name="engine">
+              <option value="defold">Defold</option>
+              <option value="unity">Unity</option>
+              <option value="unreal">Unreal Engine</option>
+              <option value="godot">Godot</option>
+              <option value="other">Другое</option>
+            </select>
+          </label>
+          <label>Платформа <input name="platform" maxlength="80" placeholder="ПК, Android…"></label>
+          <label>Жанр <input name="genre" maxlength="80"></label>
+          <label>Стиль <input name="style" maxlength="80"></label>
+        </div>
+        <label>Описание игры
+          <textarea name="brief" maxlength="1200" rows="3" placeholder="Стилизованная рыбалка у озера в сосновом лесу"></textarea>
+        </label>
+        <details id="projects-scope" class="projects-fold">
+          <summary id="projects-scope-summary">Библиотеки</summary>
+          <p class="notice">Без отметок используется весь подключённый каталог.</p>
+          <div id="projects-libraries" class="projects-libraries"></div>
+        </details>
+        <details id="projects-budgets" class="projects-fold" open>
+          <summary>Технический бюджет</summary>
+          <div class="projects-pair">
+            <label>Треугольников до <input name="maxTriangles" type="number" min="1" max="1000000000"></label>
+            <label>Сторона текстуры, px <input name="maxTextureEdge" type="number" min="1" max="1000000"></label>
+            <label>Файл до, МиБ <input name="maxFileMiB" type="number" min="1" max="4096"></label>
+          </div>
+          <label class="projects-check"><input name="requireVerifiedDependencies" type="checkbox"> Проверенные зависимости</label>
+        </details>
+        <div class="projects-actions">
+          <button class="control primary-control" type="submit">Сохранить проект</button>
+          <button id="projects-archive" class="control" type="button" hidden>Архивировать</button>
+        </div>
+      </form>
+      <section id="projects-catalog" class="projects-catalog" aria-label="Подбор и коллекции" hidden>
+        <div class="projects-bar">
+          <div class="projects-tabs" role="group" aria-label="Вид проекта">
+            <button id="projects-recommend-tab" class="control" type="button" aria-pressed="true">Подбор</button>
+            <button id="projects-collections-tab" class="control" type="button" aria-pressed="false">Коллекции</button>
+          </div>
+          <label>Коллекция <select id="projects-collection"></select></label>
+        </div>
+        <form id="projects-search" class="projects-search">
+          <label>Уточнить запрос <input name="q" type="search" maxlength="300" placeholder="Например, сосны и звуки шагов"></label>
+          <label>Тип <select name="type">
+            <option value="">По запросу</option>
+            <option value="model">Модели</option>
+            <option value="texture">Текстуры</option>
+            <option value="material">Материалы</option>
+            <option value="animation">Анимации</option>
+            <option value="audio">Аудио</option>
+          </select></label>
+          <button class="control" type="submit">Подобрать</button>
+        </form>
+        <form id="projects-collection-form" class="projects-new-collection" hidden>
+          <label>Новая коллекция <input name="name" maxlength="80" required></label>
+          <button class="control" type="submit">Создать</button>
+        </form>
+        <p id="projects-results-status" class="notice" role="status"></p>
+        <div class="projects-actions projects-result-toolbar">
+          <button id="projects-select-all" class="control" type="button" disabled>Выбрать всё на странице</button>
+          <button id="projects-bulk" class="control primary-control" type="button" disabled>Добавить в коллекцию</button>
+          <button id="projects-plan" class="control" type="button" hidden>План экспорта · JSON</button>
+        </div>
+        <ul id="projects-results" class="projects-results" aria-label="Ассеты проекта"></ul>
+        <nav class="projects-actions" aria-label="Страницы коллекции">
+          <button id="projects-prev" class="control" type="button" hidden>Назад</button>
+          <button id="projects-next" class="control" type="button" hidden>Дальше</button>
+        </nav>
+      </section>
+    </div>
   </dialog>
   <dialog id="index-dialog" class="folder-dialog index-dialog" aria-labelledby="index-heading">
     <header class="index-header">

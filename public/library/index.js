@@ -323,7 +323,7 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
     if (root && !$('root').value) $('root').value = root
     dialog.showModal()
     void packages.refresh()
-    void run(async () => { await refreshLibraries(); await search(); await refreshJob() })
+    return run(async () => { await refreshLibraries(); await search(); await refreshJob() })
   }
   $('mode').addEventListener('click', openIndex)
   $('close').addEventListener('click', () => dialog.close())
@@ -394,16 +394,15 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
   }))
   $('prev').addEventListener('click', () => void run(() => search(Math.max(0, offset - 50))))
   $('next').addEventListener('click', () => void run(() => search(nextOffset)))
-  function selectIndexed(id) {
-    void run(async () => {
-      const { asset: record, analysis, validation } = await json(quality.assetUrl(id))
-      setAsset(record)
-      renderAnalysis(analysis)
-      quality.show(validation)
-      await quality.load()
-      details.scrollIntoView({ block: 'nearest' })
-    })
+  async function readAsset(id) {
+    const { asset: record, analysis, validation } = await json(quality.assetUrl(id))
+    setAsset(record)
+    renderAnalysis(analysis)
+    quality.show(validation)
+    await quality.load()
+    details.scrollIntoView({ block: 'nearest' })
   }
+  function selectIndexed(id) { return run(() => readAsset(id)) }
   results.addEventListener('click', event => {
     const id = event.target.closest('button')?.dataset.id
     if (id) selectIndexed(id)
@@ -424,4 +423,10 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
     dialog.close()
     await openPreview(preview)
   }))
+  return {
+    async inspect(id) {
+      await openIndex()
+      await selectIndexed(id)
+    },
+  }
 }
