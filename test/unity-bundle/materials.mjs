@@ -43,7 +43,9 @@ export async function verifyBundleMaterials(root, query) {
     const { entry, pixel } = await readTexture(manifest, exported.output, name + 'Color')
     assert.deepEqual(pixel(0, 0), expected)
     const binding = await loadJson(join(exported.output, asset(manifest.assets, name).artifact.path))
-    assert.deepEqual(binding.textures[0].target, { path: entry.artifact.path, sha256: entry.artifact.sha256, colorSpace: 'srgb' })
+    assert.deepEqual(binding.textures[0].target, {
+      path: entry.artifact.path, sha256: entry.artifact.sha256, colorSpace: 'srgb', sampler: entry.sampler,
+    })
     const pointer = document.materials[index].pbrMetallicRoughness.baseColorTexture.index
     const image = document.images[document.textures[pointer].source]
     const range = document.bufferViews[image.bufferView]
