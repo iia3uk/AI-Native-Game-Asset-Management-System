@@ -22,6 +22,12 @@ Select a result to edit its metadata or click **Открыть во вьювер
 
 Scans keep running if you close the index dialog. Open it and select the library to see progress or the last result. Use **Отменить сканирование** while a job is active. Use **Повторить задание** after a failure or interruption. Queued jobs persist across restarts.
 
+### Edit or file a selection
+
+Check the boxes beside search results or use **Выбрать страницу** to select a page. You can keep up to 100 files selected while changing searches, filters or pages. The counter shows how many selected files are outside the current page. Review or remove them in **Действия с выбранными файлами**.
+
+In that panel, add or remove specific tags, set a review mark or enable **Заменить категорию** and enter a category for the selection. An empty replacement clears the category. Use **Применить к выбранным** to save the batch. If an indexed file is marked missing or a tag list would grow beyond 32 entries, the full edit is rejected. Under **Добавить в коллекцию проекта**, choose a project that includes the selected libraries, then choose a collection. The selection resets when you close the index.
+
 ### Optional embedding search
 
 Open **Настройки → AI-провайдеры → Семантический поиск** to set the base API URL, model and optional model revision for an installed OpenAI-compatible embedding provider. Save the settings to apply them immediately. For a provider that requires credentials, configure its full launch environment.

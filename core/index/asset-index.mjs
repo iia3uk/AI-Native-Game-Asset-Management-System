@@ -6,7 +6,7 @@ import { checkedPath, discoverAssets, folderPath, identifyAsset, inside, pathKey
 import { hashFile } from '../files/hash.mjs'
 import { analysisVersion, analyzeAsset, dependencyLimit, supportsAnalysis } from '../analysis/asset-analysis.mjs'
 import { migrate, schemaVersion, transaction } from './index-schema.mjs'
-import { IndexInputError } from './index-errors.mjs'
+import { IndexConflictError, IndexInputError } from './index-errors.mjs'
 import { ProcessingJobs } from '../processing/processing-jobs.mjs'
 import { QualityProfiles, validateQuality } from '../analysis/quality-profiles.mjs'
 import { thumbnailPlan } from '../thumbnails/thumbnail-input.mjs'
@@ -27,12 +27,12 @@ import { PreviewReports } from './intelligence/preview-reports.mjs'
 import { ApplicationSettings } from '../config/application-settings.mjs'
 import { indexIntegrity } from './integrity.mjs'
 import { catalogOverview } from './catalog-overview.mjs'
+import { batchMetadata, metadataFields, stringField, validateMetadataChange } from './asset-metadata.mjs'
 
 const readable = 'a.id, a.library_id AS libraryId, l.name AS library, a.path, a.name, a.ext, a.kind,' +
   ' a.size, a.mtime, a.hash, a.first_seen AS firstSeen, a.missing_since AS missingSince,' +
   ' a.category, a.tags, a.note, a.review, a.license'
 const kinds = new Set(['model', 'image', 'other'])
-const reviews = new Set(['', 'candidate', 'later', 'excluded'])
 const libraryIdPattern = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/
 const maxHashedSize = 1024 ** 3
 const timestamp = () => new Date().toISOString()
@@ -49,13 +49,6 @@ function countHashes(files) {
   const counts = new Map()
   for (const { hash } of files) if (hash) counts.set(hash, (counts.get(hash) ?? 0) + 1)
   return counts
-}
-
-function stringField(value, max) {
-  if (typeof value !== 'string' || value.length > max || value.includes('\0')) {
-    throw new IndexInputError('Некорректное текстовое поле.')
-  }
-  return value.trim()
 }
 
 function validateId(id) {
@@ -568,25 +561,42 @@ export class AssetIndex {
 
   updateAsset(id, change) {
     validateId(id)
-    if (!change || typeof change !== 'object' || Array.isArray(change)) throw new IndexInputError('Некорректные метаданные.')
-    const allowed = ['category', 'tags', 'note', 'review', 'license']
-    if (Object.keys(change).some(key => !allowed.includes(key))) throw new IndexInputError('Неизвестное поле метаданных.')
+    validateMetadataChange(change)
     return transaction(this.#db, () => {
       const before = this.asset(id)
       if (!before) throw new IndexInputError('Ассет отсутствует.')
-      const record = { ...before, ...change }
-      if (!Array.isArray(record.tags) || record.tags.length > 32 || !reviews.has(record.review)) {
-        throw new IndexInputError('Некорректные теги или решение.')
-      }
-      record.category = stringField(record.category, 80)
-      record.tags = JSON.stringify([...new Set(record.tags.map(tag => stringField(tag, 60)).filter(Boolean))])
-      record.note = stringField(record.note, 1200)
-      record.license = stringField(record.license, 300)
-      this.#db.prepare('UPDATE assets SET category = ?, tags = ?, note = ?, review = ?, license = ?, search_text = ? WHERE id = ?')
-        .run(record.category, record.tags, record.note, record.review, record.license, content(record.path, record), id)
-      this.#intelligence.refresh(id)
+      this.#writeMetadata(before, metadataFields({ ...before, ...change }), this.#metadataWriter())
       return this.asset(id)
     })
+  }
+
+  updateAssets(input) {
+    const { ids, apply } = batchMetadata(input)
+    for (const id of ids) validateId(id)
+    return transaction(this.#db, () => {
+      const files = ids.map(id => this.asset(id))
+      if (files.some(file => !file || file.missingSince)) {
+        throw new IndexConflictError('Один из выбранных файлов недоступен. Обновите выбор.')
+      }
+      const writer = this.#metadataWriter()
+      let changed = 0
+      for (const before of files) {
+        const record = metadataFields({ ...before, ...apply(before) })
+        if (record.category === before.category && record.review === before.review && record.tags === JSON.stringify(before.tags)) continue
+        this.#writeMetadata(before, record, writer)
+        changed++
+      }
+      return { changed }
+    })
+  }
+
+  #metadataWriter() {
+    return this.#db.prepare('UPDATE assets SET category = ?, tags = ?, note = ?, review = ?, license = ?, search_text = ? WHERE id = ?')
+  }
+
+  #writeMetadata(before, record, statement) {
+    statement.run(record.category, record.tags, record.note, record.review, record.license, content(before.path, record), before.id)
+    this.#intelligence.refresh(before.id)
   }
 
   versions(id) {

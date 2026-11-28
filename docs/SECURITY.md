@@ -8,6 +8,8 @@ The technical analyzer only reads files discovered under the chosen root and app
 
 Catalog classification reads file names, relative paths, saved user metadata and technical summaries from SQLite. The classifier and smart search run locally. Smart search passes normalized terms and numeric limits to SQLite through bound parameters. The index and read-only MCP continue to enforce their library filters.
 
+Batch metadata changes accept up to 100 indexed asset IDs through the same-origin write route. The route rejects unknown IDs, disconnected libraries and records marked missing. It edits only allowed metadata fields and their search records in one transaction.
+
 The overview route summarizes existing records through the same loopback boundary. It returns limited library, job and run summaries. Opening a job or run selects an existing record by its ID. The overview fetch performs no package or AI operations.
 
 Game project settings and briefs stay in the local index. Recommendations use SQLite and saved analysis. Project collection writes validate all selected assets in one transaction. MCP project tools require explicit project IDs and intersect project libraries with the MCP library allowlist. Export plans use verified in-library dependency resolution and contain relative file references. Package export publication still uses the existing verified plan and destination checks.

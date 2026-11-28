@@ -247,6 +247,9 @@ export function indexRoutes({ paths, ignoredWatchPaths = [], exportProtectedRoot
           return json(response, 200, { profile })
         }
       }
+      if (method === 'POST' && resource === 'assets' && id === 'batch' && !action) {
+        return json(response, 200, index.updateAssets(await body(request).catch(() => null)))
+      }
       if (resource === 'assets' && id && !action) {
         if (method === 'POST') return json(response, 200, { asset: index.updateAsset(id, await body(request).catch(() => null)) })
         const details = index.inspect(id, { profileId: params.get('profile') ?? undefined })

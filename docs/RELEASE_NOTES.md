@@ -4,6 +4,7 @@
 
 - Connect local asset folders and browse generated models, textures, materials, animations and audio in the indexed catalog. Automatic classification adds bilingual descriptions and tags.
 - Use ranked offline search, numeric triangle limits and optional OpenAI-compatible embeddings. Find byte-identical files, matching geometry and visually similar previews.
+- Select files across catalog pages, edit their tags, category and review together, or send the whole selection to a project collection.
 - Inspect related materials, textures, skeletons, animation clips, LODs and collision files from indexed references and import reports.
 - Run optional visual analysis on a verified thumbnail. Each external request requires confirmation.
 

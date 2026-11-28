@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/processing-queue/queue.css">
   <link rel="stylesheet" href="/system/system.css">
   <link rel="stylesheet" href="/dashboard/dashboard.css">
+  <link rel="stylesheet" href="/library/batch/batch.css">
   <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
   <script type="module" src="/app.js"></script>
 </head>
@@ -520,11 +521,53 @@
         <button id="index-duplicates-next" type="button" class="control" hidden>Дальше</button>
       </nav>
     </details>
+    <div id="index-selection" class="index-toolbar">
+      <button type="button" class="control" data-page disabled>Выбрать страницу</button>
+      <span class="notice" data-count role="status"></span>
+      <button type="button" class="control" data-clear hidden>Снять выделение</button>
+    </div>
     <ul id="index-results" class="index-results" aria-label="Результаты поиска"></ul>
     <nav class="index-toolbar" aria-label="Страницы результатов">
       <button id="index-prev" type="button" class="control" disabled>Назад</button>
       <button id="index-next" type="button" class="control" disabled>Дальше</button>
     </nav>
+    <details id="index-batch" class="index-batch" hidden>
+      <summary>Действия с выбранными файлами</summary>
+      <ul class="batch-chosen" aria-label="Выбранные файлы"></ul>
+      <form data-metadata>
+        <fieldset>
+          <legend>Метаданные</legend>
+          <div class="index-fields">
+            <label class="batch-check"><input type="checkbox" name="applyCategory"> Заменить категорию</label>
+            <label>Категория <input name="category" maxlength="80" placeholder="Пустое поле очистит категорию" disabled></label>
+            <label>Отбор <select name="review">
+              <option value="unchanged">Не менять</option><option value="">Без отметки</option>
+              <option value="candidate">Подходит</option><option value="later">Позже</option>
+              <option value="excluded">Исключить</option>
+            </select></label>
+            <label>Действие с тегами <select name="tagAction">
+              <option value="addTags">Добавить</option><option value="removeTags">Удалить</option>
+            </select></label>
+            <label class="batch-tags">Теги через запятую <input name="tags" maxlength="1950"></label>
+          </div>
+          <button class="control" type="submit" disabled>Применить к выбранным</button>
+        </fieldset>
+        <p data-result class="notice" role="status"></p>
+      </form>
+      <details data-collections>
+        <summary>Добавить в коллекцию проекта</summary>
+        <p data-empty-projects class="notice" hidden>Нет открытых проектов, в которые входят все выбранные файлы.</p>
+        <form>
+          <fieldset class="index-fields">
+            <legend>Коллекция</legend>
+            <label>Проект <select name="project" disabled></select></label>
+            <label>Коллекция <select name="collection" disabled></select></label>
+            <button class="control" type="submit" disabled>Добавить выбранные</button>
+          </fieldset>
+          <p class="notice" role="status"></p>
+        </form>
+      </details>
+    </details>
     <form id="index-metadata" class="index-metadata" hidden>
       <h3 id="index-name"></h3>
       <dl id="index-file-info"></dl>

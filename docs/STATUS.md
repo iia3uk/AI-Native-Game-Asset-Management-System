@@ -5,7 +5,7 @@ The current development version is `0.1.0`. Product and Beta development starts 
 ## Catalog
 
 - Overview shows aggregate totals and recent connected libraries, jobs and workflow runs. It uses the durable processing queue and opens the exact selected job or run. The panel has Russian and English labels and a first-run path to connect a library or open the demo. The local snapshot measured 9.05 ms p95 on one 25,000-file synthetic library. [Benchmark details](BENCHMARKS.md#overview-snapshot).
-
+- The indexed catalog supports selecting up to 100 files across result pages, filters and libraries. Apply manual tags, category and review together or add the whole selection to a project collection. The transaction rejects the batch if an indexed source is missing or a resulting tag list exceeds its limit. Electron smoke covers cross-filter selection and collection updates. The unpacked Windows application saves and searches the new tags.
 - The indexed file card shows related textures, material descriptions, skeletons, animation clips, registered LODs and collisions where the file or managed import report records the links. Linked indexed files open in the same workspace. Material, skeleton, animation and collision JSON descriptions can be read after verifying their recorded hashes.
 - The `related` CLI command and scoped, read-only MCP tool expose the same groups. Models registered without a completed import job use their indexed file references and embedded features.
 - Schema 19 classifies indexed models, textures, materials, animations and audio during scans. Titles and paths suggest tags and verified technical metrics provide facts. English and Russian descriptions, generated tags and user metadata are stored separately.

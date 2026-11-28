@@ -15,6 +15,7 @@ import { verifySystemSettings } from './system.mjs'
 import { verifySimilarity } from './similarity.mjs'
 import { verifyAutomation } from './automation.mjs'
 import { verifyGameProjects } from './projects.mjs'
+import { verifyBatchAssets } from './batch-assets.mjs'
 import { verifyUnrealLocalMaterials } from './unreal-local-materials.mjs'
 import { verifyPackageExport } from './package-export.mjs'
 import { verifyPackageCleanup } from './package-cleanup.mjs'
@@ -320,6 +321,7 @@ void launchSmoke().then(async ({ window, origin }) => {
   if (pak) await verifyUnrealPak(webContents, waitFor, fixtures)
   if (ioStore) await verifyUnrealIoStore(webContents, waitFor, fixtures)
   await verifyDashboard(webContents, waitFor, process.env.ASSET_VIEWER_SMOKE_DASHBOARD_SCREENSHOT)
+  await verifyBatchAssets(webContents, waitFor, process.env.ASSET_VIEWER_SMOKE_BATCH_SCREENSHOT)
   await verifyStartupWithoutInterface()
   assert.deepEqual(externalRequests, [])
   assert.equal(window.isVisible(), false)

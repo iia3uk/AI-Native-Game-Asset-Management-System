@@ -9,6 +9,7 @@ import { mountAssetSimilarity } from './asset-similarity.js'
 import { mountPreviewIntelligence } from './preview-intelligence.js'
 import { mountDuplicateGroups } from './duplicate-groups.js'
 import { mountAutomation } from './automation.js'
+import { mountAssetBatch } from './batch/index.js'
 
 const $ = id => document.getElementById('index-' + id)
 const number = new Intl.NumberFormat('ru')
@@ -106,6 +107,7 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
   let busy = false
   let job
   let pollTimer
+  const batch = mountAssetBatch($('batch'), $('selection'), { json, post, run, refresh: refreshAfterBatch })
   const quality = mountQualityProfile({ json, post, run, currentAsset: () => asset?.id })
   const similar = mountAssetSimilarity($('similar'), { json, openAsset: selectIndexed, library: () => selection.value })
   const vision = mountPreviewIntelligence($('vision'), { json, post, onQueued: () => thumbnail.refresh() })
@@ -145,6 +147,7 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
   }))
 
   function buttons() {
+    batch.busy(busy)
     quality.busy(busy)
     semantic.busy(busy)
     $('connect').querySelector('button:not([type])').disabled = busy
@@ -235,7 +238,7 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
       empty.textContent = libraries.length ? 'Файлы по этому запросу не найдены.' : 'Подключите папку с ассетами.'
       results.append(empty)
     }
-    for (const item of page.assets) {
+    batch.render(page.assets, (item, checkbox) => {
       const entry = document.createElement('li')
       const button = document.createElement('button')
       const path = document.createElement('small')
@@ -246,9 +249,27 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
       const type = searchMode.value !== 'text' && item.classification?.label.ru
       path.textContent = [type, item.library + ' / ' + item.path].filter(Boolean).join(' · ')
       button.append(path)
-      entry.append(button)
+      entry.append(checkbox, button)
       results.append(entry)
+    })
+  }
+
+  async function refreshAfterBatch(ids) {
+    if (!dialog.open) return
+    if (asset && ids.includes(asset.id)) {
+      const { asset: updated } = await json(quality.assetUrl(asset.id))
+      if (!dialog.open) return
+      const drafts = ['category', 'tags', 'note', 'review', 'license'].flatMap(field => {
+        const initial = field === 'tags' ? asset.tags.join(', ') : asset[field]
+        const value = details.elements[field].value
+        return value === initial ? [] : [[field, value]]
+      })
+      asset = updated
+      for (const field of ['category', 'review']) details.elements[field].value = updated[field]
+      details.elements.tags.value = updated.tags.join(', ')
+      for (const [field, value] of drafts) details.elements[field].value = value
     }
+    if (!semanticSelected()) await search(0, { preserveAsset: true })
   }
 
   async function scan(id) {
@@ -358,6 +379,7 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
     automation.stop()
     thumbnail.select(null)
     vision.select(null)
+    batch.reset()
   })
   if (window.assetViewerDesktop) {
     $('pick').hidden = false
@@ -411,7 +433,9 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
   }))
   $('disconnect').addEventListener('click', () => void run(async () => {
     semantic.stop()
-    await json('/api/index/libraries/' + selection.value + '/disconnect', post({}))
+    const id = selection.value
+    await json('/api/index/libraries/' + id + '/disconnect', post({}))
+    batch.disconnect(id)
     await refreshLibraries('')
     await search()
     showJob(null)
