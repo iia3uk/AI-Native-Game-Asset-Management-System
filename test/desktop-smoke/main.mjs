@@ -21,6 +21,7 @@ import { verifyUnitySprites } from './unity-sprites.mjs'
 import { verifyUnitySpecular } from './unity-specular.mjs'
 import { verifyUnityUrp } from './unity-urp.mjs'
 import { verifyUnitySimpleLit } from './unity-simple-lit.mjs'
+import { verifyUnityHdrp } from './unity-hdrp.mjs'
 import { verifyUnrealLoose } from './unreal-loose.mjs'
 import { verifyUnrealIoStore } from './unreal-iostore.mjs'
 import { verifyUnrealPak } from './unreal-pak.mjs'
@@ -203,6 +204,7 @@ void launchSmoke().then(async ({ window, origin }) => {
   const specular = process.env.ASSET_VIEWER_SMOKE_SPECULAR
   const urp = process.env.ASSET_VIEWER_SMOKE_URP
   const simpleLit = process.env.ASSET_VIEWER_SMOKE_SIMPLE_LIT
+  const hdrp = process.env.ASSET_VIEWER_SMOKE_HDRP
   const bundleSkin = process.env.ASSET_VIEWER_SMOKE_BUNDLE_SKIN
   const sprites = process.env.ASSET_VIEWER_SMOKE_SPRITES
   const atlas = process.env.ASSET_VIEWER_SMOKE_ATLAS
@@ -230,6 +232,7 @@ void launchSmoke().then(async ({ window, origin }) => {
   if (specular) await verifyUnitySpecular(webContents, waitFor, specular)
   if (urp) await verifyUnityUrp(webContents, waitFor, urp)
   if (simpleLit) await verifyUnitySimpleLit(webContents, waitFor, simpleLit)
+  if (hdrp) await verifyUnityHdrp(webContents, waitFor, hdrp)
   if (bundleSkin) await verifyUnityBundle(webContents, waitFor, bundleSkin, { skin: true })
   if (sprites) await verifyUnitySprites(webContents, waitFor, sprites)
   if (atlas) await verifyUnitySprites(webContents, waitFor, atlas, { atlas: true })
@@ -250,6 +253,7 @@ void launchSmoke().then(async ({ window, origin }) => {
   if (specular) console.log('Three.js opened indexed Standard Specular with its reflection map and transparent material.')
   if (urp) console.log('Three.js opened indexed URP Lit with textured cutout, reflections and alpha blending.')
   if (simpleLit) console.log('Three.js opened indexed URP Simple Lit with cutout, highlight maps and disabled highlights.')
+  if (hdrp) console.log('Three.js opened indexed HDRP Lit with cutout and separate base and emissive UV sets.')
   if (bundleSkin) console.log('UnityFS skeletal geometry linked across archives and opened with its materials in the indexed GLB preview.')
   if (sprites) console.log('UnityFS sprite inspection, queued import, dependency reporting and indexed PNG preview passed.')
   if (atlas) console.log('UnityFS SpriteAtlas inspection, queued import and indexed PNG preview passed.')

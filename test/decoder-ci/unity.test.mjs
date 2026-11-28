@@ -15,6 +15,7 @@ import { readTexture, sampleTexture } from '../unity-bundle/png.mjs'
 import { verifySpecularBundle } from '../unity-bundle/specular.mjs'
 import { verifyUrpBundle } from '../unity-bundle/urp-lit.mjs'
 import { verifySimpleLitBundle } from '../unity-bundle/simple-lit.mjs'
+import { verifyHdrpBundle } from '../unity-bundle/hdrp-lit.mjs'
 
 const cli = fileURLToPath(new URL('../../scripts/asset-viewer.mjs', import.meta.url))
 const fixture = name => new URL('../fixtures/decoder-ci/' + name, import.meta.url)
@@ -45,6 +46,13 @@ test('Unity maps native URP Simple Lit highlights, both alpha sources and disabl
   const source = join(root, 'urp-simple-lit.bundle')
   await copyFile(fixture('urp-simple-lit.bundle'), source)
   await verifySimpleLitBundle(root, source, queryAt(join(root, 'data')))
+})
+
+test('Unity reconstructs a native HDRP Lit mask, UV sets and surface modes', async t => {
+  const root = await testDirectory(t)
+  const source = join(root, 'hdrp-lit.bundle')
+  await copyFile(fixture('hdrp-lit.bundle'), source)
+  await verifyHdrpBundle(root, source, queryAt(join(root, 'data')))
 })
 
 test('both decoder workers are built and the Unity worker rejects an invalid request with its protocol version', async t => {

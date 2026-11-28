@@ -5,11 +5,20 @@ const numericProperties = ['_Mode', '_Cutoff', '_Metallic', '_Glossiness', '_Glo
   '_OcclusionStrength', '_BumpScale', '_SmoothnessTextureChannel', '_SrcBlend', '_DstBlend', '_ZWrite',
   '_WorkflowMode', '_Smoothness', '_Surface', '_Blend', '_AlphaClip', '_Cull', '_SrcBlendAlpha', '_DstBlendAlpha',
   '_BlendModePreserveSpecular', '_AlphaToMask', '_DetailAlbedoMapScale', '_DetailNormalMapScale', '_SpecularHighlights',
-  '_SmoothnessSource']
+  '_SmoothnessSource', '_MaterialID', '_MetallicRemapMin', '_MetallicRemapMax', '_AORemapMin', '_AORemapMax',
+  '_SmoothnessRemapMin', '_SmoothnessRemapMax', '_AlphaRemapMin', '_AlphaRemapMax',
+  '_SurfaceType', '_BlendMode', '_AlphaSrcBlend', '_AlphaDstBlend', '_CullMode', '_CullModeForward',
+  '_AlphaCutoffEnable', '_AlphaCutoff', '_DoubleSidedEnable', '_DoubleSidedNormalMode',
+  '_EnableBlendModePreserveSpecularLighting', '_UVBase', '_UVDetail', '_UVEmissive',
+  '_NormalScale', '_NormalMapSpace', '_AlbedoAffectEmissive', '_EmissiveExposureWeight',
+  '_RefractionModel', '_DistortionEnable', '_EnableGeometricSpecularAA']
+const vectorProperties = ['_UVMappingMask', '_UVDetailsMappingMask', '_UVMappingMaskEmissive', '_DoubleSidedConstants',
+  '_EmissiveColor', '_SpecularColor']
 const shaders = new Map([
   ['standard-specular', 'Standard (Specular setup)'],
   ['urp-lit', 'Universal Render Pipeline/Lit'],
   ['urp-simple-lit', 'Universal Render Pipeline/Simple Lit'],
+  ['hdrp-lit', 'HDRP/Lit'],
 ])
 const validKeywords = values => Array.isArray(values) && values.length <= 256 && new Set(values).size === values.length &&
   values.every(value => typeof value === 'string' && /^[^\s\p{Cc}]{1,80}$/u.test(value))
@@ -46,6 +55,14 @@ export function materialSource(value) {
     if (!numericProperties.includes(name) || !vector([number], 1)) return null
     numbers[name] = number
   }
+  let vectors
+  if (value.vectors !== undefined) {
+    if (!value.vectors || typeof value.vectors !== 'object' || Array.isArray(value.vectors)) return null
+    const entries = Object.entries(value.vectors)
+    if (!entries.length || entries.length > vectorProperties.length ||
+        entries.some(([name, data]) => !vectorProperties.includes(name) || !vector(data, 4))) return null
+    vectors = Object.fromEntries(entries)
+  }
   const textures = []
   const properties = new Set()
   for (const slot of value.textures) {
@@ -61,7 +78,8 @@ export function materialSource(value) {
     ...(shaderName && { shaderName }), ...(specularColor && { specularColor }), ...(inactiveKeywords && { inactiveKeywords }),
     ...(keywords && { keywords }), ...(emissionColor && { emissionColor }), ...(baseColor && { baseColor }),
     ...(baseTransform && { baseTransform: { scale: baseTransform.scale, offset: baseTransform.offset } }),
-    ...(mainTransform && { mainTransform: { scale: mainTransform.scale, offset: mainTransform.offset } }) }
+    ...(mainTransform && { mainTransform: { scale: mainTransform.scale, offset: mainTransform.offset } }),
+    ...(vectors && { vectors }) }
 }
 
 export function meshMaterialSlots(value) {

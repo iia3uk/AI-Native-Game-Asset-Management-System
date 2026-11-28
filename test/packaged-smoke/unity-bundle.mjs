@@ -82,3 +82,16 @@ test('the packaged Unity decoder publishes Simple Lit and its lighting approxima
   assert.equal(document.materials[0].alphaCutoff, .375)
   assert.equal(document.materials[2].extensions.KHR_materials_specular.specularFactor, 0)
 })
+
+test('the packaged Unity decoder publishes HDRP Lit and its secondary UV bindings', { timeout: 30_000 }, async t => {
+  const { query, bundle } = await packagedUnity(t, 'hdrp-lit.bundle')
+  const result = await query('unity-bundle', bundle)
+  assert.equal(result.status, 'completed')
+  const manifest = JSON.parse(await readFile(join(result.output, 'manifest.json'), 'utf8'))
+  const mesh = manifest.assets.find(asset => asset.name === 'HdrpLitMesh')
+  const { document } = glb(await readFile(join(result.output, mesh.artifact.path)))
+  assert.equal(document.materials[0].alphaCutoff, .375)
+  assert.equal(document.materials[0].emissiveTexture.texCoord, 1)
+  assert.equal(document.materials[1].occlusionTexture.texCoord, 1)
+  assert.equal(document.materials[2].alphaMode, 'BLEND')
+})

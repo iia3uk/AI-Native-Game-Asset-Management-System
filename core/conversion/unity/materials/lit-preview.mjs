@@ -1,35 +1,29 @@
-import { readPngRgb } from '../../../files/png-rgb.mjs'
-import { comparableSampling, bundleImage } from './bundle-image.mjs'
-import { bundleTarget } from './bundle-material.mjs'
+import { comparableSampling } from './bundle-image.mjs'
+import { bundleTextureBindings, decodedAlpha, emissiveFactor, linearColor, packedNormal, specularName } from './bundle-texture-binding.mjs'
 import { metalRoughness, occlusionRed, tangentNormal, withoutAlpha } from './standard-pixels.mjs'
 import { smoothnessFromAlbedo, standardSlotActive, unit } from './standard-slots.mjs'
 import { urpLitSettings, urpSlotActive } from './urp-lit.mjs'
 import { simpleLitSettings, simpleLitSlotActive } from './urp-simple-lit.mjs'
 
-const linearColor = value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
-const decodedAlpha = new Set(['rgba32', 'dxt5', 'bc7'])
 const decodedGreen = new Set(['rgba32', 'dxt1', 'dxt5', 'bc5', 'bc7'])
-const packedNormal = new Set(['dxt5', 'bc5'])
 const commonSlots = ['_BumpMap', '_EmissionMap', '_OcclusionMap']
 const unsupportedKeywords = new Set(['_PARALLAXMAP', '_DETAIL_MULX2', '_DETAIL_MUL', '_DETAIL_ADD', '_DETAIL_LERP',
   '_SPECULARHIGHLIGHTS_OFF', '_GLOSSYREFLECTIONS_OFF', '_ENVIRONMENTREFLECTIONS_OFF', '_DETAIL_SCALED',
   '_RECEIVE_SHADOWS_OFF', '_CLEARCOAT', '_CLEARCOATMAP'])
-const transformName = 'KHR_texture_transform'
-const strengthName = 'KHR_materials_emissive_strength'
-const specularName = 'KHR_materials_specular'
 const defaultGltfF0 = .04
 
-export async function litPreview(source, primitive, surface, { output, objects, images, extensions, signal }) {
+export async function litPreview(source, primitive, surface, context) {
+  const { extensions, signal } = context
   const material = source.material
   const active = new Set(material.keywords)
-  const slots = new Map(material.textures.map(slot => [slot.property, slot]))
   const issues = new Set()
   const channels = []
-  const uv = primitive.attributes?.TEXCOORD_0 !== undefined
+  const { slots, load, add: addTexture } = bundleTextureBindings(source, primitive, context, issues, channels)
   const simple = material.profile === 'urp-simple-lit' ? simpleLitSettings(material, active) : null
   const urp = simple ?? (material.profile === 'urp-lit' ? urpLitSettings(material, active) : null)
   const baseProperty = urp ? '_BaseMap' : '_MainTex'
   const transform = (urp ? urp.transform : material.mainTransform) ?? slots.get(baseProperty)
+  const add = (key, bytes, texture, channel) => addTexture(key, bytes, texture, channel, transform)
   const smoothAlbedo = simple?.smoothAlbedo ?? active.has(smoothnessFromAlbedo)
   const specular = urp?.specular ?? material.profile === 'standard-specular'
   const supportedSlots = new Set([baseProperty, ...commonSlots, specular ? '_SpecGlossMap' : '_MetallicGlossMap'])
@@ -113,13 +107,7 @@ export async function litPreview(source, primitive, surface, { output, objects, 
   }
 
   if (active.has('_EMISSION')) {
-    const color = (material.emissionColor ?? [0, 0, 0]).slice(0, 3).map(value => Math.max(0, value))
-    const strength = Math.max(1, ...color)
-    if (strength > 1) {
-      extensions.add(strengthName)
-      preview.extensions = { ...preview.extensions, [strengthName]: { emissiveStrength: strength } }
-    }
-    preview.emissiveFactor = color.map(value => value / strength)
+    emissiveFactor(preview, material.emissionColor, extensions)
     const emission = await load('_EmissionMap', 'srgb')
     if (emission) {
       const info = add(emission.texture.id, emission.bytes, emission.texture, 'emissive')
@@ -127,49 +115,4 @@ export async function litPreview(source, primitive, surface, { output, objects, 
     }
   }
   return { preview, issues, channels }
-
-  async function load(property, colorSpace, formats, pixels, required = false) {
-    const slot = slots.get(property)
-    if (!slot) {
-      if (required) issues.add('texture-reference-missing')
-      return null
-    }
-    if (!uv) {
-      issues.add('mesh-uv-missing')
-      return null
-    }
-    const texture = bundleTarget(objects, source.member, slot.texture, 28)
-    if (!texture) {
-      issues.add('texture-reference-missing')
-      return null
-    }
-    if (texture.textureColorSpace !== colorSpace || formats && !formats.has(texture.textureEncoding)) {
-      issues.add('texture-format-unsupported')
-      return null
-    }
-    const bytes = await bundleImage(output, texture, signal)
-    const image = pixels && bytes ? readPngRgb(bytes, signal) : null
-    if (!bytes || (pixels && (image?.width !== texture.width || image?.height !== texture.height || image?.channels !== 4))) {
-      issues.add('texture-image-unavailable')
-      return null
-    }
-    return { texture, bytes, image }
-  }
-
-  function add(key, bytes, texture, channel) {
-    const name = key === texture.id ? texture.name : texture.name + ' ' + channel
-    const index = images.add(key, texture, name, bytes, issues)
-    if (index === undefined) return undefined
-    channels.push(channel)
-    const info = { index }
-    if (transform) {
-      const [sx, sy] = transform.scale
-      const [ox, oy] = transform.offset
-      if (sx !== 1 || sy !== 1 || ox !== 0 || oy !== 0) {
-        info.extensions = { [transformName]: { scale: [sx, sy], offset: [ox, 1 - sy - oy] } }
-        extensions.add(transformName)
-      }
-    }
-    return info
-  }
 }

@@ -38,6 +38,7 @@ async function exportFbx(artifact, relative, stage, store, options, { materials,
     if (materials?.alphaBlend) issues.push('fbx-alpha-blend-model')
     if (materials?.doubleSided) issues.push('fbx-double-sided-model')
     if (materials?.specular) issues.push('fbx-specular-model')
+    if (materials?.secondaryUv) issues.push('fbx-secondary-uv-binding')
     return await store.save(relative, file, { format, status: 'converted', method: 'blender', converterVersion: conversion.version,
       ...(issues.length && { issues }) })
   } finally {

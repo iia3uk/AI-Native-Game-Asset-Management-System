@@ -14,7 +14,8 @@ internal sealed record MaterialSource(ObjectReference? Shader, string? Profile, 
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] float[]? SpecularColor,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? InactiveKeywords,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] float[]? BaseColor,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TextureTransform? BaseTransform);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TextureTransform? BaseTransform,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, float[]>? Vectors);
 
 internal sealed class MaterialReader(Func<AssetTypeValueField, ObjectReference?> readReference,
     Func<ObjectReference, string?> shaderName)
@@ -32,10 +33,11 @@ internal sealed class MaterialReader(Func<AssetTypeValueField, ObjectReference?>
             var slot = pair["second"];
             var reference = readReference(slot["m_Texture"]);
             var property = pair["first"].AsString;
-            if (reference == null && property is not ("_MainTex" or "_BaseMap")) continue;
+            var sharedTransform = property is "_MainTex" or "_BaseMap" or "_BaseColorMap";
+            if (reference == null && !sharedTransform) continue;
             var scale = Vector(slot["m_Scale"], "x", "y");
             var offset = Vector(slot["m_Offset"], "x", "y");
-            if (property is ("_MainTex" or "_BaseMap") && !transforms.TryAdd(property, new TextureTransform(scale, offset)))
+            if (sharedTransform && !transforms.TryAdd(property, new TextureTransform(scale, offset)))
                 throw new BundleException("unity-bundle-material-layout");
             if (reference == null) continue;
             if (property.Length is < 1 or > 80 || property.Any(char.IsControl) ||
@@ -54,7 +56,7 @@ internal sealed class MaterialReader(Func<AssetTypeValueField, ObjectReference?>
                     "_OcclusionStrength" or "_BumpScale" or "_SmoothnessTextureChannel" or "_SrcBlend" or "_DstBlend" or "_ZWrite" or
                     "_WorkflowMode" or "_Smoothness" or "_Surface" or "_Blend" or "_AlphaClip" or "_Cull" or "_SrcBlendAlpha" or "_DstBlendAlpha" or
                     "_BlendModePreserveSpecular" or "_AlphaToMask" or "_DetailAlbedoMapScale" or "_DetailNormalMapScale" or
-                    "_SpecularHighlights" or "_SmoothnessSource")) continue;
+                    "_SpecularHighlights" or "_SmoothnessSource") && !HdrpMaterialProperties.IsNumber(name)) continue;
                 var value = array == "m_Ints.Array" ? pair["second"].AsInt : pair["second"].AsFloat;
                 if (!float.IsFinite(value) || !numbers.TryAdd(name, value))
                     throw new BundleException("unity-bundle-material-layout");
@@ -64,11 +66,19 @@ internal sealed class MaterialReader(Func<AssetTypeValueField, ObjectReference?>
         float[]? emission = null;
         float[]? specular = null;
         float[]? baseColor = null;
+        var hdrp = new Dictionary<string, float[]>();
         var colors = saved["m_Colors.Array"];
         if (colors.Children.Count > 1024) throw new BundleException("unity-bundle-material-layout");
         foreach (var pair in colors.Children)
         {
-            switch (pair["first"].AsString)
+            var property = pair["first"].AsString;
+            if (HdrpMaterialProperties.IsVector(property))
+            {
+                if (!hdrp.TryAdd(property, Vector(pair["second"], "r", "g", "b", "a")))
+                    throw new BundleException("unity-bundle-material-layout");
+                continue;
+            }
+            switch (property)
             {
                 case "_Color" when color == null:
                     color = Vector(pair["second"], "r", "g", "b", "a");
@@ -88,7 +98,7 @@ internal sealed class MaterialReader(Func<AssetTypeValueField, ObjectReference?>
         }
         var keywords = MaterialKeywords.Read(field);
         var inactive = MaterialKeywords.ReadArray(field["m_InvalidKeywords.Array"]);
-        var units = textures.Count + 1 + (keywords?.Length ?? 0) + (inactive?.Length ?? 0);
+        var units = textures.Count + hdrp.Count + 1 + (keywords?.Length ?? 0) + (inactive?.Length ?? 0);
         if (units > budget) throw new BundleException("unity-bundle-material-limit");
         budget -= units;
         var shader = readReference(field["m_Shader"]);
@@ -99,11 +109,15 @@ internal sealed class MaterialReader(Func<AssetTypeValueField, ObjectReference?>
             "Standard (Specular setup)" => "standard-specular",
             "Universal Render Pipeline/Lit" => "urp-lit",
             "Universal Render Pipeline/Simple Lit" => "urp-simple-lit",
+            "HDRP/Lit" => "hdrp-lit",
             _ => null,
         };
         return new MaterialSource(shader, profile, textures.Values.ToArray(), numbers, color, keywords,
-            emission, transforms.GetValueOrDefault("_MainTex"), nameOfShader, specular, inactive,
-            baseColor, transforms.GetValueOrDefault("_BaseMap"));
+            profile == "hdrp-lit" ? hdrp.GetValueOrDefault("_EmissiveColor") : emission,
+            transforms.GetValueOrDefault("_MainTex"), nameOfShader,
+            profile == "hdrp-lit" ? hdrp.GetValueOrDefault("_SpecularColor") : specular, inactive,
+            baseColor, transforms.GetValueOrDefault(profile == "hdrp-lit" ? "_BaseColorMap" : "_BaseMap"),
+            hdrp.Count == 0 ? null : hdrp);
     }
 
     private static float[] Vector(AssetTypeValueField field, params string[] axes) => axes.Select(axis =>

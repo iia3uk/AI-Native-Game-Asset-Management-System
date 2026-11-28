@@ -151,12 +151,17 @@ test('UnityFS validates decoder reports and rejects non-bundle sources without t
   const simple = { ...urp, profile: 'urp-simple-lit', shaderName: 'Universal Render Pipeline/Simple Lit',
     numbers: { _SmoothnessSource: 1, _SpecularHighlights: 0 } }
   assert.deepEqual(bundleResult({ ...report, assets: [row, { ...paint, material: simple }] }, false).assets[1].material, simple)
+  const hdrp = { ...urp, profile: 'hdrp-lit', shaderName: 'HDRP/Lit',
+    numbers: { _UVBase: 1, _MaterialID: 1, _AORemapMin: .25 }, vectors: { _UVMappingMask: [0, 1, 0, 0] } }
+  assert.deepEqual(bundleResult({ ...report, assets: [row, { ...paint, material: hdrp }] }, false).assets[1].material, hdrp)
   for (const bad of [{ ...material, shader: null }, { ...material, textures: [binding, binding] },
     { ...pbr, keywords: ['_EMISSION', '_EMISSION'] }, { ...pbr, keywords: ['unexpected keyword'] },
     { ...pbr, inactiveKeywords: [42] }, { ...specular, shaderName: 'Custom/Fade' },
     { ...specular, specularColor: [0, 0, 0] }, { ...urp, shaderName: 'Custom/Universal Render Pipeline/Lit' },
     { ...urp, baseTransform: { scale: [1, 2], offset: [0] } },
     { ...simple, shaderName: urp.shaderName },
+    { ...hdrp, shaderName: 'Custom/HDRP/Lit' }, { ...hdrp, vectors: { _UVMappingMask: [0, 1] } },
+    { ...hdrp, vectors: { _Unknown: [0, 0, 0, 0] } },
     { ...pbr, emissionColor: [Infinity, 0, 1, 1] }, { ...pbr, mainTransform: { scale: [], offset: [1, 0] } },
     { ...material, textures: [{ ...binding, texture: { fileId: -1, pathId: '42' } }] },
     { ...material, textures: [{ ...binding, texture: { fileId: 0, pathId: '9223372036854775808' } }] }]) {

@@ -5,6 +5,7 @@ import { bundleImages } from './bundle-image.mjs'
 import { bundleTarget } from './bundle-material.mjs'
 import { litPreview } from './lit-preview.mjs'
 import { litSurface } from './lit-surface.mjs'
+import { hdrpPreview } from './hdrp-preview.mjs'
 
 export async function applyBundleMaterials(file, entry, output, objects, budget, signal) {
   const bindings = entry.meshMaterials
@@ -35,15 +36,17 @@ export async function applyBundleMaterials(file, entry, output, objects, budget,
       continue
     }
     const primitive = primitives[index]
-    const uv = primitive.attributes?.TEXCOORD_0 !== undefined
+    const uv = [0, 1, 2, 3].map(index => Number(primitive.attributes?.['TEXCOORD_' + index] !== undefined)).join('')
     const tangent = primitive.attributes?.TANGENT !== undefined && primitive.attributes?.NORMAL !== undefined
     const key = source.id + ':' + uv + ':' + tangent
     if (!materials.has(key)) {
-      const material = await litPreview(source, primitive, surface, { output, objects, images, extensions, signal })
-      for (const issue of material.issues) issues.add(issue)
-      for (const channel of material.channels) channels.add(channel)
+      const buildPreview = material.profile === 'hdrp-lit' ? hdrpPreview : litPreview
+      const result = await buildPreview(source, primitive, surface, { output, objects, images, extensions, signal })
+      for (const issue of result.issues) issues.add(issue)
+      for (const channel of result.channels) channels.add(channel)
+      if (!result.preview) continue
       materials.set(key, gltfMaterials.length)
-      gltfMaterials.push(material.preview)
+      gltfMaterials.push(result.preview)
     }
     primitive.material = materials.get(key)
     if (primitive.attributes?.COLOR_0 !== undefined) {
@@ -64,5 +67,13 @@ export async function applyBundleMaterials(file, entry, output, objects, budget,
     alphaBlend: gltfMaterials.some(material => material.alphaMode === 'BLEND'),
     doubleSided: gltfMaterials.some(material => material.doubleSided),
     specular: gltfMaterials.some(material => material.extensions?.KHR_materials_specular),
+    secondaryUv: gltfMaterials.some(usesSecondaryUv),
   }
+}
+
+function usesSecondaryUv(material) {
+  const pbr = material.pbrMetallicRoughness
+  const specular = material.extensions?.KHR_materials_specular
+  return [pbr?.baseColorTexture, pbr?.metallicRoughnessTexture, material.normalTexture, material.occlusionTexture,
+    material.emissiveTexture, specular?.specularColorTexture].some(map => map?.texCoord > 0)
 }
