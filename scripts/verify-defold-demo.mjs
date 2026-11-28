@@ -139,5 +139,6 @@ if (mode === '--run') {
 }
 await writeFile(join(root, 'verification.json'), JSON.stringify({ bobVersion, defoldTarget, bob: stamp, project: result.directory,
   executable: join(cwd, exe), collection: result.native.collection, runtime: mode === '--run' ? 'pass' : 'not-run',
+  profile: result.native.profile,
   editorImport: { status: 'bob-build-pass', compatibility: installation.editorCompatibility,
     differentEngineBuild: differentBuild.editorCompatibility, project: targetConfig, collection: installed.collection } }, null, 2))

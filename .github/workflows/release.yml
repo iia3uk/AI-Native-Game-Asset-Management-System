@@ -48,8 +48,11 @@ jobs:
     needs: package
     uses: ./.github/workflows/windows-install.yml
 
+  defold:
+    uses: ./.github/workflows/defold-validation.yml
+
   draft:
-    needs: [package, install]
+    needs: [package, install, defold]
     runs-on: ubuntu-latest
     permissions:
       contents: write

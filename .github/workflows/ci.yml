@@ -83,3 +83,6 @@ jobs:
   windows-install:
     needs: windows-package
     uses: ./.github/workflows/windows-install.yml
+
+  defold:
+    uses: ./.github/workflows/defold-validation.yml

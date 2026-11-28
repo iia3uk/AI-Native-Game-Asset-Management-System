@@ -1,0 +1,63 @@
+name: Defold resource validation
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  demo:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@ad2b38190b15e4d6bdf0c97fb4fca8412226d287 # v5.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+      - run: npm ci
+      - name: Build demo and verify the editor import with official Bob
+        shell: pwsh
+        run: |
+          $builders = @(
+            @{ Version = '1.14.0'; Hash = 'd8cbe667757ca1c5f4dfd251bc98660c35e7a65ac84bf0207ccef7607de6d1a1'
+               Profile = 'defold-base-color-v1' }
+            @{ Version = '1.14.1'; Hash = 'f47e0d21fee84c3c1f56adfe5feb1c328f83df9e4fe26f2616a5392b9b710b45'
+               Profile = 'defold-gltf-pbr-v1' }
+          )
+          $toolRoot = Join-Path $env:RUNNER_TEMP 'defold-bob'
+          New-Item -ItemType Directory -Path $toolRoot -Force | Out-Null
+          foreach ($builder in $builders) {
+            $version = $builder.Version
+            $builder.Path = Join-Path $toolRoot "bob-${version}.jar"
+            $uri = "https://github.com/defold/defold/releases/download/$version/bob.jar"
+            Invoke-WebRequest -Uri $uri -OutFile $builder.Path -MaximumRetryCount 2 -RetryIntervalSec 5 -TimeoutSec 180
+            if ((Get-FileHash -LiteralPath $builder.Path).Hash -ne $builder.Hash) {
+              throw "Bob $version does not match the official release digest."
+            }
+          }
+          $output = 'release/defold-ci'
+          for ($i = 0; $i -lt $builders.Count; $i++) {
+            $builder = $builders[$i]
+            $env:ASSET_VIEWER_TEST_DEFOLD_FALLBACK_BOB = $builders[1 - $i].Path
+            $buildOutput = Join-Path $output $builder.Version
+            node scripts/verify-defold-demo.mjs $builder.Path $buildOutput
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $reports = @(Get-ChildItem -LiteralPath $buildOutput -Recurse -Filter 'verification.json' -File)
+            if ($reports.Count -ne 1) { throw "Expected one build report for Bob $($builder.Version)." }
+            $verified = Get-Content -LiteralPath $reports[0].FullName -Raw | ConvertFrom-Json
+            if ($verified.bob.version -ne $builder.Version -or $verified.profile -ne $builder.Profile) {
+              throw "Bob $($builder.Version) produced an unexpected build report."
+            }
+          }
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: defold-build-reports
+          path: release/defold-ci/**/verification.json
+          if-no-files-found: ignore

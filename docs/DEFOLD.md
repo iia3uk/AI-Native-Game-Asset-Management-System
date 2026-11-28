@@ -83,6 +83,8 @@ The verifier creates a new demo workspace, indexes authored test media, invokes 
 
 The verifier also rejects a project pinned to a different engine SHA-1, checks editor import under matching and differing engine builds, and compiles the rebased collection. Set `ASSET_VIEWER_TEST_DEFOLD_FALLBACK_BOB` to another official builder to exercise per-version selection in the presence of a different default.
 
+CI and release drafting require this compile and bundle check with official Bob 1.14.0 and 1.14.1. The workflow verifies SHA-256 against the published release digests and uploads the demo verification reports. Use `--run` on a Windows desktop to include the engine runtime check. [Defold 1.14.0](https://github.com/defold/defold/releases/tag/1.14.0) · [Defold 1.14.1](https://github.com/defold/defold/releases/tag/1.14.1).
+
 With `ASSET_VIEWER_DEFOLD_BOB` configured on Windows, set `ASSET_VIEWER_TEST_DEFOLD=1` and run `node --test test/defold-native-collision.test.mjs` to verify the Unreal collision flow. The test imports a generated IoStore fixture, publishes the collection through a saved automation, installs the resulting model into an isolated Defold project, and runs four engine raycasts. Set `ASSET_VIEWER_TEST_PACKAGED_DIR` to the unpacked Windows build to test its bundled CLI and decoder.
 
 Use `ASSET_VIEWER_TEST_UNITY_COLLISION=1` with the same command to run the Unity AssetBundle case. It builds the fixture in the installed Unity Editor. `ASSET_VIEWER_TEST_UNITY_COLLISION_BUNDLE` accepts a bundle previously built by that fixture.
