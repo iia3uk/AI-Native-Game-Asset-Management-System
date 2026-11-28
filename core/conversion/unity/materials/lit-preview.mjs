@@ -4,6 +4,7 @@ import { bundleTarget } from './bundle-material.mjs'
 import { metalRoughness, occlusionRed, tangentNormal, withoutAlpha } from './standard-pixels.mjs'
 import { smoothnessFromAlbedo, standardSlotActive, unit } from './standard-slots.mjs'
 import { urpLitSettings, urpSlotActive } from './urp-lit.mjs'
+import { simpleLitSettings, simpleLitSlotActive } from './urp-simple-lit.mjs'
 
 const linearColor = value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
 const decodedAlpha = new Set(['rgba32', 'dxt5', 'bc7'])
@@ -25,15 +26,16 @@ export async function litPreview(source, primitive, surface, { output, objects, 
   const issues = new Set()
   const channels = []
   const uv = primitive.attributes?.TEXCOORD_0 !== undefined
-  const urp = material.profile === 'urp-lit' ? urpLitSettings(material, active) : null
+  const simple = material.profile === 'urp-simple-lit' ? simpleLitSettings(material, active) : null
+  const urp = simple ?? (material.profile === 'urp-lit' ? urpLitSettings(material, active) : null)
   const baseProperty = urp ? '_BaseMap' : '_MainTex'
   const transform = (urp ? urp.transform : material.mainTransform) ?? slots.get(baseProperty)
-  const smoothAlbedo = active.has(smoothnessFromAlbedo)
+  const smoothAlbedo = simple?.smoothAlbedo ?? active.has(smoothnessFromAlbedo)
   const specular = urp?.specular ?? material.profile === 'standard-specular'
   const supportedSlots = new Set([baseProperty, ...commonSlots, specular ? '_SpecGlossMap' : '_MetallicGlossMap'])
   const color = ((urp ? urp.color : material.color) ?? [1, 1, 1, 1]).map(unit)
   const smoothness = urp?.smoothness ?? unit(material.numbers._Glossiness ?? .5)
-  const slotActive = urp ? urpSlotActive : standardSlotActive
+  const slotActive = simple ? simpleLitSlotActive : urp ? urpSlotActive : standardSlotActive
   const pbr = { baseColorFactor: color.map((value, channel) => channel < 3 ? linearColor(value) : value),
     metallicFactor: specular ? 0 : unit(material.numbers._Metallic ?? 0), roughnessFactor: 1 - smoothness }
   const preview = { name: source.name, pbrMetallicRoughness: pbr }
@@ -41,7 +43,8 @@ export async function litPreview(source, primitive, surface, { output, objects, 
   if (surface.alphaCutoff !== undefined) preview.alphaCutoff = surface.alphaCutoff
   if (surface.doubleSided) preview.doubleSided = true
   if (surface.issue) issues.add(surface.issue)
-  if (material.numbers._SmoothnessTextureChannel === 1 && !smoothAlbedo) issues.add('inactive-smoothness-source')
+  if (simple) issues.add('simple-lit-lighting-approximation')
+  if (!simple && material.numbers._SmoothnessTextureChannel === 1 && !smoothAlbedo) issues.add('inactive-smoothness-source')
   if ((urp && !urp.consistentWorkflow) ||
       (!material.keywords && [...slots.keys()].some(property => ![baseProperty, '_OcclusionMap'].includes(property)))) {
     issues.add('material-keywords')
@@ -51,7 +54,7 @@ export async function litPreview(source, primitive, surface, { output, objects, 
 
   const base = await load(baseProperty, 'srgb', null, smoothAlbedo)
   if (base) {
-    const strip = surface.alphaMode !== 'OPAQUE' && smoothAlbedo
+    const strip = !simple && surface.alphaMode !== 'OPAQUE' && smoothAlbedo
     const key = strip ? 'opaque:' + base.texture.id : base.texture.id
     pbr.baseColorTexture = add(key, strip ? () => withoutAlpha(base.image, signal) : base.bytes, base.texture, 'baseColor')
     if (!pbr.baseColorTexture) delete pbr.baseColorTexture
@@ -59,12 +62,14 @@ export async function litPreview(source, primitive, surface, { output, objects, 
   const hasGlossMap = urp?.glossMap ?? active.has(specular ? '_SPECGLOSSMAP' : '_METALLICGLOSSMAP')
   const metal = !specular && hasGlossMap ? await load('_MetallicGlossMap', 'linear', null, true, true) : null
   const gloss = specular && hasGlossMap ? await load('_SpecGlossMap', 'srgb', null, !smoothAlbedo, true) : null
-  if (specular) {
+  if (simple?.disabled) {
+    extensions.add(specularName)
+    preview.extensions = { [specularName]: { specularFactor: 0 } }
+  } else if (specular) {
     const mapped = gloss && add(gloss.texture.id, gloss.bytes, gloss.texture, 'specular')
-    const sourceColor = material.specularColor?.slice(0, 3)
-    if (!mapped && !sourceColor) issues.add('specular-color-unavailable')
-    const specularColorFactor = mapped ? Array(3).fill(1 / defaultGltfF0) :
-      (sourceColor ? sourceColor.map(value => linearColor(unit(value)) / defaultGltfF0) : [1, 1, 1])
+    const sourceColor = mapped && !simple ? [1, 1, 1] : material.specularColor?.slice(0, 3)
+    if (!sourceColor) issues.add('specular-color-unavailable')
+    const specularColorFactor = sourceColor?.map(value => linearColor(unit(value)) / defaultGltfF0) ?? [1, 1, 1]
     extensions.add(specularName)
     preview.extensions = { [specularName]: { specularColorFactor, ...(mapped && { specularColorTexture: mapped }) } }
   }
@@ -99,7 +104,7 @@ export async function litPreview(source, primitive, surface, { output, objects, 
     else {
       const normal = await load('_BumpMap', 'linear', packedNormal, true, true)
       if (normal) {
-        const scale = material.numbers._BumpScale ?? 1
+        const scale = simple ? 1 : material.numbers._BumpScale ?? 1
         const texture = normal.texture
         const info = add('normal:' + texture.id + ':' + scale, () => tangentNormal(normal.image, scale, signal), texture, 'normal')
         if (info) preview.normalTexture = info

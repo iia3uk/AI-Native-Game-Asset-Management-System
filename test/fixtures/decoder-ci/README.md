@@ -8,6 +8,7 @@ Unity 6000.3.10f1 generated these bundles from the synthetic geometry, textures 
 - `large-atlas.bundle` SHA-256 `0e08d1365b74f539feaad4b1f39c430c3e242772e7a9316e50c1030c7a383678`
 - `specular.bundle` SHA-256 `2ebc0e7b7aa87a8e385abc752d3e19085e888a345bd0db461ce898e4e127baf4`
 - `urp-lit.bundle` SHA-256 `03036cea79fe7784f355e1fbafdd9f721370c96987a12ebed670d13537fb473f`
+- `urp-simple-lit.bundle` SHA-256 `e1631af9105f31287107e153cf038853d22667b6b8ef3d6e6db04e2967eb4c51`
 
 Run `buildLargeTextureFixture` with the same Editor to regenerate the small LZ4-compressed bundle containing synthetic streamed 4096 × 4096 linear RGBA32 and 8192 × 8192 sRGB BC1 textures. The authored quadrant colors and alpha values support orientation and channel checks.
 
@@ -16,5 +17,7 @@ Run `buildLargeAtlasFixture` to regenerate the LZ4 bundle with a synthetic 8192 
 Run `buildSpecularFixture` to regenerate the Standard Specular fixture with an authored RGB and smoothness map, a constant specular color, straight-alpha Fade and premultiplied Transparent materials. One material deliberately pairs Fade with inconsistent blend factors.
 
 Run `buildUrpFixture` with URP 17.3.0 to regenerate the stock Lit shader fixture. It contains double-sided metallic cutout, specular with base-map alpha smoothness, straight Alpha blending and Multiply. The synthetic maps exercise normal scale, green-channel occlusion, high-intensity emission, texture sampling and shared base-map UV transforms.
+
+Run `buildSimpleLitFixture` with URP 17.3.0 to regenerate the stock Simple Lit fixture. Its three submeshes use a tinted highlight map with double-sided cutout, constant highlight color with base-map alpha used for smoothness and cutout, and straight Alpha blending with a saved but disabled highlight map.
 
 These are engine-generated test outputs. The CI job decodes them without starting Unity. The optional native Editor test still generates fresh inputs.

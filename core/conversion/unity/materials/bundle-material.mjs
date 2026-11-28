@@ -5,6 +5,7 @@ import { bundleIdentity } from '../bundle-names.mjs'
 import { standardSlotActive, standardSlotRoles } from './standard-slots.mjs'
 import { litSurface } from './lit-surface.mjs'
 import { urpSlotActive, urpSlotRoles } from './urp-lit.mjs'
+import { simpleLitSlotActive, simpleLitSlotRoles } from './urp-simple-lit.mjs'
 
 export const bundleObjectKey = (member, pathId) => member + ':' + pathId
 
@@ -26,13 +27,15 @@ export async function saveBundleMaterial(asset, stage, store, decoder, objects, 
   const { profile, shader, shaderName, numbers, color, keywords, inactiveKeywords, emissionColor, specularColor,
     mainTransform, baseColor, baseTransform } = asset.material
   const active = new Set(keywords)
-  const urp = profile === 'urp-lit'
+  const simple = profile === 'urp-simple-lit'
+  const urp = simple || profile === 'urp-lit'
   const surface = litSurface(asset.material)
-  const slotActive = urp ? urpSlotActive : standardSlotActive
+  const slotActive = simple ? simpleLitSlotActive : urp ? urpSlotActive : standardSlotActive
+  const slotRoles = simple ? simpleLitSlotRoles : urp ? urpSlotRoles : standardSlotRoles
   const textures = asset.material.textures.map(binding => {
     const target = bundleTarget(objects, asset.member, binding.texture, 28)
     const status = target ? 'resolved' : bundlePointer(asset.member, binding.texture) ? 'missing' : 'external'
-    const roles = urp ? urpSlotRoles(asset.material, binding.property, active) : standardSlotRoles(asset.material, binding.property)
+    const roles = slotRoles(asset.material, binding.property, active)
     const activeSlot = slotActive(binding.property, active)
     const enabled = profile && keywords && (roles.length || urp && !activeSlot) ? activeSlot : null
     return { ...binding, roles, ...(enabled !== null && { active: enabled }), status, ...(target && {

@@ -15,6 +15,7 @@ const issues = {
   'unsupported-cull': 'Отсечение лицевых сторон не поддерживается в GLB',
   'transparent-specular-approximation': 'Прозрачность перенесена с упрощённой обработкой отражений',
   'specular-color-unavailable': 'Исходный цвет отражений недоступен',
+  'simple-lit-lighting-approximation': 'Освещение Simple Lit приближено к PBR в GLB',
   'inactive-smoothness-source': 'Источник гладкости из настроек не активирован в шейдере',
   'material-keywords': 'Вариант шейдера не подтверждён',
   'unsupported-material-feature': 'Часть свойств шейдера не восстановлена',

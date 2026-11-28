@@ -1,5 +1,5 @@
 import { standardSurface } from './standard-surface.mjs'
-import { urpSurface } from './urp-lit.mjs'
+import { urpSurface } from './urp-surface.mjs'
 
 export function litSurface(material) {
   switch (material?.profile) {
@@ -7,6 +7,7 @@ export function litSurface(material) {
     case 'standard-specular':
       return standardSurface(material)
     case 'urp-lit':
+    case 'urp-simple-lit':
       return urpSurface(material)
     default:
       return null

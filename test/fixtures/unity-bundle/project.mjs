@@ -27,6 +27,11 @@ export function buildUrpFixture(root, editor) {
     'AssetViewerUrpFixture.Build', 'urp-lit.bundle', { 'com.unity.render-pipelines.universal': '17.3.0' }, 240_000)
 }
 
+export function buildSimpleLitFixture(root, editor) {
+  return buildFixture(root, editor, ['BuildMaterials.cs', 'BuildPbrMaterials.cs', 'BuildUrpMaterials.cs', 'BuildSimpleLitMaterials.cs'],
+    'AssetViewerSimpleLitFixture.Build', 'urp-simple-lit.bundle', { 'com.unity.render-pipelines.universal': '17.3.0' }, 240_000)
+}
+
 async function buildFixture(root, editor, files, entry, output, packages = {}, timeout = 120_000) {
   const project = join(root, 'BundleProject')
   for (const directory of ['Assets/Editor', 'Packages', 'ProjectSettings']) {

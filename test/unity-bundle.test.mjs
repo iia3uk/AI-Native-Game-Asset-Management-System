@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { urpSurface } from '../core/conversion/unity/materials/urp-lit.mjs'
+import { urpSurface } from '../core/conversion/unity/materials/urp-surface.mjs'
 import { locateBatchBlender } from '../core/engines/blender/batch.mjs'
 import { locateUnityBridge } from '../core/engines/unity/bridge/run.mjs'
 import { bundleOutputBudget } from '../core/engines/unity/bundle/budget.mjs'
@@ -148,11 +148,15 @@ test('UnityFS validates decoder reports and rejects non-bundle sources without t
   const urp = { ...material, profile: 'urp-lit', shaderName: 'Universal Render Pipeline/Lit',
     baseColor: [.25, .5, 1, 1], baseTransform: { scale: [1, 2], offset: [.25, 0] } }
   assert.deepEqual(bundleResult({ ...report, assets: [row, { ...paint, material: urp }] }, false).assets[1].material, urp)
+  const simple = { ...urp, profile: 'urp-simple-lit', shaderName: 'Universal Render Pipeline/Simple Lit',
+    numbers: { _SmoothnessSource: 1, _SpecularHighlights: 0 } }
+  assert.deepEqual(bundleResult({ ...report, assets: [row, { ...paint, material: simple }] }, false).assets[1].material, simple)
   for (const bad of [{ ...material, shader: null }, { ...material, textures: [binding, binding] },
     { ...pbr, keywords: ['_EMISSION', '_EMISSION'] }, { ...pbr, keywords: ['unexpected keyword'] },
     { ...pbr, inactiveKeywords: [42] }, { ...specular, shaderName: 'Custom/Fade' },
     { ...specular, specularColor: [0, 0, 0] }, { ...urp, shaderName: 'Custom/Universal Render Pipeline/Lit' },
     { ...urp, baseTransform: { scale: [1, 2], offset: [0] } },
+    { ...simple, shaderName: urp.shaderName },
     { ...pbr, emissionColor: [Infinity, 0, 1, 1] }, { ...pbr, mainTransform: { scale: [], offset: [1, 0] } },
     { ...material, textures: [{ ...binding, texture: { fileId: -1, pathId: '42' } }] },
     { ...material, textures: [{ ...binding, texture: { fileId: 0, pathId: '9223372036854775808' } }] }]) {

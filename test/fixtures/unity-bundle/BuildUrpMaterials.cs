@@ -12,12 +12,7 @@ internal static partial class BundleFixtureMaterials
         const string root = "Assets/UrpFixture";
         Directory.CreateDirectory(root);
         AssetDatabase.Refresh();
-        var renderer = ScriptableObject.CreateInstance<UniversalRendererData>();
-        AssetDatabase.CreateAsset(renderer, root + "/Renderer.asset");
-        var pipeline = UniversalRenderPipelineAsset.Create(renderer);
-        AssetDatabase.CreateAsset(pipeline, root + "/Pipeline.asset");
-        GraphicsSettings.defaultRenderPipeline = pipeline;
-        QualitySettings.renderPipeline = pipeline;
+        ConfigureUrp(root);
         var shader = AssetDatabase.LoadAssetAtPath<Shader>("Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader");
         if (!shader) throw new System.InvalidOperationException("The installed URP Lit shader is required.");
 
@@ -89,6 +84,16 @@ internal static partial class BundleFixtureMaterials
             AssetDatabase.CreateAsset(material, root + "/" + name + ".mat");
             return material;
         }
+    }
+
+    private static void ConfigureUrp(string root)
+    {
+        var renderer = ScriptableObject.CreateInstance<UniversalRendererData>();
+        AssetDatabase.CreateAsset(renderer, root + "/Renderer.asset");
+        var pipeline = UniversalRenderPipelineAsset.Create(renderer);
+        AssetDatabase.CreateAsset(pipeline, root + "/Pipeline.asset");
+        GraphicsSettings.defaultRenderPipeline = pipeline;
+        QualitySettings.renderPipeline = pipeline;
     }
 
     private static void Validate(Material material)

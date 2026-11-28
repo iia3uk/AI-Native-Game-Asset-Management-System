@@ -4,7 +4,13 @@ const pathIdPattern = /^-?[1-9]\d{0,18}$/
 const numericProperties = ['_Mode', '_Cutoff', '_Metallic', '_Glossiness', '_GlossMapScale',
   '_OcclusionStrength', '_BumpScale', '_SmoothnessTextureChannel', '_SrcBlend', '_DstBlend', '_ZWrite',
   '_WorkflowMode', '_Smoothness', '_Surface', '_Blend', '_AlphaClip', '_Cull', '_SrcBlendAlpha', '_DstBlendAlpha',
-  '_BlendModePreserveSpecular', '_AlphaToMask', '_DetailAlbedoMapScale', '_DetailNormalMapScale']
+  '_BlendModePreserveSpecular', '_AlphaToMask', '_DetailAlbedoMapScale', '_DetailNormalMapScale', '_SpecularHighlights',
+  '_SmoothnessSource']
+const shaders = new Map([
+  ['standard-specular', 'Standard (Specular setup)'],
+  ['urp-lit', 'Universal Render Pipeline/Lit'],
+  ['urp-simple-lit', 'Universal Render Pipeline/Simple Lit'],
+])
 const validKeywords = values => Array.isArray(values) && values.length <= 256 && new Set(values).size === values.length &&
   values.every(value => typeof value === 'string' && /^[^\s\p{Cc}]{1,80}$/u.test(value))
 const vector = (values, length) => Array.isArray(values) && values.length === length &&
@@ -20,7 +26,7 @@ function reference(value) {
   return { fileId, pathId, ...(targetMember && { targetMember }) }
 }
 export function materialSource(value) {
-  if (!value || ![null, 'standard', 'standard-specular', 'urp-lit'].includes(value.profile) ||
+  if (!value || (value.profile !== null && value.profile !== 'standard' && !shaders.has(value.profile)) ||
       !Array.isArray(value.textures) || value.textures.length > 64 ||
       !value.numbers || typeof value.numbers !== 'object' || Array.isArray(value.numbers) ||
       (value.color !== null && !vector(value.color, 4))) return null
@@ -28,9 +34,8 @@ export function materialSource(value) {
   if ((keywords !== undefined && !validKeywords(keywords)) ||
       (inactiveKeywords !== undefined && !validKeywords(inactiveKeywords))) return null
   if (shaderName !== undefined && (typeof shaderName !== 'string' || !/^[^\p{Cc}]{1,180}$/u.test(shaderName))) return null
-  if (value.profile === 'standard-specular' && shaderName !== 'Standard (Specular setup)') return null
+  if (shaders.has(value.profile) && shaderName !== shaders.get(value.profile)) return null
   if (value.profile === 'standard' && shaderName !== undefined && shaderName !== 'Standard') return null
-  if (value.profile === 'urp-lit' && shaderName !== 'Universal Render Pipeline/Lit') return null
   if ([specularColor, emissionColor, baseColor].some(color => color !== undefined && !vector(color, 4))) return null
   if ([mainTransform, baseTransform].some(transform => transform !== undefined &&
       (!vector(transform?.scale, 2) || !vector(transform?.offset, 2)))) return null

@@ -23,6 +23,16 @@ export const baseColorSlots = ['_BaseMap', '_BaseColorMap', '_MainTex', '_Albedo
 
 export function unityMaterialSlot(profile, property, numbers, keywords) {
   if (!profile) return []
+  if (profile === 'urp-simple-lit') {
+    const albedoSmoothness = keywords.has('_GLOSSINESS_FROM_BASE_ALPHA')
+    switch (property) {
+      case '_BaseMap': return [base, ...(albedoSmoothness ? [smoothness] : []), opacity]
+      case '_SpecGlossMap': return [specular, ...(!albedoSmoothness ? [smoothness] : [])]
+      case '_BumpMap': return [normal]
+      case '_EmissionMap': return [emission]
+      default: return []
+    }
+  }
   if (profile === 'hdrp-lit') {
     switch (property) {
       case '_BaseColorMap': return [base, opacity]

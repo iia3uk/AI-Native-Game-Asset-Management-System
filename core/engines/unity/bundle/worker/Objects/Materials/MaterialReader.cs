@@ -53,7 +53,8 @@ internal sealed class MaterialReader(Func<AssetTypeValueField, ObjectReference?>
                 if (name is not ("_Mode" or "_Cutoff" or "_Metallic" or "_Glossiness" or "_GlossMapScale" or
                     "_OcclusionStrength" or "_BumpScale" or "_SmoothnessTextureChannel" or "_SrcBlend" or "_DstBlend" or "_ZWrite" or
                     "_WorkflowMode" or "_Smoothness" or "_Surface" or "_Blend" or "_AlphaClip" or "_Cull" or "_SrcBlendAlpha" or "_DstBlendAlpha" or
-                    "_BlendModePreserveSpecular" or "_AlphaToMask" or "_DetailAlbedoMapScale" or "_DetailNormalMapScale")) continue;
+                    "_BlendModePreserveSpecular" or "_AlphaToMask" or "_DetailAlbedoMapScale" or "_DetailNormalMapScale" or
+                    "_SpecularHighlights" or "_SmoothnessSource")) continue;
                 var value = array == "m_Ints.Array" ? pair["second"].AsInt : pair["second"].AsFloat;
                 if (!float.IsFinite(value) || !numbers.TryAdd(name, value))
                     throw new BundleException("unity-bundle-material-layout");
@@ -97,6 +98,7 @@ internal sealed class MaterialReader(Func<AssetTypeValueField, ObjectReference?>
             "Standard" => "standard",
             "Standard (Specular setup)" => "standard-specular",
             "Universal Render Pipeline/Lit" => "urp-lit",
+            "Universal Render Pipeline/Simple Lit" => "urp-simple-lit",
             _ => null,
         };
         return new MaterialSource(shader, profile, textures.Values.ToArray(), numbers, color, keywords,
