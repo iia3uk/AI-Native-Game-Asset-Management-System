@@ -51,7 +51,7 @@ async function runHandoff(index, paths, projectId, collectionId, values) {
   try {
     const key = values['plan-key']
     return await projectHandoff(index, projectId, collectionId, { destination: values.destination, key }, {
-      protectedRoots: await cliExportRoots(paths), preview: key === undefined, signal: controller.signal,
+      protectedRoots: await cliExportRoots(paths), preview: key === undefined, signal: controller.signal, importDirectory: paths.imports,
     })
   } finally {
     for (const event of ['SIGINT', 'SIGTERM']) process.off(event, abort)

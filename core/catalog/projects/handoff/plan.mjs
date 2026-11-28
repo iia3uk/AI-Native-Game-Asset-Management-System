@@ -15,6 +15,7 @@ import { defoldComponentOptions } from '../../../engines/defold/components.mjs'
 import { bobPlatform } from '../../../engines/defold/bob.mjs'
 import { defoldPlatform } from '../../../engines/defold/platforms.mjs'
 import { viewerMaterialPlan } from '../../../engines/defold/unreal-materials.mjs'
+import { defoldCollisionLookup, unrealPackageJob } from './collisions.mjs'
 
 const fileLimit = 2000
 const byteLimit = 8 * 1024 ** 3
@@ -43,7 +44,7 @@ async function indexedFiles(index, asset, paths, folder, signal) {
   return { files }
 }
 
-async function planAsset(index, entry, profile, project, limits, signal, physics, libraryIds) {
+async function planAsset(index, entry, profile, project, limits, signal, physics, libraryIds, authoredCollision) {
   if (!entry.available || !entry.hash) return { issue: 'unavailable' }
   const { asset, analysis } = index.inspect(entry.id, { libraryIds }) ?? {}
   if (!asset || asset.missingSince || asset.libraryId !== entry.libraryId || !samePath(asset, entry)) {
@@ -92,7 +93,13 @@ async function planAsset(index, entry, profile, project, limits, signal, physics
   if ((ext === 'wav' && !await isWaveArtifact(first.file)) ||
       (ext === 'fbx' && !await modelArtifact(asset.root, asset.path, ext, signal))) return { issue: 'unrecognized-media' }
   const notice = ext === 'fbx' ? 'fbx-materials' : profile.audio.includes(ext) ? 'audio-codec' : undefined
-  const defold = physics && defoldComponentOptions(asset, analysis, physics)
+  let defold = physics && defoldComponentOptions(asset, analysis, physics)
+  if (physics && asset.kind === 'model' && !defold?.box && !analysis.metrics.skins && !analysis.metrics.animations) {
+    const authored = await authoredCollision(asset, physics)
+    if (authored) defold = { ...defold, ...(authored.shapes?.length && {
+      shapes: authored.shapes, collisionSha256: authored.sha256,
+    }), ...(authored.issues.length && { collisionIssues: authored.issues }) }
+  }
   const prefix = profile.folder + '/' + asset.libraryId + '/'
   const unrealMaterials = restored.map(item => ({ ...item, baseColor: prefix + item.baseColor,
     ...(item.normal && { normal: prefix + item.normal }) }))
@@ -100,7 +107,7 @@ async function planAsset(index, entry, profile, project, limits, signal, physics
 }
 
 export async function prepareProjectHandoff(index, projectId, collectionId, destinationPath, protectedRoots, signal, {
-  bob, libraryIds, engine, checkSpace = true,
+  bob, libraryIds, engine, importDirectory, checkSpace = true,
 } = {}) {
   signal.throwIfAborted()
   const project = index.projects.get(projectId)
@@ -114,8 +121,11 @@ export async function prepareProjectHandoff(index, projectId, collectionId, dest
   if (project.defoldProject) roots.push(dirname(project.defoldProject))
   const destination = await exportDestination(destinationPath, roots)
   const profile = handoffProfile(project.engine)
+  const packageJob = project.engine === 'defold' && project.packageJobId ? index.jobs.get(project.packageJobId) : null
+  const isUnreal = unrealPackageJob(packageJob) && (scope === undefined || scope.includes(packageJob.result.library?.id))
   const physics = project.engine === 'defold' ? (project.defoldProject ?
-    (await readDefoldProject(project.defoldProject, { scanResources: false, signal })).physics : '2D') : null
+    (await readDefoldProject(project.defoldProject, { scanResources: false, signal })).physics : isUnreal ? '3D' : '2D') : null
+  const authoredCollision = physics && defoldCollisionLookup(index, importDirectory, packageJob, signal)
   const texturePreset = physics && defoldPlatform(project.platform)
   const limits = projectBudget(project)
   const files = new Map()
@@ -126,7 +136,8 @@ export async function prepareProjectHandoff(index, projectId, collectionId, dest
     signal.throwIfAborted()
     const { id, libraryId, name, path, ext } = asset
     const source = { id, libraryId, name, path, ext }
-    const { files: input, ...details } = await planAsset(index, asset, profile, project, limits, signal, physics, scope)
+    const { files: input, ...details } = await planAsset(index, asset, profile, project, limits, signal, physics, scope,
+      authoredCollision)
     if (!input) {
       entries.push({ source, ...details })
       continue

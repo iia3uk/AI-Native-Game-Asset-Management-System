@@ -10,6 +10,7 @@ import { packageHashPattern, validPackageSegment } from '../../../packages/sourc
 import { readDefoldProject } from '../project.mjs'
 import { defoldLayout, writeDefoldResources } from '../resources.mjs'
 import { pbrProfile } from '../bob.mjs'
+import { validCollisionShapes } from '../collision/shapes.mjs'
 
 const folder = 'assets/asset-viewer'
 const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/
@@ -47,6 +48,8 @@ async function prepare(source, projectFile, asset, editorVersion, protectedRoots
         typeof source.name !== 'string' || source.name.length > 255 ||
         !primaryFormats.has(source.ext) || ext !== source.ext ||
         !Array.isArray(files) || files.length > 400 || !files.includes(path) || files.some(path => !safe(path)) ||
+        (defold?.shapes !== undefined && (defold.box || !['glb', 'gltf'].includes(ext) ||
+          manifest.native?.physics !== '3D' || !validCollisionShapes(defold.shapes))) ||
         (unrealMaterials !== undefined && (source.ext !== 'gltf' || !Array.isArray(unrealMaterials) ||
           unrealMaterials.length > 128 || unrealMaterials.some(item => !item || !files.includes(item.baseColor) ||
             (item.normal && !files.includes(item.normal)))))) throw invalid()
@@ -55,7 +58,7 @@ async function prepare(source, projectFile, asset, editorVersion, protectedRoots
   }
   const entries = asset ? checked.filter(entry => entry.source.id === asset) : checked
   if (!entries.length) throw invalid()
-  if (entries.some(entry => entry.defold?.box) && physics !== (manifest.native?.physics ?? '2D')) {
+  if (entries.some(entry => entry.defold?.box || entry.defold?.shapes) && physics !== (manifest.native?.physics ?? '2D')) {
     throw new IndexInputError('Тип физики проекта отличается от экспорта с коллизиями.')
   }
   const requested = new Set(entries.flatMap(entry => entry.files))

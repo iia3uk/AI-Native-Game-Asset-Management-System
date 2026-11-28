@@ -43,15 +43,20 @@ export async function prepareDefoldExports(index, runId, {
       if (destination === undefined) continue
       for (const { id } of collections) {
         if (beforePublish) await beforePublish()
-        const options = { protectedRoots, engine: 'defold', signal, automatic: Boolean(target), beforePublish, trackStages }
+        const options = { protectedRoots, engine: 'defold', importDirectory, signal, automatic: Boolean(target),
+          beforePublish, trackStages }
         const preview = await projectHandoff(index, project.id, id, { destination }, { ...options, preview: true })
         if (!preview.ready) {
           issues.push({ job: job.id, collection: id, skipped: preview.skipped, error: 'Нет ресурсов для экспорта.' })
           continue
         }
         const result = await projectHandoff(index, project.id, id, { destination, key: preview.key }, options)
+        const collisionShapes = result.entries.reduce((sum, { defold }) =>
+          sum + (defold?.shapes?.length ?? (defold?.box ? 1 : 0)), 0)
+        const collisionWarnings = result.entries.filter(entry => entry.defold?.collisionIssues?.length).length
         item.exports.push({ directory: result.directory, collection: result.native.collection,
           objects: result.native.objects.length, skipped: result.skipped, compatibility: result.native.compatibility,
+          ...(collisionShapes && { collisionShapes }), ...(collisionWarnings && { collisionWarnings }),
           ...(target && { reused: Boolean(result.reused) }) })
       }
     } catch (error) {

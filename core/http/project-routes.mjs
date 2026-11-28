@@ -40,7 +40,7 @@ export async function projectRoute(index, request, response, id, action, params,
     if (id && action === 'members') return json(response, 200, projects.updateMembers(id, collection, input))
     if (id && ['handoff-plan', 'handoff'].includes(action)) {
       const preview = action === 'handoff-plan'
-      const result = await projectHandoff(index, id, collection, input, { protectedRoots, preview, signal })
+      const result = await projectHandoff(index, id, collection, input, { protectedRoots, preview, signal, importDirectory })
       return json(response, preview ? 200 : 201, result)
     }
   }

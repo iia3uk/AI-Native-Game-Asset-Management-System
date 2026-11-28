@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
+import { test } from 'node:test'
+import { promisify } from 'node:util'
+import { testDirectory } from './server-fixture.mjs'
+import { writeIoStoreFixture } from './fixtures/unreal-iostore.mjs'
+import { zenCollisionFixture } from './fixtures/unreal-zen-collision.mjs'
+
+const run = promisify(execFile)
+const bob = process.env.ASSET_VIEWER_DEFOLD_BOB
+
+const probe = `local group = { hash("asset") }
+local shapes = {
+    {"box", 0.95, -0.25, 0.15, 0.025},
+    {"sphere", 0.25, 1.25, 0.255, 0.025},
+    {"capsule", 0, 0, 0.65, 0.035},
+    {"hull", 2.1, 3.2, 0.507, 0.12},
+}
+
+function init()
+    timer.delay(0.2, false, function()
+        for _, point in ipairs(shapes) do
+            local name, x, z, y, tolerance = unpack(point)
+            local hit = physics.raycast(vmath.vector3(x, 3, z), vmath.vector3(x, -3, z), group)
+            assert(hit, name .. " failed to register in physics")
+            assert(math.abs(hit.position.y - y) < tolerance, name .. " hit height " .. hit.position.y)
+            print("DEFOLD_COLLISION_HIT " .. name .. " " .. hit.position.y)
+        end
+        msg.post("@system:", "exit", {code = 0})
+    end)
+end
+`
+
+test('Bob and Windows runtime verify four authored Unreal colliders after automated export and editor installation',
+  { skip: process.platform !== 'win32' || process.env.ASSET_VIEWER_TEST_DEFOLD !== '1', timeout: 240_000 }, async t => {
+    assert.ok(bob, 'Set ASSET_VIEWER_DEFOLD_BOB to the official Bob archive under test.')
+    const root = await testDirectory(t)
+    const source = join(root, 'incoming')
+    const destination = join(root, 'handoff')
+    const project = join(root, 'defold')
+    const fab = join(root, 'fab')
+    await Promise.all([mkdir(source), mkdir(destination), mkdir(project), mkdir(fab)])
+    const { path, partitionPaths, toc, data } = await writeIoStoreFixture(source, 'Physics', zenCollisionFixture())
+    const packaged = process.env.ASSET_VIEWER_TEST_PACKAGED_DIR
+    const executable = packaged ? join(resolve(packaged), 'Asset Viewer.exe') : process.execPath
+    const command = packaged ? join(resolve(packaged), 'resources/app.asar/scripts/asset-viewer.mjs') :
+      resolve('scripts/asset-viewer.mjs')
+    const env = { ...process.env, ASSET_VIEWER_DATA_DIR: join(root, 'data'), FAB_ASSETS_ROOT: fab,
+      ...(packaged && { ELECTRON_RUN_AS_NODE: '1' }) }
+    const cli = async (...args) => JSON.parse((await run(executable, [command, ...args, '--json'],
+      { env, windowsHide: true, timeout: 75_000 })).stdout)
+    const { id } = await cli('connect', source)
+    await cli('automation-set', id, '--set-json', JSON.stringify({ enabled: false, revision: 0,
+      defoldDestination: destination, settings: { formats: ['unreal-iostore'], exportFormats: 'glb',
+        previews: false, duplicates: false } }))
+    const workflow = await cli('automation-run', id)
+    assert.equal(workflow.phase, 'complete', JSON.stringify(workflow.report))
+    assert.deepEqual(workflow.report.defold.issues, [])
+    const [delivery] = workflow.report.defold.projects[0].exports
+    assert.equal(delivery.compatibility, 'bob-build-pass')
+    assert.equal(delivery.collisionShapes, 4)
+    assert.equal(delivery.collisionWarnings, undefined)
+    const manifest = JSON.parse(await readFile(join(delivery.directory, 'asset-viewer-handoff.json'), 'utf8'))
+    assert.equal(manifest.native.physics, '3D')
+    const model = manifest.native.objects.find(item => item.collisionShapeCount === 4)
+    assert.ok(model)
+    const shapeFile = await readFile(join(delivery.directory, model.collision), 'utf8')
+    const config = join(project, 'game.project')
+    const common = '[project]\ntitle = Defold Collider Probe\n[bootstrap]\nmain_collection = /probe.collectionc\n' +
+      '[input]\ngame_binding = /probe.input_bindingc\n[display]\nwidth = 480\nheight = 300\n[physics]\n'
+    const install = ['defold-install', delivery.directory, config, '--asset', model.sourceId,
+      '--editor-version', manifest.native.bob.version]
+    await writeFile(config, common + 'type = 2D\n')
+    await assert.rejects(cli(...install), /Тип физики проекта отличается/)
+    const settings = common + 'type = 3D\n'
+    await writeFile(config, settings)
+    const { key } = await cli(...install)
+    const installed = await cli(...install, '--plan-key', key)
+    assert.equal(await readFile(config, 'utf8'), settings)
+    const rebuilt = JSON.parse(await readFile(join(installed.directory, 'asset-viewer-import.json'), 'utf8'))
+    assert.equal(await readFile(join(installed.directory, rebuilt.generated.objects[0].collision), 'utf8'), shapeFile)
+    await Promise.all([
+      writeFile(join(project, 'probe.collection'), 'name: "probe"\ninstances { id: "asset" prototype: ' +
+        JSON.stringify(installed.objects[0]) + ' }\ninstances { id: "probe" prototype: "/probe.go" }\n'),
+      writeFile(join(project, 'probe.go'), 'components { id: "probe" component: "/probe.script" }\n'),
+      writeFile(join(project, 'probe.script'), probe),
+      writeFile(join(project, 'probe.input_binding'), ''),
+    ])
+    const bundle = join(root, 'bundle')
+    await run('java', ['-jar', bob, '--root', project, '--archive', '--variant', 'debug',
+      '--platform', 'x86_64-win32', '--bundle-output', bundle, 'build', 'bundle'], { timeout: 100_000 })
+    const target = join(bundle, 'Defold Collider Probe')
+    const engine = (await readdir(target)).find(name => name.endsWith('.exe'))
+    assert.ok(engine)
+    const { stdout } = await run(join(target, engine), [], { cwd: target, timeout: 15_000 }).catch(error => {
+      throw new Error('Defold engine probe failed\n' + error.stdout + '\n' + error.stderr, { cause: error })
+    })
+    assert.deepEqual([...stdout.matchAll(/DEFOLD_COLLISION_HIT (\w+) ([-.\d]+)/g)].map(match => match[1]),
+      ['box', 'sphere', 'capsule', 'hull'], stdout)
+    assert.doesNotMatch(stdout, /ERROR:(?:SCRIPT|RESOURCE|GAMEOBJECT|RENDER|GAMESYS|PHYSICS)/)
+    t.diagnostic('Bob ' + manifest.native.bob.version + ' · ' +
+      stdout.split(/\r?\n/).filter(line => line.includes('DEFOLD_COLLISION_HIT')).join(' · '))
+    assert.deepEqual(await readFile(path), toc)
+    assert.deepEqual(await Promise.all(partitionPaths.map(part => readFile(part))), data)
+  })

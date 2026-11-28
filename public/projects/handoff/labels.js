@@ -7,6 +7,7 @@ export const handoffLabels = {
     result: (ready, skipped, files, bytes) => 'Готово ' + ready + ' · пропущено ' + skipped + ' · файлов ' + files + ' · ' + bytes,
     done: (files, folder) => 'Скопировано файлов ' + files + ' · ' + folder,
     objects: count => 'объектов ' + count,
+    collisionShapes: count => 'Форм коллизии ' + count,
     compatibility: {
       'bob-not-run': () => 'сборка Bob для этой коллекции ещё не запускалась',
       'bob-build-planned': ({ bob }) => 'запланирована сборка Bob ' + bob.version + ' · ' + bob.platform,
@@ -22,6 +23,10 @@ export const handoffLabels = {
       'material-rendering': 'Профиль Defold использует основной цвет, параметры материала сохранены в glTF',
       'tile-dimensions': 'Размеры плиток не делят изображение на целую сетку',
       'collision-bounds': 'Для коллизии нужны ненулевые габариты статической геометрии',
+      'collision-needs-3d': 'Исходные коллайдеры Unreal требуют 3D-физики Defold',
+      'collision-partial': 'Часть форм коллизии отсутствует или не перенеслась',
+      'collision-source-settings': 'Часть исходных настроек коллизии требует ручной проверки',
+      'collision-unavailable': 'Не удалось проверить описание коллизии в импорте',
     },
     issue: {
       'convert-format': 'Выберите готовый файл в одном из форматов',
@@ -41,6 +46,7 @@ export const handoffLabels = {
     result: (ready, skipped, files, bytes) => ready + ' ready · ' + skipped + ' skipped · ' + files + ' files · ' + bytes,
     done: (files, folder) => files + ' files copied · ' + folder,
     objects: count => count + ' objects',
+    collisionShapes: count => count + ' collision shapes',
     compatibility: {
       'bob-not-run': () => 'Bob has yet to build this collection',
       'bob-build-planned': ({ bob }) => 'Bob ' + bob.version + ' build planned · ' + bob.platform,
@@ -56,6 +62,10 @@ export const handoffLabels = {
       'material-rendering': 'The Defold profile uses base color, with material parameters preserved in glTF',
       'tile-dimensions': 'The tile dimensions do not divide the image into a complete grid',
       'collision-bounds': 'Collider generation requires nonzero static geometry bounds',
+      'collision-needs-3d': 'The original Unreal colliders require Defold 3D physics',
+      'collision-partial': 'Some collision shapes were missing or could not be transferred',
+      'collision-source-settings': 'Some source collision settings need review',
+      'collision-unavailable': 'The imported collision description could not be verified',
     },
     issue: {
       'convert-format': 'Select a prepared file in one of these formats',

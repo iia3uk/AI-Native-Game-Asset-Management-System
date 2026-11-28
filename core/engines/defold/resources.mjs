@@ -6,6 +6,7 @@ import { IndexConflictError } from '../../index/index-errors.mjs'
 import { verifyExportDestination } from '../../packages/export/plan.mjs'
 import { readModel } from './gltf.mjs'
 import { collisionText, tileSourceText } from './components.mjs'
+import { collisionObjectText } from './collision/shapes.mjs'
 import { baseProfile, pbrProfile } from './bob.mjs'
 import { defoldTextureProfile } from './platforms.mjs'
 import { restoreViewerMaterials } from './unreal-materials.mjs'
@@ -50,9 +51,12 @@ async function buildObject(entry, stage, base, emit, resource, usePbr) {
         resource(entry.entry) + ' }\n') : model.clipCount > 1 ? entry.entry : null
       const defaultAnimation = model.clipCount === 1 ? posix.basename(entry.entry, posix.extname(entry.entry)) : null
       const component = await emit('asset.model', modelText(entry.entry, model, animations, defaultAnimation, resource, usePbr))
-      const collision = entry.defold?.box && await emit('asset.collisionobject', collisionText(entry.defold.box))
+      const { shapes, box } = entry.defold ?? {}
+      const collider = shapes ? collisionObjectText(shapes) : box && collisionText(box)
+      const collision = collider && await emit('asset.collisionobject', collider)
       return { component, type: 'model', ...(animations && { animations }), ...(defaultAnimation && { defaultAnimation }),
-        ...(collision && { collision }), ...(entry.unrealMaterials?.length && { restoredMaterialSlots: entry.unrealMaterials.length }),
+        ...(collision && { collision }), ...(shapes && { collisionShapeCount: shapes.length }),
+        ...(entry.unrealMaterials?.length && { restoredMaterialSlots: entry.unrealMaterials.length }),
         skinned: model.skinned, clipCount: model.clipCount,
         limitations: model.limitations }
     }

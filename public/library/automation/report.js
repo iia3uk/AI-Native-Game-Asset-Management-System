@@ -7,6 +7,8 @@ export function reportLines(report, locale, number) {
   const labels = automationLabels[locale]
   const jobs = queueLabels[locale]
   const exports = report.defold?.projects.flatMap(project => project.exports) ?? []
+  const collisionShapes = exports.reduce((sum, item) => sum + (item.collisionShapes ?? 0), 0)
+  const collisionWarnings = exports.reduce((sum, item) => sum + (item.collisionWarnings ?? 0), 0)
   return [
     labels.sourceFiles(number(report.scan.assets)),
     ...(report.scan.packageSourcesChanged ? [labels.changedPackages(number(report.scan.packageSourcesChanged))] : []),
@@ -18,6 +20,8 @@ export function reportLines(report, locale, number) {
     ] : []),
     ...(report.defold ? [
       labels.defoldOutputs(number(exports.length)),
+      ...(collisionShapes ? [labels.defoldCollisionShapes(number(collisionShapes))] : []),
+      ...(collisionWarnings ? [labels.defoldCollisionWarnings(number(collisionWarnings))] : []),
       ...exports.slice(0, 12).map(item => item.directory),
       ...report.defold.issues.slice(0, 12).map(issue => issue.error),
     ] : []),

@@ -8,6 +8,8 @@ Defold project connection and resource inspection are read-only. Collection expo
 
 Automated Defold export requires an explicitly saved local staging destination. The worker rechecks directory identity and rejects destinations under a `game.project` before publication. A mismatched existing export is reported for review. Resume cleanup only considers recorded temporary siblings whose identities still match.
 
+Defold reads authored Unreal shapes only from the recorded import that produced the exact model. It verifies the bounded shape document against the package artifact hash and rejects stale publication keys when the shape evidence changes. Editor import validates the embedded shapes and the destination's physics mode.
+
 Desktop drag-and-drop accepts up to 16 native File objects and reads their paths through Electron's File bridge. Text and URLs provide no paths for this workflow. Drops populate the existing forms. Submitting those forms uses their existing path validation.
 
 The technical analyzer only reads files discovered under the chosen root and applies byte limits to headers and source text. Metadata lookup joins dependency paths against the same library's index. Absolute paths, traversal outside the library and external URIs are recorded by status. Remote URLs, absolute references and data URI payloads are omitted from the report.

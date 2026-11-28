@@ -15,6 +15,10 @@ For a legacy UE Viewer glTF missing base color, the exporter can resolve a uniqu
 
 Use the indexed file's manual tags to describe the intended Defold component. `defold-tiles-32x32` specifies a 32 by 32 pixel tile grid. Use the actual width and height for other sheets. `defold-box` requests a static box collider where the imported static mesh has valid scene bounds. The connected project's 2D or 3D physics setting determines which bounds apply. The collider uses group `asset` and mask `actor`.
 
+Unreal package handoffs reuse authored box, sphere, capsule and convex collision shapes from the verified import. The exporter associates the collision description with the exact static model output and converts centimeters and axes to match the extracted glTF. The resulting `.collisionobject` is attached to the game object as static geometry. An Unreal package project uses 3D physics until it is linked to a Defold project, whose setting then takes precedence. In 2D, the plan reports that the Unreal shapes require 3D. The `defold-box` tag requests a bounds collider in either physics mode.
+
+The handoff reports unavailable shapes and source settings that require review. Query-only or disabled shapes, complex-as-simple settings and nonunit BodySetup build scales lack an automatic mapping in this flow. The editor extension requires the same physics type as the handoff when installing game objects with collisions. [Defold collision shapes](https://defold.com/manuals/physics-shapes/).
+
 ## Project connection and platform
 
 In **Проекты**, select Defold and save the path to `game.project`. **Проверить ресурсы** reads the project settings and shows counts by resource type. Use `defold-project` in the CLI for the relative resource paths. The application treats connected project files as read-only during inspection and export.
@@ -64,3 +68,5 @@ node scripts/verify-defold-demo.mjs C:/path/to/bob.jar release --run
 ```
 
 The verifier creates a new demo workspace, indexes authored test media, invokes the real export CLI, assembles the project, builds a Windows bundle and runs it when `--run` is provided. The scene contains textured static and skinned models, a skeleton animation, an atlas sprite, a tile source, audio and a static collider. Runtime verifies animation playback and writes `DEFOLD_ASSET_VIEWER_READY`. The project and bundle paths are printed and recorded in the workspace's `verification.json`.
+
+With `ASSET_VIEWER_DEFOLD_BOB` configured on Windows, set `ASSET_VIEWER_TEST_DEFOLD=1` and run `node --test test/defold-native-collision.test.mjs` to verify the Unreal collision flow. The test imports a generated IoStore fixture, publishes the collection through a saved automation, installs the resulting model into an isolated Defold project, and runs four engine raycasts. Set `ASSET_VIEWER_TEST_PACKAGED_DIR` to the unpacked Windows build to test its bundled CLI and decoder.

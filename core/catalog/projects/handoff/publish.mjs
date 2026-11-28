@@ -14,7 +14,7 @@ import { automaticHandoffName, reusableHandoff } from './reuse.mjs'
 const stale = () => new IndexConflictError('План передачи изменился. Проверьте его снова.')
 
 export async function projectHandoff(index, projectId, collectionId, input, {
-  protectedRoots = [], preview, signal, libraryIds, engine, automatic, beforePublish, trackStages,
+  protectedRoots = [], preview, signal, libraryIds, engine, importDirectory, automatic, beforePublish, trackStages,
 } = {}) {
   if (!preview && (typeof input?.key !== 'string' || !packageHashPattern.test(input.key))) {
     throw new IndexInputError('Проверьте план перед передачей файлов.')
@@ -26,7 +26,7 @@ export async function projectHandoff(index, projectId, collectionId, input, {
     const selected = index.projects.get(projectId)
     const bob = builder && selected.engine === 'defold' ? await inspectBob(builder, selected.platform, task) : null
     const prepare = () => prepareProjectHandoff(index, projectId, collectionId, input?.destination, protectedRoots, task, {
-      bob, libraryIds, engine, checkSpace: !automatic,
+      bob, libraryIds, engine, importDirectory, checkSpace: !automatic,
     })
     const { plan, manifest, destination, files } = await prepare()
     if (preview) return plan

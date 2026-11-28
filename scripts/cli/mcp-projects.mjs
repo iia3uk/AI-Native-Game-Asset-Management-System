@@ -58,6 +58,7 @@ export function registerProjectTools(tool, index, { libraryIds, paths, env, summ
     const selection = { id: uuid, collectionId: uuid }
     const handoff = async ({ id, collectionId, key }) => projectHandoff(index, allowed(id), collectionId, { destination, key }, {
       engine: 'defold', libraryIds, preview: key === undefined, protectedRoots: await cliExportRoots(paths),
+      importDirectory: paths.imports,
     })
     tool('plan_defold_collection', 'Review a Defold collection export to the operator-configured folder. Ask the user to confirm the result.',
       selection, async args => {
