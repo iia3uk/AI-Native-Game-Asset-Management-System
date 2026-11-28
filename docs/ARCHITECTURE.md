@@ -29,6 +29,8 @@ Package conditions constrain indexed formats, relative folder prefixes and the c
 
 Automation applies exact manual category, tag and review conditions through shared metadata predicates for preview batches, preview coverage and duplicate reports. These conditions are read from the run snapshot. Presets use the same rule validator and store only versioned settings. The browser loads them into a draft. Saving checks the destination rule revision and the library policy.
 
+`public/shared/workspace-language.js` synchronizes the Russian and English selectors in translated workspaces for the current renderer session. Workflow form values stay independent of labels. The run report reuses the queue's job labels. Workflow validation exposes stable error codes alongside the original text for clients that can translate them.
+
 `public/processing-queue/` groups scan, import and thumbnail jobs in one workspace. The list route reads a bounded summary from the durable processing table, with one asset or library name lookup per row and no manifest payloads. Job controls call the same cancel, retry, pause and resume routes as the package and library views.
 
 The Overview workspace in `public/dashboard/` fetches totals and bounded recent records from the index. A single read transaction captures library, queue and automation data from the same SQLite snapshot. Queue counters share the state predicates used by the processing queue filter. Overview links open the existing library, queue job or automation run. Polling stops when the workspace closes.

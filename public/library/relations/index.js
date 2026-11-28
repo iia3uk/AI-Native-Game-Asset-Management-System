@@ -1,5 +1,6 @@
 import { node, renderGraph } from './graph.js'
 import { relationLabels } from './labels.js'
+import { bindWorkspaceLanguage } from '../../shared/workspace-language.js'
 
 export function mountAssetRelations(panel, { json, openAsset }) {
   const summary = panel.querySelector('summary')
@@ -129,7 +130,6 @@ export function mountAssetRelations(panel, { json, openAsset }) {
   }
 
   panel.addEventListener('toggle', () => void load())
-  language.addEventListener('change', render)
   closeDocument.addEventListener('click', () => {
     resetDocument()
     const target = documentButton?.isConnected ? documentButton : summary
@@ -139,7 +139,7 @@ export function mountAssetRelations(panel, { json, openAsset }) {
     const destination = history.at(-1)
     if (destination) void navigate(destination.id, true)
   })
-  renderLabels()
+  bindWorkspaceLanguage(language, render)
   return {
     select(record) {
       if (record?.id === selected?.id) return

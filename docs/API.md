@@ -113,6 +113,8 @@ The package import result contains `directory`, `report`, `reused`, `library` an
 
 Export plans contain the resolved `destination`, output name `prefix`, `scope`, totals for `assets`, `files` and `bytes`, and the first 100 relative `paths`. Selection plans report the number of known `unresolved` links. `dependencyStatus` is included when the underlying importer marks its dependency coverage. A stale plan or an artifact that fails verification returns 409. An unavailable import returns 404.
 
+Workflow validation responses retain the human-readable `error` field and include a stable `code` for client translation. For example, an unsupported preset version returns HTTP 400 with `automation-invalid-preset`, and a stale revision returns HTTP 409 with `automation-stale-revision`. Job and run diagnostic text remains as stored.
+
 Thumbnail requests deduplicate active jobs for the same asset version. The thumbnail route reports `available`, `missing`, `stale`, `unsupported`, `unavailable`, `limited`, or a job status. A stale source requires a new scan. The image route returns 404 when the asset, cache entry or source version is no longer available. Queued or running jobs can populate the cache after a clear.
 
 Analysis reports contain `status`, `metrics`, `issues`, `dependencies` and `dependenciesTruncated`. Unknown metrics use `null` or are omitted when the metric does not apply. Dependencies return a role, status, library-relative path when applicable, optional `targetId`, `via` material-library path and available image dimensions. The report includes up to 128 dependency entries. An `unavailable` dependency has a recognized local path with no live row in the same library. An `unindexed` dependency has a path outside the indexed format registry.

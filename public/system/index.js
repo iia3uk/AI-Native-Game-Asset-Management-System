@@ -1,4 +1,5 @@
 import { renderEngineInventory } from '../shared/engine-inventory.js'
+import { bindWorkspaceLanguage } from '../shared/workspace-language.js'
 import { mountDiagnostics } from './diagnostics.js'
 import { mountProviderSettings } from './providers.js'
 import { strings } from './strings.js'
@@ -59,6 +60,5 @@ export function mountSystemSettings({ json, post }) {
   $('close').addEventListener('click', () => dialog.close())
   for (const button of buttons) button.addEventListener('click', () => show(button.dataset.pane))
   reloadEngines.addEventListener('click', () => void loadEngines())
-  locale.addEventListener('change', translate)
-  void translate()
+  bindWorkspaceLanguage(locale, translate)
 }

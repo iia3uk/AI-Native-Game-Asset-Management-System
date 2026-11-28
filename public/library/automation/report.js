@@ -1,0 +1,27 @@
+import { labels as queueLabels } from '../../processing-queue/labels.js'
+import { automationLabels } from './labels.js'
+
+const jobStatusLabel = (job, labels) => labels[job.status === 'failed' ? 'failedJob' : job.status]
+
+export function reportLines(report, locale, number) {
+  const labels = automationLabels[locale]
+  const jobs = queueLabels[locale]
+  return [
+    labels.sourceFiles(number(report.scan.assets)),
+    ...(report.scan.packageSourcesChanged ? [labels.changedPackages(number(report.scan.packageSourcesChanged))] : []),
+    labels.checkedLibraries(number(report.libraries - report.skipped)),
+    labels.similarityCoverage(number(report.previews.indexed), number(report.previews.eligible)),
+    ...report.jobs.map(job => [jobs[job.type], jobStatusLabel(job, jobs), number(job.count)].join(' · ')),
+    ...(report.duplicates ? [
+      labels.duplicateGroups(number(report.duplicates.bytes), number(report.duplicates.geometry), number(report.duplicates.visual)),
+    ] : []),
+  ]
+}
+
+export function jobLines(jobs, locale) {
+  const labels = queueLabels[locale]
+  return jobs.map(job => [
+    labels[job.type], job.source || job.assetName || job.library, job.format, job.exportFormats?.toUpperCase(),
+    jobStatusLabel(job, labels), job.error,
+  ].filter(Boolean).join(' · '))
+}

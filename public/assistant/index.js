@@ -1,4 +1,5 @@
 import { collectionMembersUrl, listProjects, projectsUrl } from '../projects/data.js'
+import { bindWorkspaceLanguage } from '../shared/workspace-language.js'
 import { assistantLabels } from './labels.js'
 import { assetGroups } from './results.js'
 
@@ -175,7 +176,6 @@ export function mountAssistant({ json, post, openIndex, openAsset, openPreview, 
     request = null
     saving = false
   })
-  language.addEventListener('change', translate)
   brief.addEventListener('input', clearPlan)
   select.addEventListener('change', () => {
     clearPlan()
@@ -240,6 +240,6 @@ export function mountAssistant({ json, post, openIndex, openAsset, openPreview, 
       }
     }, { writing: true, progress: 'saving' })
   })
-  translate()
+  bindWorkspaceLanguage(language, translate)
   return { open }
 }

@@ -1,14 +1,15 @@
 import { randomUUID } from 'node:crypto'
 import { transaction } from '../../index/index-schema.mjs'
-import { IndexConflictError, IndexInputError } from '../../index/index-errors.mjs'
+import { IndexConflictError } from '../../index/index-errors.mjs'
 import { inside } from '../../files/asset-files.mjs'
 import { automationSettings, defaultAutomation, nextAutomationAt, storedAutomation } from './rule.mjs'
 import { AutomationRun } from './run.mjs'
 import { automationPreset } from './preset.mjs'
+import { automationError } from './errors.mjs'
 
 const identifier = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/
 const checkId = id => {
-  if (typeof id !== 'string' || !identifier.test(id)) throw new IndexInputError('Некорректный идентификатор.')
+  if (typeof id !== 'string' || !identifier.test(id)) throw automationError('invalid-id', 'Некорректный идентификатор.')
 }
 const iso = time => time === null ? null : new Date(time).toISOString()
 const shape = row => row && ({
@@ -29,7 +30,7 @@ export class AutomationCatalog {
   #library(id) {
     checkId(id)
     const value = this.#db.prepare('SELECT id, root, output_root_id FROM libraries WHERE id = ? AND enabled = 1').get(id)
-    if (!value) throw new IndexInputError('Библиотека не подключена.')
+    if (!value) throw automationError('library-disconnected', 'Библиотека не подключена.')
     return value
   }
 
@@ -58,20 +59,22 @@ export class AutomationCatalog {
   save(id, input, ignoredPaths = [], time = Date.now()) {
     const library = this.#library(id)
     if (!input || typeof input.enabled !== 'boolean' || !Number.isSafeInteger(input.revision) || input.revision < 0) {
-      throw new IndexInputError('Укажите состояние и версию сценария.')
+      throw automationError('state-required', 'Укажите состояние и версию сценария.')
     }
     if (Object.hasOwn(input, 'settings') && Object.hasOwn(input, 'preset')) {
-      throw new IndexInputError('Укажите настройки или шаблон сценария.')
+      throw automationError('settings-or-preset', 'Укажите настройки или шаблон сценария.')
     }
     const settings = Object.hasOwn(input, 'preset') ? automationPreset(input.preset).settings : automationSettings(input.settings)
     if (settings.imports && settings.formats.length && (library.output_root_id ||
         [...ignoredPaths, ...this.#index.packageStorage.paths()].some(path => inside(path, library.root)))) {
-      throw new IndexInputError('Для автоимпорта выберите папку исходных пакетов.')
+      throw automationError('import-source-required', 'Для автоимпорта выберите папку исходных пакетов.')
     }
     return transaction(this.#db, () => {
       this.#library(id)
       const previous = this.#rule(id)
-      if ((previous?.revision ?? 0) !== input.revision) throw new IndexConflictError('Настройки сценария уже изменились.')
+      if ((previous?.revision ?? 0) !== input.revision) {
+        throw automationError('stale-revision', 'Настройки сценария уже изменились.', IndexConflictError)
+      }
       this.#db.prepare(`INSERT INTO automation_rules (library_id, enabled, settings, next_at)
         VALUES (?, ?, ?, ?) ON CONFLICT(library_id) DO UPDATE SET enabled = excluded.enabled,
            settings = excluded.settings, revision = revision + 1, pending_scan_id = NULL, next_at = excluded.next_at`)
@@ -94,7 +97,7 @@ export class AutomationCatalog {
   start(id, time = Date.now()) {
     return transaction(this.#db, () => {
       this.#library(id)
-      if (!this.#rule(id)) throw new IndexInputError('Сначала сохраните сценарий.')
+      if (!this.#rule(id)) throw automationError('rule-required', 'Сначала сохраните сценарий.')
       return shape(this.#active(id)) ?? this.#begin(id, 'manual', time)
     })
   }
@@ -119,14 +122,14 @@ export class AutomationCatalog {
     checkId(id)
     const changes = this.#db.prepare("UPDATE automation_runs SET phase = 'cancelled', finished_at = ? WHERE id = ? AND finished_at IS NULL")
       .run(time, id).changes
-    if (!changes) throw new IndexConflictError('Сценарий уже завершён.')
+    if (!changes) throw automationError('run-completed', 'Сценарий уже завершён.', IndexConflictError)
     return this.get(id)
   }
 
   jobs(id, limit = 30, offset = 0) {
-    if (!this.get(id)) throw new IndexInputError('Запуск сценария не найден.')
+    if (!this.get(id)) throw automationError('run-not-found', 'Запуск сценария не найден.')
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100 || !Number.isSafeInteger(offset) || offset < 0) {
-      throw new IndexInputError('Некорректная страница заданий.')
+      throw automationError('invalid-page', 'Некорректная страница заданий.')
     }
     const rows = this.#db.prepare(`SELECT j.id, j.type, j.status, j.attempts, j.progress, j.error,
       j.library_id AS libraryId, j.asset_id AS assetId, w.format, w.source_path AS source,
@@ -143,7 +146,7 @@ export class AutomationCatalog {
     return transaction(this.#db, () => {
       const run = this.get(id)
       if (!run || !['failed', 'partial'].includes(run.phase) || this.#active(run.libraryId)) {
-        throw new IndexConflictError('Этот запуск пока нельзя повторить.')
+        throw automationError('retry-unavailable', 'Этот запуск пока нельзя повторить.', IndexConflictError)
       }
       this.#library(run.libraryId)
       const candidates = this.#db.prepare(`SELECT j.id, j.type FROM automation_run_jobs r JOIN processing_jobs j ON j.id = r.job_id
@@ -153,7 +156,7 @@ export class AutomationCatalog {
       for (const job of candidates) {
         if (this.#index.jobs.retryAutomation(job.id)) retried.push(job)
       }
-      if (!retried.length) throw new IndexConflictError('Нет заданий, доступных для повтора.')
+      if (!retried.length) throw automationError('no-failed-jobs', 'Нет заданий, доступных для повтора.', IndexConflictError)
       const phase = retried.some(job => job.id === run.scanJobId) ? 'scan' :
         retried.some(job => job.type === 'package-import') ? 'import' : 'preview'
       this.#db.prepare('UPDATE automation_run_targets SET report = NULL WHERE run_id = ?').run(id)

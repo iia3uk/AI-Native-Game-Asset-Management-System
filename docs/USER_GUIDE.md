@@ -106,6 +106,8 @@ The build command handles one page. When it returns `nextCursor`, use that value
 
 ### Automate a library
 
+In the Automation panel, choose **Язык / Language** to switch the workflow form, preset messages, dates and run reports between Russian and English. The same selection applies to Overview, Processing Queue, System, Asset Assistant and the dependency graph for this session. Drafts, selected runs and file names keep their existing values.
+
 Select a connected library under **Индекс** and open **Автоматизация**. Choose **При изменении файлов** or **По расписанию** under **Триггер**. Under **Условия импорта**, select package formats and optionally a relative subfolder such as `Incoming/Reviewed` and a maximum package size in MiB. The subfolder includes its descendants. The size includes recorded companions such as Unity resource files and IoStore partitions.
 
 Under **Действия после индексации**, choose whether to import, request GLB or also FBX through Blender, generate previews, and count duplicate groups. The import conditions apply to package selection. The scan still catalogs the connected library. Save the workflow with **Запускать автоматически** checked to start its initial run. **Запустить сейчас** runs any saved workflow on request.

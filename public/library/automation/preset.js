@@ -9,7 +9,7 @@ function download(preset) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export function mountAutomationPreset(panel, { validate, readSettings, applySettings }) {
+export function mountAutomationPreset(panel, { validate, readSettings, applySettings, text, errorText }) {
   const save = panel.querySelector('[data-download]')
   const load = panel.querySelector('[data-upload]')
   const file = panel.querySelector('input')
@@ -17,6 +17,11 @@ export function mountAutomationPreset(panel, { validate, readSettings, applySett
   let request = 0
   let loading = false
   let locked = false
+  let notice
+
+  function translate() {
+    status.textContent = notice?.error ? errorText(notice.error) : text()[notice?.key] ?? ''
+  }
 
   function buttons() {
     save.disabled = load.disabled = locked || loading
@@ -27,12 +32,19 @@ export function mountAutomationPreset(panel, { validate, readSettings, applySett
     const revision = ++request
     loading = true
     buttons()
-    status.textContent = ''
+    notice = null
+    translate()
     try {
       const preset = await validate(await read())
-      if (revision === request && !locked && !panel.hidden) status.textContent = finish(preset)
+      if (revision === request && !locked && !panel.hidden) {
+        notice = { key: finish(preset) }
+        translate()
+      }
     } catch (error) {
-      if (revision === request) status.textContent = error.message
+      if (revision === request) {
+        notice = error.label ? { key: error.label } : { error }
+        translate()
+      }
     } finally {
       if (revision === request) {
         loading = false
@@ -43,7 +55,7 @@ export function mountAutomationPreset(panel, { validate, readSettings, applySett
 
   save.addEventListener('click', () => void run(() => ({ version: 1, settings: readSettings() }), preset => {
     download(preset)
-    return 'Шаблон скачан.'
+    return 'downloadDone'
   }))
   load.addEventListener('click', () => file.click())
   file.addEventListener('change', () => {
@@ -51,17 +63,18 @@ export function mountAutomationPreset(panel, { validate, readSettings, applySett
     file.value = ''
     if (!selected) return
     void run(async () => {
-      if (selected.size > maxPresetBytes) throw new Error('Файл шаблона не должен превышать 8 КиБ.')
+      if (selected.size > maxPresetBytes) throw Object.assign(new Error(), { label: 'presetSize' })
       const value = await selected.text()
       try { return JSON.parse(value.replace(/^\uFEFF/, '')) }
-      catch { throw new Error('Не удалось прочитать JSON шаблона.') }
+      catch { throw Object.assign(new Error(), { label: 'presetJson' }) }
     }, preset => {
       applySettings(preset.settings)
-      return 'Шаблон загружен в форму. Проверьте и сохраните сценарий.'
+      return 'uploadDone'
     })
   })
 
   return {
+    translate,
     update(available, busy) {
       panel.hidden = !available
       locked = busy
@@ -70,7 +83,8 @@ export function mountAutomationPreset(panel, { validate, readSettings, applySett
     reset() {
       request++
       loading = false
-      status.textContent = ''
+      notice = null
+      translate()
       buttons()
     },
   }

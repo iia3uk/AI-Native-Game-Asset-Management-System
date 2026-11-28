@@ -2,6 +2,7 @@ import { phaseLabels } from '../library/automation/labels.js'
 import { labels as queueLabels } from '../processing-queue/labels.js'
 import { jobStatus, jobTitle } from '../processing-queue/rows.js'
 import { byteSize } from '../shared/byte-size.js'
+import { bindWorkspaceLanguage } from '../shared/workspace-language.js'
 import { dashboardLabels } from './labels.js'
 import { overviewRow } from './rows.js'
 
@@ -116,7 +117,7 @@ export function mountDashboard({ json, openIndex, openQueue, openProjects, openA
   })
   $('refresh').addEventListener('click', () => void refresh())
   $('close').addEventListener('click', () => dialog.close())
-  language.addEventListener('change', render)
+  bindWorkspaceLanguage(language, render)
   dialog.addEventListener('close', () => {
     if (dialog.open) return
     pending?.abort()

@@ -3,6 +3,10 @@ export const post = value => ({ method: 'POST', headers: { 'Content-Type': 'appl
 export async function json(url, options) {
   const response = await fetch(url, options)
   const body = await response.json().catch(() => null)
-  if (!response.ok || !body) throw new Error(body?.error || 'Локальный сервер вернул HTTP ' + response.status)
+  if (!response.ok || !body) {
+    const error = new Error(body?.error || 'Локальный сервер вернул HTTP ' + response.status)
+    if (typeof body?.code === 'string') error.code = body.code
+    throw error
+  }
   return body
 }

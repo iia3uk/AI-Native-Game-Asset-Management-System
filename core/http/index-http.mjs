@@ -281,8 +281,9 @@ export function indexRoutes({ paths, ignoredWatchPaths = [], exportProtectedRoot
       return json(response, 404, { error: 'Запись или маршрут отсутствуют.' })
     } catch (error) {
       if (shutdown.signal.aborted) return json(response, 503, { error: 'Сервер завершает работу.' })
-      if (error instanceof IndexInputError) return json(response, 400, { error: error.message })
-      if (error instanceof IndexConflictError) return json(response, 409, { error: error.message })
+      if (error instanceof IndexInputError || error instanceof IndexConflictError) {
+        return json(response, error instanceof IndexInputError ? 400 : 409, { error: error.message, code: error.code })
+      }
       if (error instanceof ScanChangeError) return json(response, 409, { error: error.message })
       if (['EACCES', 'EPERM', 'ENOENT', 'ENOTDIR'].includes(error.code)) {
         return json(response, 409, { error: 'Каталог или файл недоступен. Проверьте путь и повторите операцию.' })

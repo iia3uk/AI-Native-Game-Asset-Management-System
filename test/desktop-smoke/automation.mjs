@@ -36,6 +36,14 @@ async function loadPreset(webContents, path) {
 }
 
 export async function verifyAutomation(webContents, waitFor, screenshot) {
+  const panel = "document.querySelector('#index-automation')"
+  const chosenRun = panel + ".querySelector('[data-runs]').value"
+  const setLanguage = locale => webContents.executeJavaScript(`{
+    const language = document.querySelector('#index-automation-language')
+    language.value = ${JSON.stringify(locale)}
+    language.dispatchEvent(new Event('change'))
+  }`)
+  const presetNotice = panel + ".querySelector('[data-preset] p').textContent"
   await webContents.executeJavaScript("document.querySelector('#index-automation').open = true")
   await waitFor("!document.querySelector('#index-automation [data-rule]').hidden")
   await webContents.executeJavaScript(`{
@@ -68,12 +76,6 @@ export async function verifyAutomation(webContents, waitFor, screenshot) {
   const preset = JSON.parse(await readFile(path, 'utf8'))
   assert.deepEqual(Object.keys(preset), ['version', 'settings'])
   assert.deepEqual(preset.settings.assetFilter, { category: 'Лес', tag: 'проверено', review: 'candidate' })
-  if (screenshot) {
-    await mkdir(dirname(screenshot), { recursive: true })
-    await webContents.executeJavaScript(`document.querySelector('#index-automation').scrollIntoView({ block: 'start' })
-      new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))`)
-    await writeFile(screenshot, (await webContents.capturePage(undefined, { stayHidden: true })).toPNG())
-  }
   await webContents.executeJavaScript(`{
     const form = document.querySelector('#index-automation [data-rule]')
     form.elements.enabled.checked = false
@@ -82,19 +84,52 @@ export async function verifyAutomation(webContents, waitFor, screenshot) {
     form.requestSubmit()
   }`)
   await waitFor("!document.querySelector('#index-automation [data-start]').disabled && document.querySelector('#index-automation [data-status]').textContent === ''")
+  const runId = await webContents.executeJavaScript(chosenRun)
+  await webContents.executeJavaScript(`${panel}.querySelector('[data-job-panel]').open = true`)
+  await waitFor(panel + ".querySelector('[data-jobs]').textContent.includes('Индексация')")
+  await setLanguage('en')
+  assert.equal(await webContents.executeJavaScript(chosenRun), runId)
+  assert.deepEqual(await webContents.executeJavaScript(`[
+    ${panel}.lang,
+    ${panel}.querySelector('summary').textContent,
+    ${panel}.querySelector('[data-progress]').textContent,
+    document.querySelector('#overview-language').value,
+    document.querySelector('#queue-language').value,
+    document.querySelector('#system-language').value,
+    document.querySelector('#assistant-language').value
+  ]`), ['en', 'Automation', 'Completed', 'en', 'en', 'en', 'en'])
+  assert.match(await webContents.executeJavaScript(panel + ".querySelector('[data-report]').textContent"), /Duplicate groups/)
+  assert.match(await webContents.executeJavaScript(panel + ".querySelector('[data-jobs]').textContent"), /Index scan.*Completed/)
+  const invalid = join(dirname(path), 'invalid-workflow-preset.json')
+  await writeFile(invalid, JSON.stringify({ ...preset, version: 2 }))
+  await loadPreset(webContents, invalid)
+  await waitFor(presetNotice + " === 'Choose a version 1 workflow preset.'")
+  await setLanguage('ru')
+  assert.equal(await webContents.executeJavaScript(presetNotice), 'Выберите файл настроек сценария версии 1.')
+  await setLanguage('en')
   await loadPreset(webContents, path)
-  await waitFor("document.querySelector('#index-automation [data-preset] p').textContent.includes('Шаблон загружен')")
+  await waitFor(presetNotice + ".includes('Preset loaded into the draft')")
   assert.deepEqual(await webContents.executeJavaScript(`(() => {
     const form = document.querySelector('#index-automation [data-rule]')
     return [form.elements.assetCategory.value, form.elements.assetTag.value, form.elements.assetReview.value,
       form.elements.enabled.checked, document.querySelector('#index-automation [data-start]').disabled]
   })()`), ['Лес', 'проверено', 'candidate', false, true])
+  if (screenshot) {
+    await mkdir(dirname(screenshot), { recursive: true })
+    await webContents.executeJavaScript(`${panel}.scrollIntoView({ block: 'start' })
+      new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))`)
+    await writeFile(screenshot, (await webContents.capturePage(undefined, { stayHidden: true })).toPNG())
+  }
   const saved = "fetch('/api/index/automation?library=' + document.querySelector('#index-library').value).then(response => response.json())"
   assert.equal((await webContents.executeJavaScript(saved)).settings.assetFilter.category, 'Другая')
   await webContents.executeJavaScript("document.querySelector('#index-automation [data-rule]').requestSubmit()")
   await waitFor("!document.querySelector('#index-automation [data-start]').disabled")
   assert.deepEqual((await webContents.executeJavaScript(saved)).settings.assetFilter, preset.settings.assetFilter)
-  assert.equal(await webContents.executeJavaScript("document.querySelector('#index-automation [data-preset] p').textContent"), '')
-  await webContents.executeJavaScript("document.querySelector('#index-automation').open = false")
-  console.log('Desktop automation: ran a filtered rule, downloaded and reloaded its preset, and saved it without enabling the schedule.')
+  assert.equal(await webContents.executeJavaScript(presetNotice), '')
+  await setLanguage('ru')
+  await webContents.executeJavaScript(`
+    ${panel}.querySelector('[data-job-panel]').open = false
+    ${panel}.open = false
+  `)
+  console.log('Desktop automation: ran a filtered rule, translated its report and jobs, and validated and saved a preset in English.')
 }

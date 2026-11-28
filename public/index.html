@@ -493,102 +493,109 @@
       </div>
     </details>
     <details id="index-automation" class="index-analysis index-automation">
-      <summary>Автоматизация</summary>
+      <summary data-label="title">Автоматизация</summary>
+      <div class="index-toolbar">
+        <label for="index-automation-language" data-label="language">Язык</label>
+        <select id="index-automation-language"><option value="ru">Русский</option><option value="en">English</option></select>
+      </div>
       <p data-status class="notice" role="status"></p>
       <form data-rule hidden>
         <fieldset>
-          <legend>Триггер</legend>
+          <legend data-label="trigger">Триггер</legend>
           <div class="index-toolbar">
-            <label><input type="checkbox" name="enabled"> Запускать автоматически</label>
-            <label>Когда
+            <label><input type="checkbox" name="enabled"> <span data-label="enabled">Запускать автоматически</span></label>
+            <label><span data-label="when">Когда</span>
               <select name="trigger">
-                <option value="change">При изменении файлов</option>
-                <option value="interval">По расписанию</option>
+                <option value="change" data-label="change">При изменении файлов</option>
+                <option value="interval" data-label="interval">По расписанию</option>
               </select>
             </label>
-            <label data-interval hidden>Интервал, мин <input type="number" name="interval" min="1" max="10080" value="30"></label>
+            <label data-interval hidden><span data-label="intervalMinutes">Интервал, мин</span>
+              <input type="number" name="interval" min="1" max="10080" value="30"></label>
           </div>
         </fieldset>
         <fieldset>
-          <legend>Условия импорта</legend>
+          <legend data-label="importConditions">Условия импорта</legend>
           <div class="index-toolbar">
             <label><input type="checkbox" name="format" value="unitypackage"> .unitypackage</label>
             <label><input type="checkbox" name="format" value="unityfs"> UnityFS</label>
-            <label><input type="checkbox" name="format" value="unity-serialized"> Бинарные Unity</label>
+            <label><input type="checkbox" name="format" value="unity-serialized"> <span data-label="unitySerialized">Бинарные Unity</span></label>
             <label><input type="checkbox" name="format" value="unreal-pak"> Unreal Pak</label>
             <label><input type="checkbox" name="format" value="unreal-iostore"> Unreal IoStore</label>
           </div>
           <div class="index-toolbar automation-conditions">
-            <label>Подпапка
-              <input name="packageFolder" maxlength="512" placeholder="Вся библиотека" autocomplete="off">
+            <label><span data-label="packageFolder">Подпапка</span>
+              <input name="packageFolder" maxlength="512" data-placeholder="wholeLibrary" placeholder="Вся библиотека" autocomplete="off">
             </label>
-            <label>Макс. размер, МиБ
-              <input type="number" name="maxPackageMiB" min="1" max="32768" placeholder="Любой">
+            <label><span data-label="packageSize">Макс. размер, МиБ</span>
+              <input type="number" name="maxPackageMiB" min="1" max="32768" data-placeholder="anySize" placeholder="Любой">
             </label>
           </div>
         </fieldset>
         <fieldset>
-          <legend>Метаданные для миниатюр и дубликатов</legend>
+          <legend data-label="metadata">Метаданные для миниатюр и дубликатов</legend>
           <div class="automation-asset-filters">
-            <label>Категория <input name="assetCategory" maxlength="80" placeholder="Любая" autocomplete="off"></label>
-            <label>Ручной тег <input name="assetTag" maxlength="60" placeholder="Любой" autocomplete="off"></label>
-            <label>Отбор <select name="assetReview">
-              <option value="any">Любая отметка</option>
-              <option value="unreviewed">Без отметки</option>
-              <option value="candidate">Подходит</option>
-              <option value="later">Позже</option>
-              <option value="excluded">Исключить</option>
+            <label><span data-label="category">Категория</span>
+              <input name="assetCategory" maxlength="80" data-placeholder="anyCategory" placeholder="Любая" autocomplete="off"></label>
+            <label><span data-label="tag">Ручной тег</span>
+              <input name="assetTag" maxlength="60" data-placeholder="anyTag" placeholder="Любой" autocomplete="off"></label>
+            <label><span data-label="review">Отбор</span> <select name="assetReview">
+              <option value="any" data-label="anyReview">Любая отметка</option>
+              <option value="unreviewed" data-label="unreviewed">Без отметки</option>
+              <option value="candidate" data-label="candidate">Подходит</option>
+              <option value="later" data-label="later">Позже</option>
+              <option value="excluded" data-label="excluded">Исключить</option>
             </select></label>
           </div>
         </fieldset>
         <fieldset>
-          <legend>Действия после индексации</legend>
+          <legend data-label="actions">Действия после индексации</legend>
           <div class="index-toolbar">
-            <label><input type="checkbox" name="imports" checked> Импортировать пакеты</label>
-            <label>Конвертация моделей
+            <label><input type="checkbox" name="imports" checked> <span data-label="imports">Импортировать пакеты</span></label>
+            <label><span data-label="conversion">Конвертация моделей</span>
               <select name="exportFormats">
                 <option value="glb">GLB</option>
-                <option value="fbx,glb">GLB и FBX через Blender</option>
+                <option value="fbx,glb" data-label="combined">GLB и FBX через Blender</option>
               </select>
             </label>
           </div>
           <div class="index-toolbar">
-            <label><input type="checkbox" name="previews" checked> Миниатюры</label>
-            <label>Тип
+            <label><input type="checkbox" name="previews" checked> <span data-label="previews">Миниатюры</span></label>
+            <label><span data-label="kind">Тип</span>
               <select name="kind">
-                <option value="all">Все поддерживаемые</option>
-                <option value="model">Модели</option>
-                <option value="image">Текстуры</option>
+                <option value="all" data-label="all">Все поддерживаемые</option>
+                <option value="model" data-label="model">Модели</option>
+                <option value="image" data-label="image">Текстуры</option>
               </select>
             </label>
-            <label><input type="checkbox" name="duplicates" checked> Дубликаты в отчёте</label>
+            <label><input type="checkbox" name="duplicates" checked> <span data-label="duplicates">Дубликаты в отчёте</span></label>
           </div>
         </fieldset>
         <div class="index-toolbar">
-          <button class="control primary-control" type="submit">Сохранить сценарий</button>
-          <button class="control" type="button" data-start disabled>Запустить сейчас</button>
+          <button class="control primary-control" type="submit" data-label="save">Сохранить сценарий</button>
+          <button class="control" type="button" data-label="start" data-start disabled>Запустить сейчас</button>
         </div>
       </form>
       <div data-preset class="index-toolbar" hidden>
-        <button class="control" type="button" data-download>Скачать шаблон</button>
-        <button class="control" type="button" data-upload>Загрузить шаблон…</button>
+        <button class="control" type="button" data-label="download" data-download>Скачать шаблон</button>
+        <button class="control" type="button" data-label="upload" data-upload>Загрузить шаблон…</button>
         <input type="file" accept=".json,application/json" hidden>
         <p class="notice" role="status"></p>
       </div>
       <section data-history hidden>
         <div class="index-toolbar">
-          <label>Запуски <select data-runs></select></label>
-          <button class="control" type="button" data-cancel hidden>Остановить запуск</button>
-          <button class="control" type="button" data-retry hidden>Повторить ошибки</button>
+          <label><span data-label="runs">Запуски</span> <select data-runs></select></label>
+          <button class="control" type="button" data-label="cancel" data-cancel hidden>Остановить запуск</button>
+          <button class="control" type="button" data-label="retry" data-retry hidden>Повторить ошибки</button>
         </div>
         <p data-progress class="notice" role="status"></p>
         <ul data-report></ul>
         <details data-job-panel>
-          <summary>Задания запуска</summary>
+          <summary data-label="jobs">Задания запуска</summary>
           <ul data-jobs class="index-results"></ul>
           <div class="index-toolbar">
-            <button class="control" type="button" data-prior hidden>Назад</button>
-            <button class="control" type="button" data-next hidden>Дальше</button>
+            <button class="control" type="button" data-label="previous" data-prior hidden>Назад</button>
+            <button class="control" type="button" data-label="next" data-next hidden>Дальше</button>
           </div>
         </details>
       </section>

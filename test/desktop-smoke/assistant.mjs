@@ -19,6 +19,9 @@ export async function verifyAssistant(webContents, waitFor, screenshot) {
   await execute(`{
     document.querySelector('#overview-mode').click()
     document.querySelector('#overview-dialog [data-go=assistant]').click()
+    const language = document.querySelector('#assistant-language')
+    language.value = 'ru'
+    language.dispatchEvent(new Event('change'))
   }`)
   await waitFor("document.querySelector('#assistant-dialog').open && !document.querySelector('#assistant-form fieldset').disabled")
   await execute(`{

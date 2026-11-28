@@ -1,16 +1,10 @@
 import { automationForm } from './automation/form.js'
-import { phaseLabels } from './automation/labels.js'
+import { automationErrorText, automationLabels, phaseLabels } from './automation/labels.js'
 import { mountAutomationPreset } from './automation/preset.js'
+import { jobLines, reportLines } from './automation/report.js'
+import { bindWorkspaceLanguage } from '../shared/workspace-language.js'
 
 const endpoint = '/api/index/automation'
-const triggers = { initial: 'Первый запуск', change: 'Изменение файлов', interval: 'По расписанию', manual: 'Вручную' }
-const jobTypes = { scan: 'Индексация', 'package-import': 'Импорт', thumbnail: 'Миниатюра' }
-const jobStatuses = {
-  pending: 'В очереди', running: 'Выполняется', completed: 'Готово',
-  failed: 'Ошибка', interrupted: 'Прервано', cancelled: 'Отменено',
-}
-const date = new Intl.DateTimeFormat('ru', { dateStyle: 'short', timeStyle: 'short' })
-const fmt = new Intl.NumberFormat('ru')
 
 function fill(list, lines) {
   list.replaceChildren(...lines.map(line => {
@@ -23,6 +17,13 @@ function fill(list, lines) {
 export function mountAutomation(panel, { json, post, library, dialog, onSaved }) {
   const $ = name => panel.querySelector('[data-' + name + ']')
   const form = $('rule')
+  const language = panel.querySelector('#index-automation-language')
+  const text = () => automationLabels[language.value]
+  const errorText = error => automationErrorText(language.value, error)
+  let dates
+  let numbers
+  const date = time => dates.format(new Date(time))
+  const number = count => numbers.format(count)
   const ruleForm = automationForm(form)
   let id
   let state
@@ -34,11 +35,14 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
   let draftRevision = 0
   let followLatest = true
   let requestedRun
+  let statusError
+  let jobPage
   const visible = () => dialog.open && panel.open
   const currentRun = () => state?.runs.find(run => run.id === $('runs').value)
   const preset = mountAutomationPreset($('preset'), {
     validate: input => json(endpoint + '/preset', post(input)),
     readSettings: () => ruleForm.get().settings,
+    text, errorText,
     applySettings(settings) {
       ruleForm.set({ enabled: form.elements.enabled.checked, settings })
       markDirty()
@@ -61,30 +65,34 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
     $('cancel').hidden = !run || !!run.finishedAt
     $('retry').hidden = !run || !['partial', 'failed'].includes(run.phase)
     $('cancel').disabled = $('retry').disabled = busy
-    $('progress').textContent = run ? [phaseLabels.ru[run.phase], run.error].filter(Boolean).join(' · ') : ''
+    $('progress').textContent = run ? [phaseLabels[language.value][run.phase], run.error].filter(Boolean).join(' · ') : ''
     const report = run?.report
-    fill($('report'), report ? [
-      'Файлов в исходной библиотеке: ' + fmt.format(report.scan.assets),
-      ...(report.scan.packageSourcesChanged ? ['Изменившиеся составные пакеты: ' + fmt.format(report.scan.packageSourcesChanged)] : []),
-      'Проверено библиотек: ' + fmt.format(report.libraries - report.skipped),
-      'Подготовлено для поиска похожих: ' + fmt.format(report.previews.indexed) + ' из ' + fmt.format(report.previews.eligible),
-      ...report.jobs.map(job => jobTypes[job.type] + ' · ' + jobStatuses[job.status] + ' · ' + fmt.format(job.count)),
-      ...(report.duplicates ? [
-        'Группы дубликатов · побайтовые ' + fmt.format(report.duplicates.bytes) +
-          ' · геометрия ' + fmt.format(report.duplicates.geometry) + ' · миниатюры ' + fmt.format(report.duplicates.visual),
-      ] : []),
-    ] : [])
+    fill($('report'), report ? reportLines(report, language.value, number) : [])
+  }
+
+  function renderStatus() {
+    $('status').textContent = statusError ? errorText(statusError) :
+      state?.nextAt ? text().nextRun(date(state.nextAt)) : id ? '' : text().selectLibrary
+  }
+
+  function renderJobs() {
+    const page = jobPage?.id === currentRun()?.id ? jobPage : null
+    fill($('jobs'), page?.error ? [errorText(page.error)] : jobLines(page?.jobs ?? [], language.value))
+    $('prior').hidden = !page?.offset
+    $('next').hidden = page?.nextOffset == null
   }
 
   function paint() {
     form.hidden = !state
     preset.update(Boolean(state), busy)
     $('history').hidden = !state?.runs.length
+    renderStatus()
     if (!state) return
     const select = $('runs')
     const prior = select.value
+    const triggers = text().triggers
     select.replaceChildren(...state.runs.map(run =>
-      new Option(date.format(new Date(run.startedAt)) + ' · ' + triggers[run.trigger], run.id)))
+      new Option(date(run.startedAt) + ' · ' + triggers[run.trigger], run.id)))
     if (requestedRun && state.runs.some(run => run.id === requestedRun)) {
       select.value = requestedRun
       followLatest = requestedRun === state.runs[0]?.id
@@ -94,8 +102,19 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
     }
     $('start').disabled = busy || dirty || !state.revision || state.runs.some(run => !run.finishedAt)
     form.querySelector('button[type="submit"]').disabled = busy
-    $('status').textContent = state.nextAt ? 'Следующий запуск · ' + date.format(new Date(state.nextAt)) : ''
     renderRun()
+    renderJobs()
+  }
+
+  function translate() {
+    const locale = language.value
+    panel.lang = locale
+    dates = new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' })
+    numbers = new Intl.NumberFormat(locale)
+    for (const node of panel.querySelectorAll('[data-label]')) node.textContent = text()[node.dataset.label]
+    for (const node of panel.querySelectorAll('[data-placeholder]')) node.placeholder = text()[node.dataset.placeholder]
+    preset.translate()
+    paint()
   }
 
   async function refresh(apply = false) {
@@ -106,12 +125,16 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
       const next = await json(endpoint + '?' + new URLSearchParams({ library: id }))
       if (revision !== request || !visible()) return
       state = next
+      statusError = null
       if (apply || !dirty) setForm()
       paint()
-      void loadJobs(Number($('jobs').dataset.offset ?? 0))
+      void loadJobs(jobPage?.id === currentRun()?.id ? jobPage?.offset : 0)
       if (state.enabled || state.runs.some(run => !run.finishedAt)) timer = setTimeout(() => void refresh(), 1300)
     } catch (error) {
-      if (revision === request) $('status').textContent = error.message
+      if (revision === request) {
+        statusError = error
+        renderStatus()
+      }
     }
   }
 
@@ -122,17 +145,13 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
     try {
       const page = await json(endpoint + '/' + run.id + '/jobs?offset=' + offset)
       if (revision !== jobRequest || currentRun()?.id !== run.id) return
-      fill($('jobs'), page.jobs.map(job => [
-        jobTypes[job.type], job.source || job.assetName || job.library, job.format, job.exportFormats?.toUpperCase(),
-        jobStatuses[job.status], job.error,
-      ].filter(Boolean).join(' · ')))
-      $('prior').hidden = offset === 0
-      $('next').hidden = page.nextOffset === null
-      $('prior').onclick = () => void loadJobs(Math.max(0, offset - 30))
-      $('next').onclick = () => void loadJobs(page.nextOffset)
-      $('jobs').dataset.offset = offset
+      jobPage = { ...page, id: run.id, offset }
+      renderJobs()
     } catch (error) {
-      if (revision === jobRequest) fill($('jobs'), [error.message])
+      if (revision === jobRequest && currentRun()?.id === run.id) {
+        jobPage = { id: run.id, error }
+        renderJobs()
+      }
     }
   }
 
@@ -142,6 +161,7 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
     clearTimeout(timer)
     request++
     busy = true
+    statusError = null
     paint()
     try {
       await action()
@@ -150,7 +170,10 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
       await refresh(true)
       void loadJobs()
     } catch (error) {
-      if (libraryId === id) $('status').textContent = error.message
+      if (libraryId === id) {
+        statusError = error
+        renderStatus()
+      }
     } finally {
       busy = false
       preset.update(Boolean(state), false)
@@ -182,9 +205,12 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
   $('runs').addEventListener('change', () => {
     followLatest = currentRun() === state?.runs[0]
     renderRun()
+    renderJobs()
     void loadJobs()
   })
   $('job-panel').addEventListener('toggle', () => void loadJobs())
+  $('prior').addEventListener('click', () => void loadJobs(Math.max(0, jobPage.offset - 30)))
+  $('next').addEventListener('click', () => void loadJobs(jobPage.nextOffset))
 
   function stop() {
     clearTimeout(timer)
@@ -197,15 +223,17 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
       stop()
       id = library()
       state = null
+      statusError = null
+      jobPage = null
       dirty = false
       followLatest = true
       $('runs').replaceChildren()
       paint()
-      $('status').textContent = id ? '' : 'Выберите библиотеку для настройки сценария.'
     }
     if (visible()) void refresh()
   }
   panel.addEventListener('toggle', () => panel.open ? sync() : stop())
+  bindWorkspaceLanguage(language, translate)
   return { sync, stop, focus(runId) {
     requestedRun = runId
     if (state) {

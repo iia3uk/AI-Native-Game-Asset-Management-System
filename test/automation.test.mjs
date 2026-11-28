@@ -157,10 +157,11 @@ test('automation presets reuse scoped metadata filters across libraries and pres
       imports: false, kind: 'model', assetFilter } }
     const normalizer = route + '/preset'
     await write(normalizer, input, 403, { Origin: 'https://example.invalid' })
-    await write(normalizer, { ...input, version: 2 }, 400)
+    assert.equal((await write(normalizer, { ...input, version: 2 }, 400)).code, 'automation-invalid-preset')
     await write(normalizer, { ...input, enabled: true }, 400)
     await write(normalizer, { ...input, settings: { assetFilter: { review: '' } } }, 400)
-    await write(normalizer, { ...input, settings: { assetFilter: { tag: 'x'.repeat(61) } } }, 400)
+    assert.equal((await write(normalizer, { ...input, settings: { assetFilter: { tag: 'x'.repeat(61) } } }, 400)).code,
+      'automation-invalid-filter-text')
     const preset = await write(normalizer, input)
     assert.deepEqual(preset.settings.assetFilter, assetFilter)
     assert.deepEqual((await read(route + '?library=' + forest)).runs, [])

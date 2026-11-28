@@ -1,5 +1,6 @@
 import { labels } from './labels.js'
 import { jobRow } from './rows.js'
+import { bindWorkspaceLanguage } from '../shared/workspace-language.js'
 
 const endpoint = '/api/index/queue'
 const pageSize = 25
@@ -98,7 +99,7 @@ export function mountProcessingQueue({ json, post, openAsset }) {
   type.addEventListener('change', clearJobFocus)
   state.addEventListener('change', clearJobFocus)
   $('full').addEventListener('click', clearJobFocus)
-  language.addEventListener('change', translate)
+  bindWorkspaceLanguage(language, translate)
   $('refresh').addEventListener('click', () => void refresh())
   $('previous').addEventListener('click', () => {
     offset = Math.max(0, offset - pageSize)
