@@ -1,6 +1,7 @@
 import { validateQualityLimits } from '../../analysis/quality-profiles.mjs'
 import { IndexInputError } from '../../index/index-errors.mjs'
 import { defoldProjectFile } from '../../engines/defold/project.mjs'
+import { defoldBuildTarget } from '../../engines/defold/build-target.mjs'
 
 export const projectEngines = ['defold', 'unity', 'unreal', 'godot', 'other']
 const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/
@@ -36,10 +37,11 @@ export function projectSettings(input) {
     throw new IndexInputError('Некорректный движок, статус или размер файла.')
   }
   const nativeProject = engine === 'defold' && input.defoldProject ? defoldProjectFile(input.defoldProject) : null
+  const target = engine === 'defold' ? defoldBuildTarget(input.defoldTarget) : null
   return { name: projectText(name, 80, true), archived, libraryIds: projectIds(libraryIds),
     settings: { engine, genre: projectText(genre, 80), style: projectText(style, 80), platform: projectText(platform, 80),
       brief: projectText(brief, 1200), limits: validateQualityLimits(limits), maxFileMiB,
-      ...(nativeProject && { defoldProject: nativeProject }) } }
+      ...(nativeProject && { defoldProject: nativeProject }), ...(target && { defoldTarget: target }) } }
 }
 
 export function libraryScope(project, permitted) {

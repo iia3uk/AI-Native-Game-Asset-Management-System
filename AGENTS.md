@@ -28,6 +28,7 @@
 - Keep database diagnostics available when normal index startup fails. Run integrity checks with a read-only worker and place user-requested backups in the existing application backup directory.
 - Apply project library scopes to recommendations, collections and export plans. Intersect them with MCP permissions and keep project write operations local.
 - Prioritize Defold downstream of Asset Core. Keep Unity and Unreal importers independent. Verify Defold releases with Bob and a real engine launch where applicable.
+- Check the actual Bob version and available engine SHA against the project's configured Defold target before exporting. Load executable paths only from trusted launch configuration.
 - Bind authored Defold colliders to verified model and collision records from the same import. Respect the destination project's physics type and report shapes that need review.
 - Resolve Unity collider ownership through typed GameObject and MeshFilter references. Keep conflicting instances visible for review without attaching either shape set to the shared mesh.
 - Connect game projects for read-only inspection. Require an approved preview for in-project import and keep installed resources in a fresh folder. Use the engine build identity and renderer capabilities to select the material profile.

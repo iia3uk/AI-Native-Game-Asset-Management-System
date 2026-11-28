@@ -8,6 +8,7 @@ import { removeDirectory } from '../../packages/export/directories.mjs'
 import { verifyExportDestination } from '../../packages/export/plan.mjs'
 import { absolutePath } from '../discovery-files.mjs'
 import { defoldPlatform } from './platforms.mjs'
+import { defoldSha1, defoldVersion } from './build-target.mjs'
 
 export const baseProfile = 'defold-base-color-v1'
 export const pbrProfile = 'defold-gltf-pbr-v1'
@@ -37,14 +38,16 @@ export async function inspectBob(builder, target, signal) {
     signal.throwIfAborted()
     throw failure(error.killed ? 'Сборщик не ответил.' : 'Проверьте Java и bob.jar.')
   })
-  const version = /bob\.jar version:\s*(\S+)\s+sha1:\s*([a-f0-9]{40})/i.exec(stdout)
-  if (!version) throw failure('Версия и SHA сборщика не определены.')
+  const identity = /bob\.jar version:\s*(\S+)\s+sha1:\s*([a-f0-9]{40})\b/i.exec(stdout)
+  const version = defoldVersion(identity?.[1])
+  const sha1 = defoldSha1(identity?.[2])
+  if (!version || !sha1) throw failure('Версия и SHA сборщика не определены.')
   const archive = await run('jar', ['tf', jar], options).catch(() => null)
   signal.throwIfAborted()
   const files = new Set(archive?.stdout.split(/\r?\n/))
   const pbr = ['gltf.material', 'gltf_skinned.material'].every(name => files.has('builtins/materials/' + name))
   return { jar, file, profile: pbr ? pbrProfile : baseProfile,
-    stamp: { version: version[1], sha1: version[2], platform } }
+    stamp: { version, sha1, platform } }
 }
 
 export async function buildDefoldHandoff(stage, { collection, physics, textureProfiles }, builder, signal) {

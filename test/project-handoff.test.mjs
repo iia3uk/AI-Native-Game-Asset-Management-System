@@ -70,7 +70,7 @@ test('project handoff publishes verified files, keeps relative dependencies and 
     'Native.uasset': Buffer.from('Native fixture bytes'),
   }
   await Promise.all(Object.entries(original).map(([path, bytes]) => writeFile(join(source, path), bytes)))
-  const app = await startServer(root)
+  const app = await startServer(root, { ASSET_VIEWER_DEFOLD_BOB: '', ASSET_VIEWER_DEFOLD_BOBS: '' })
   try {
     const post = async (path, input, status = 200, headers) => {
       const response = await app.post(path, input, headers)
@@ -132,15 +132,26 @@ test('project handoff publishes verified files, keeps relative dependencies and 
     const config = '[project]\ntitle = Existing Game\n[physics]\ntype = 3D\n'
     const defoldProject = join(game, 'game.project')
     await Promise.all([writeFile(defoldProject, config), writeFile(join(game, 'Main.collection'), 'name: "main"\n')])
-    await post(url, { ...settings, engine: 'defold', defoldProject, revision: project.revision })
+    const defoldTarget = { version: '1.14.1', sha1: 'a'.repeat(40) }
+    const connected = { ...settings, engine: 'defold', defoldProject }
+    await post(url, { ...connected, revision: project.revision, defoldTarget: { ...defoldTarget, sha1: 'invalid' } }, 400)
+    const linked = (await post(url, { ...connected, revision: project.revision, defoldTarget })).project
+    const updatedProject = (await post(url, { ...connected, revision: linked.revision })).project
+    assert.deepEqual(updatedProject.defoldTarget, defoldTarget)
+    assert.deepEqual((await read(url)).project.defoldTarget, defoldTarget)
     const resources = await post(url + '/defold-resources', {})
     assert.deepEqual(resources.counts, { collection: 1 })
     assert.equal(resources.title, 'Existing Game')
     assert.equal(resources.physics, '3D')
     await post(preview, { destination: game }, 400)
     const different = await post(preview, { destination })
+    assert.deepEqual(different.native.target, defoldTarget)
+    assert.equal(different.native.compatibility, 'bob-not-run')
     assert.equal(different.folder, 'assets/asset-viewer')
     assert.deepEqual(different.entries.find(({ source }) => source.name === 'Pine.obj').formats, ['glb', 'gltf'])
+    const cleared = (await post(url, { ...connected, revision: updatedProject.revision, defoldTarget: null })).project
+    assert.equal(cleared.defoldTarget, undefined)
+    assert.notEqual((await post(preview, { destination })).key, different.key)
     assert.equal(await readFile(defoldProject, 'utf8'), config)
   } finally {
     await app.close()

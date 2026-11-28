@@ -32,8 +32,8 @@ Automation writes may include a top-level `defoldDestination`. Use an existing l
 | POST | `/api/index/libraries/:id/disconnect` | Empty object. Hides the library and retains its records |
 | GET | `/api/index/search` | `q`, `library`, `kind`, `mode` (`text` by default or `smart`), `limit` (1–100), `offset`. Returns `assets`, including generated `classification` data, and `nextOffset` |
 | GET | `/api/index/projects` | Paged project settings, including archive state and revision |
-| POST | `/api/index/projects` | Create a project. Accepts `name`, `engine`, `platform`, `genre`, `style`, `brief`, `limits`, optional `maxFileMiB`, `libraryIds` and `archived`. An empty library list means all connected libraries |
-| GET / POST | `/api/index/projects/:id` | Read the project and collection summaries, or replace settings using its current `revision` |
+| POST | `/api/index/projects` | Create a project. Accepts `name`, `engine`, `platform`, `genre`, `style`, `brief`, `limits`, optional `maxFileMiB`, `libraryIds` and `archived`. Defold accepts `defoldTarget: { version, sha1? }`. An empty library list means all connected libraries |
+| GET / POST | `/api/index/projects/:id` | Read the project and collection summaries, or replace settings using its current `revision`. Omitting `defoldTarget` preserves the saved target for Defold. Pass `null` to clear it |
 | GET | `/api/index/projects/:id/recommend` | Optional `q`, `type` and `limit` (1–50). Returns matches, evidence, applied limits and checked budget results |
 | POST | `/api/index/assistant` | `{brief, projectId?}` reads up to six newline-separated tasks, each at most 300 characters and 1200 total. Applies the chosen project's libraries and limits, or searches connected libraries when omitted. Returns `{project, groups, covered, total}` with up to six matches, evidence, type filters and limits per task. Archived projects return 409 |
 | POST | `/api/index/projects/:id/collections` | Create one named collection with `name` |
@@ -41,7 +41,7 @@ Automation writes may include a top-level `defoldDestination`. Use an existing l
 | GET | `/api/index/projects/:id/export-plan?collection=<id>` | Read-only plan with budget checks, dependency evidence and optional managed package reference. Accepts `offset` and `limit` (1–20) |
 | POST | `/api/index/projects/:id/defold-resources` | Inspect the saved `defoldProject` path. Returns resource counts and the first 20 relative paths |
 | POST | `/api/index/projects/:id/handoff-plan?collection=<id>` | Preview an export to the explicit absolute `destination` folder. The plan key binds the project, destination and indexed files |
-| POST | `/api/index/projects/:id/handoff?collection=<id>` | Publish the verified preview with `{ destination, key }`. Defold returns native collection details and Bob validation status |
+| POST | `/api/index/projects/:id/handoff?collection=<id>` | Publish the verified preview with `{ destination, key }`. Defold returns native collection details, optional `native.target` and Bob validation status. When configured, `native.bob` contains the actual version, engine SHA-1 and platform |
 | POST | `/api/index/jobs/:id/prepare-defold` | Prepare scoped Defold collections from a completed and indexed Unity or Unreal import. Reopening an existing project returns 200 |
 | GET | `/api/index/semantic` | Provider status and batch size. Optional `library` adds coverage for that library |
 | POST | `/api/index/semantic/build` | `libraryId`, optional `limit` (1–64), and for an external provider `allowRemote: true` plus the `confirmation` from status for the same library. Returns `written`, provider status and updated coverage |

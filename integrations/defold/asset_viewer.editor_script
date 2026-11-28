@@ -69,6 +69,10 @@ end
 
 local function cli(folder, asset, key)
     local args = { "node", cli_path, "defold-install", folder, "--editor-version", editor.version, "--json" }
+    if type(editor.engine_sha1) == "string" and #editor.engine_sha1 == 40 then
+        table.insert(args, "--editor-sha1")
+        table.insert(args, editor.engine_sha1)
+    end
     if asset then
         table.insert(args, "--asset")
         table.insert(args, asset)
@@ -101,8 +105,11 @@ local function import(single)
         asset_id = by_label[selected]
         plan = cli(folder, asset_id)
     end
-    local message = string.format("Project: %s\nAssets: %d\nSource files: %d\nMaterials: %s\nA new resource folder will be created.",
-        plan.targetProject, #plan.assets, plan.files, plan.profile)
+    local compatibility = plan.editorCompatibility == "same-engine-build"
+        and "Editor engine build matches the Bob build."
+        or "Editor engine build unverified. Materials use the base color profile."
+    local message = string.format("Project: %s\nAssets: %d\nSource files: %d\nMaterials: %s\n%s\nA new resource folder will be created.",
+        plan.targetProject, #plan.assets, plan.files, plan.profile, compatibility)
     if not present("Confirm Asset Viewer import", message, "Import") then return end
     local result = cli(folder, asset_id, plan.key)
     local resource = single and result.objects[1] or result.collection

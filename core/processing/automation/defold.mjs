@@ -56,6 +56,7 @@ export async function prepareDefoldExports(index, runId, {
         const collisionWarnings = result.entries.filter(entry => entry.defold?.collisionIssues?.length).length
         item.exports.push({ directory: result.directory, collection: result.native.collection,
           objects: result.native.objects.length, skipped: result.skipped, compatibility: result.native.compatibility,
+          target: result.native.target, bob: result.native.bob,
           ...(collisionShapes && { collisionShapes }), ...(collisionWarnings && { collisionWarnings }),
           ...(target && { reused: Boolean(result.reused) }) })
       }

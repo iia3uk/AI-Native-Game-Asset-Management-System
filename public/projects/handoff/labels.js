@@ -1,3 +1,5 @@
+const build = ({ version, sha1 }) => version + (sha1 ? ' (' + sha1.slice(0, 10) + ')' : '')
+
 export const handoffLabels = {
   ru: {
     title: 'Передать файлы в движок', language: 'Язык', destination: 'Папка назначения', browse: 'Обзор…',
@@ -8,10 +10,11 @@ export const handoffLabels = {
     done: (files, folder) => 'Скопировано файлов ' + files + ' · ' + folder,
     objects: count => 'объектов ' + count,
     collisionShapes: count => 'Форм коллизии ' + count,
+    target: value => 'Цель Defold ' + build(value),
     compatibility: {
       'bob-not-run': () => 'сборка Bob для этой коллекции ещё не запускалась',
-      'bob-build-planned': ({ bob }) => 'запланирована сборка Bob ' + bob.version + ' · ' + bob.platform,
-      'bob-build-pass': ({ bob }) => 'сборка Bob ' + bob.version + ' прошла · ' + bob.platform,
+      'bob-build-planned': ({ bob }) => 'запланирована сборка Bob ' + build(bob) + ' · ' + bob.platform,
+      'bob-build-pass': ({ bob }) => 'сборка Bob ' + build(bob) + ' прошла · ' + bob.platform,
     },
     defoldIssue: {
       'required-gltf-extensions': 'Требуется проверка расширений glTF',
@@ -48,10 +51,11 @@ export const handoffLabels = {
     done: (files, folder) => files + ' files copied · ' + folder,
     objects: count => count + ' objects',
     collisionShapes: count => count + ' collision shapes',
+    target: value => 'Defold target ' + build(value),
     compatibility: {
       'bob-not-run': () => 'Bob has yet to build this collection',
-      'bob-build-planned': ({ bob }) => 'Bob ' + bob.version + ' build planned · ' + bob.platform,
-      'bob-build-pass': ({ bob }) => 'Bob ' + bob.version + ' build passed · ' + bob.platform,
+      'bob-build-planned': ({ bob }) => 'Bob ' + build(bob) + ' build planned · ' + bob.platform,
+      'bob-build-pass': ({ bob }) => 'Bob ' + build(bob) + ' build passed · ' + bob.platform,
     },
     defoldIssue: {
       'required-gltf-extensions': 'Verify required glTF extensions',

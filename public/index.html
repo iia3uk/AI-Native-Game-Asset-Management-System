@@ -220,6 +220,14 @@
         <details id="projects-defold" class="projects-fold">
           <summary>Проект Defold</summary>
           <label>Путь к game.project <input name="defoldProject" maxlength="2048" autocomplete="off"></label>
+          <div class="projects-pair">
+            <label>Целевая версия Defold <input name="defoldVersion" maxlength="40" placeholder="По настройкам Bob" autocomplete="off"></label>
+            <label data-build-picker hidden>Редактор Defold
+              <select data-builds></select>
+            </label>
+          </div>
+          <input type="hidden" name="defoldBuildSha">
+          <p class="notice" data-build-status role="status" hidden></p>
           <div class="projects-actions">
             <button class="control" type="button" data-browse hidden>Выбрать папку проекта…</button>
             <button class="control" type="button" data-scan disabled>Проверить ресурсы</button>

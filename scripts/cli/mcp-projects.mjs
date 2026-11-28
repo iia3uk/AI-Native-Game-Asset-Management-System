@@ -65,13 +65,15 @@ export function registerProjectTools(tool, index, { libraryIds, paths, env, summ
         const plan = await handoff(args)
         return { key: plan.key, ready: plan.ready, skipped: plan.skipped, files: plan.files.length, bytes: plan.bytes,
           collection: plan.native.collection, compatibility: plan.native.compatibility,
+          target: plan.native.target, bob: plan.native.bob,
           issues: plan.entries.filter(item => item.issue).map(item => ({ id: item.source.id, issue: item.issue })) }
       })
     tool('export_defold_collection', 'Create a new local Defold export folder after the user approves the current plan.',
       { ...selection, key: z.string().regex(/^[a-f\d]{64}$/) }, async args => {
         const report = await handoff(args)
         return { directory: report.directory, collection: report.native.collection,
-          objects: report.native.objects.length, compatibility: report.native.compatibility, bob: report.native.bob }
+          objects: report.native.objects.length, compatibility: report.native.compatibility,
+          target: report.native.target, bob: report.native.bob }
       }, undefined, { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false })
   }
 }

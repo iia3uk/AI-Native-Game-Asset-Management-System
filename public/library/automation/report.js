@@ -22,7 +22,12 @@ export function reportLines(report, locale, number) {
       labels.defoldOutputs(number(exports.length)),
       ...(collisionShapes ? [labels.defoldCollisionShapes(number(collisionShapes))] : []),
       ...(collisionWarnings ? [labels.defoldCollisionWarnings(number(collisionWarnings))] : []),
-      ...exports.slice(0, 12).map(item => item.directory),
+      ...exports.slice(0, 12).map(item => [item.directory,
+        item.target && labels.defoldTarget(item.target.version),
+        item.compatibility === 'bob-build-pass' && item.bob &&
+          labels.defoldBuild(item.bob.version, item.bob.platform),
+        item.compatibility === 'bob-not-run' && labels.defoldUnverified,
+      ].filter(Boolean).join(' · ')),
       ...report.defold.issues.slice(0, 12).map(issue => issue.error),
     ] : []),
   ]

@@ -10,6 +10,7 @@ import { packageHashPattern, validPackageSegment } from '../../../packages/sourc
 import { readDefoldProject } from '../project.mjs'
 import { defoldLayout, writeDefoldResources } from '../resources.mjs'
 import { pbrProfile } from '../bob.mjs'
+import { defoldBuildTarget, defoldSha1, defoldVersion, matchesDefoldBuild } from '../build-target.mjs'
 import { validCollisionShapes } from '../collision/shapes.mjs'
 
 const folder = 'assets/asset-viewer'
@@ -24,7 +25,7 @@ const safe = path => typeof path === 'string' && path.length <= 2048 &&
   path.startsWith(folder + '/') && path.split('/').every(segment => validPackageSegment(segment, 255)) &&
   uuid.test(path.split('/')[2] ?? '') && (sourceFormats.has(extension(path)) || /\.gltf\.source$/i.test(path))
 
-async function prepare(source, projectFile, asset, editorVersion, protectedRoots, signal) {
+async function prepare(source, projectFile, asset, editorBuild, protectedRoots, signal) {
   if (asset !== undefined && (typeof asset !== 'string' || !uuid.test(asset))) throw invalid()
   const root = await folderPath(source).catch(() => null)
   if (!root) throw invalid()
@@ -91,16 +92,23 @@ async function prepare(source, projectFile, asset, editorVersion, protectedRoots
     native.texturePreset = manifest.native.texturePreset
     native.textureProfiles = folder + '/asset-viewer.texture_profiles'
   }
-  if (editorVersion && manifest.native?.profile === pbrProfile && manifest.native.compatibility === 'bob-build-pass' &&
-      manifest.native.bob?.version === editorVersion) native.profile = pbrProfile
-  const key = sha(JSON.stringify([sha(text), root, destination, physics, asset, native.profile]))
-  const plan = { key, targetProject: file, profile: native.profile,
+  const publishedBob = manifest.native?.compatibility === 'bob-build-pass' ? manifest.native.bob : null
+  const version = defoldVersion(publishedBob?.version)
+  const sha1 = defoldSha1(publishedBob?.sha1)
+  const testedBuild = version && sha1 ? { version, sha1 } : null
+  const matched = editorBuild?.sha1 && matchesDefoldBuild(editorBuild, testedBuild)
+  const editorCompatibility = matched ? 'same-engine-build' : 'unverified-engine-build'
+  if (matched && manifest.native.profile === pbrProfile) native.profile = pbrProfile
+  const key = sha(JSON.stringify([sha(text), root, destination, physics, asset, native.profile, editorBuild]))
+  const plan = { key, targetProject: file, profile: native.profile, editorCompatibility, editorBuild, testedBuild,
     assets: entries.map(entry => entry.source), files: files.length, bytes: size }
   return { plan, root, destination, files, entries, native }
 }
 
-export async function installDefoldHandoff(source, project, { asset, key, editorVersion, protectedRoots, signal }) {
-  const preview = () => prepare(source, project, asset, editorVersion, protectedRoots, signal)
+export async function installDefoldHandoff(source, project, { asset, key, editorVersion, editorSha1, protectedRoots, signal }) {
+  const editorBuild = editorVersion === undefined && editorSha1 === undefined ? null :
+    defoldBuildTarget({ version: editorVersion, sha1: editorSha1 })
+  const preview = () => prepare(source, project, asset, editorBuild, protectedRoots, signal)
   const { plan, root, destination, files, entries, native } = await preview()
   if (key === undefined) return plan
   if (plan.key !== key) throw stale()

@@ -65,7 +65,7 @@ const commands = {
   engines: { args: [], options: { 'unity-project': string, 'unreal-project': string } },
   'defold-project': { args: ['absolute-game.project'], options: {} },
   'defold-install': { args: ['absolute-handoff-folder', 'absolute-game.project?'],
-    options: { asset: string, 'plan-key': string, 'editor-version': string } },
+    options: { asset: string, 'plan-key': string, 'editor-version': string, 'editor-sha1': string } },
   'thumbnail-cache': { args: [], options: { clear: flag, 'dry-run': flag } },
   profiles: { args: [], options: {} },
   profile: { args: ['profile-id'], options: { 'set-json': string, reset: flag } },
@@ -350,7 +350,7 @@ async function main([command, ...args]) {
   }), values.json)
   if (command === 'defold-project') return print(await readDefoldProject(input, { signal: AbortSignal.timeout(30_000) }), values.json)
   if (command === 'defold-install') return print(await installDefoldHandoff(input, setting ?? resolve('game.project'), {
-    asset: values.asset, key: values['plan-key'], editorVersion: values['editor-version'],
+    asset: values.asset, key: values['plan-key'], editorVersion: values['editor-version'], editorSha1: values['editor-sha1'],
     protectedRoots: await cliExportRoots(paths), signal: AbortSignal.timeout(300_000),
   }), values.json)
   if (command === 'unreal-inspect') {

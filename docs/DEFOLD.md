@@ -25,6 +25,8 @@ UnityFS AssetBundles and supported standalone serialized Unity files with embedd
 
 In **Проекты**, select Defold and save the path to `game.project`. **Проверить ресурсы** reads the project settings and shows counts by resource type. Use `defold-project` in the CLI for the relative resource paths. The application treats connected project files as read-only during inspection and export.
 
+In **Проект Defold**, choose an installed editor to save its version and engine SHA-1. You can also enter the version manually. Editing the version clears the saved SHA-1. Clearing the version returns the project to the default Bob configuration. The version is chosen separately from `game.project`, whose library settings can specify a minimum version. [Defold project settings](https://defold.com/manuals/project-settings/).
+
 The platform field recognizes `Desktop`, `Mobile`, `Android`, `iOS` and `HTML5`. Presets supply default limits of 100,000 triangles and 4096 px for Desktop, or 20,000 triangles and 2048 px for Mobile and HTML5. Project-specific limits take precedence. The local assistant uses those budgets and prioritizes directly exportable formats among equally relevant matches.
 
 Named platforms generate an `asset-viewer.texture_profiles` resource for the exported files. Mobile and HTML5 apply Basis Universal to generated atlases and tile sources. Model maps use RGBA. Bob applies the profile in its isolated validation build. A destination project can merge the generated path settings and profiles into its existing profile, or select the generated profile in Graphics settings. Geometry simplification is outside this flow. [Texture profiles](https://defold.com/manuals/texture-profiles/).
@@ -33,13 +35,21 @@ Named platforms generate an `asset-viewer.texture_profiles` resource for the exp
 
 Set `ASSET_VIEWER_DEFOLD_BOB` to the absolute path of a trusted official `bob.jar` before launching Asset Viewer or its CLI. Java must be on PATH. The optional JDK `jar` executable lets Asset Viewer detect the glTF shader resources in that exact builder. When configured, the builder compiles the export in a staging project. The manifest records the Bob version, engine SHA and target. The build must succeed before publication.
 
+To support multiple installed versions, set `ASSET_VIEWER_DEFOLD_BOBS` to a local JSON map of up to 16 versions to absolute `.jar` paths. A project with a saved version checks the map first and otherwise uses the default builder.
+
+```powershell
+$env:ASSET_VIEWER_DEFOLD_BOBS = '{"1.14.0":"C:/Defold/1.14.0/bob.jar","1.14.1":"C:/Defold/1.14.1/bob.jar"}'
+```
+
+The export checks the selected Bob's actual version and any saved engine SHA-1. A mismatch stops the export before publishing files. Without a configured builder, the base-color export records `bob-not-run` and retains the requested target. A successful check records the requested target and the actual Bob version, engine SHA-1 and platform.
+
 Defold 1.14.0 uses the base-color material profile. A Bob distribution with `gltf.material` and `gltf_skinned.material` enables glTF PBR, with bindings for base color, metallic and roughness, normal, occlusion and emissive. The manifest flags associated maps that could not be bound and UV transforms or material features that need review. Missing builder configuration yields `bob-not-run`. [Bob](https://defold.com/manuals/bob/) · [Defold model import](https://defold.com/manuals/importing-models/) · [PBR](https://defold.com/manuals/physically-based-rendering/).
 
 ## Optional editor commands
 
 Copy [asset_viewer.editor_script](../integrations/defold/asset_viewer.editor_script) into your Defold project and reload editor scripts. The **Edit** menu adds four Asset Viewer commands. Run the standalone Asset Viewer service with `npm start` at `http://127.0.0.1:8177` for opening the library, searching and inspecting metadata.
 
-For import, choose **Import ready game object** or **Import ready collection** and select the trusted checkout's `scripts/asset-viewer.mjs`. The commands require Node on PATH. Select a published `Handoff` folder, review the project and file count, then confirm. The installer checks source hashes, regenerates the resources and writes them under a fresh `asset-viewer-import-*/content/` folder. It leaves existing resources and project settings in place. The selected model includes its verified dependencies. A matching editor version preserves the export's verified PBR profile. [Editor scripts](https://defold.com/manuals/editor-scripts/) · [Editor API](https://defold.com/ref/editor-lua/).
+For import, choose **Import ready game object** or **Import ready collection** and select the trusted checkout's `scripts/asset-viewer.mjs`. The commands require Node on PATH. Select a published `Handoff` folder, review the project and file count, then confirm. The installer checks source hashes, regenerates the resources and writes them under a fresh `asset-viewer-import-*/content/` folder. It leaves existing resources and project settings in place. The selected model includes its verified dependencies. The verified PBR profile carries over when the editor's version and `editor.engine_sha1` match the successful Bob build. Other editor builds use the base-color profile. [Editor scripts](https://defold.com/manuals/editor-scripts/) · [Editor API](https://defold.com/ref/editor-lua/).
 
 ## CLI, automation and MCP
 
@@ -59,7 +69,7 @@ asset-viewer automation-defold FINISHED_RUN_ID --destination "C:/exports" --json
 asset-viewer defold-install "C:/exports/AssetViewer-defold-XXXXXX/Handoff" "C:/games/MyGame/game.project" --json
 ```
 
-Without `--destination`, `automation-defold` prepares projects from completed package jobs in that workflow run. With an explicit destination it publishes reviewed-format collections to new folders and reports failures and skipped assets. `defold-install` previews by default. Pass the returned `--plan-key` to install. Use `--asset` with an indexed asset ID for one object or omit it for a collection.
+Without `--destination`, `automation-defold` prepares projects from completed package jobs in that workflow run. With an explicit destination it publishes reviewed-format collections to new folders and reports failures and skipped assets. `defold-install` previews by default. Pass the returned `--plan-key` to install. Use `--asset` with an indexed asset ID for one object or omit it for a collection. Pass `--editor-version` and `--editor-sha1` on both calls to check against the handoff's Bob build.
 
 The local MCP server exposes `plan_defold_collection` and `export_defold_collection` only when the operator configures an existing folder via `ASSET_VIEWER_MCP_DEFOLD_EXPORT` and explicitly allows both project and library IDs. Preview yields a collection-specific key. A user-approved export creates a new folder inside the configured destination. See [MCP scopes](MCP.md).
 
@@ -70,6 +80,8 @@ node scripts/verify-defold-demo.mjs C:/path/to/bob.jar release --run
 ```
 
 The verifier creates a new demo workspace, indexes authored test media, invokes the real export CLI, assembles the project, builds a Windows bundle and runs it when `--run` is provided. The scene contains textured static and skinned models, a skeleton animation, an atlas sprite, a tile source, audio and a static collider. Runtime verifies animation playback and writes `DEFOLD_ASSET_VIEWER_READY`. The project and bundle paths are printed and recorded in the workspace's `verification.json`.
+
+The verifier also rejects a project pinned to a different engine SHA-1, checks editor import under matching and differing engine builds, and compiles the rebased collection. Set `ASSET_VIEWER_TEST_DEFOLD_FALLBACK_BOB` to another official builder to exercise per-version selection in the presence of a different default.
 
 With `ASSET_VIEWER_DEFOLD_BOB` configured on Windows, set `ASSET_VIEWER_TEST_DEFOLD=1` and run `node --test test/defold-native-collision.test.mjs` to verify the Unreal collision flow. The test imports a generated IoStore fixture, publishes the collection through a saved automation, installs the resulting model into an isolated Defold project, and runs four engine raycasts. Set `ASSET_VIEWER_TEST_PACKAGED_DIR` to the unpacked Windows build to test its bundled CLI and decoder.
 

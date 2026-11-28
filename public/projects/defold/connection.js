@@ -1,3 +1,5 @@
+import { mountDefoldBuildTarget } from './build-target.js'
+
 export function mountDefoldConnection(panel, { form, json, post, run, project }) {
   const field = form.elements.defoldProject
   const engine = form.elements.engine
@@ -6,6 +8,7 @@ export function mountDefoldConnection(panel, { form, json, post, run, project })
   const status = panel.querySelector('[data-status]')
   const types = panel.querySelector('[data-types]')
   const chooser = window.assetViewerDesktop?.chooseFolder
+  const refreshBuild = mountDefoldBuildTarget(panel, { form, json })
 
   function reset() {
     panel.hidden = engine.value !== 'defold'
@@ -13,6 +16,7 @@ export function mountDefoldConnection(panel, { form, json, post, run, project })
     scan.disabled = !project()?.defoldProject || project().defoldProject !== field.value.trim()
     status.textContent = ''
     types.replaceChildren()
+    refreshBuild()
   }
 
   browse.addEventListener('click', () => void run(async () => {

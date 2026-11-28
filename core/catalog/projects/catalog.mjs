@@ -62,7 +62,9 @@ export class GameProjectCatalog {
       }
       const now = timeNow()
       const key = id ?? randomUUID()
-      this.#writeProject(key, name, { ...settings, ...(stored?.packageJobId && { packageJobId: stored.packageJobId }) },
+      const savedTarget = settings.engine === 'defold' && input.defoldTarget === undefined && stored?.defoldTarget
+      this.#writeProject(key, name, { ...settings, ...(savedTarget && { defoldTarget: savedTarget }),
+        ...(stored?.packageJobId && { packageJobId: stored.packageJobId }) },
         archived, libraryIds, now)
       if (!stored) this.#insertCollection(key, 'Отбор', now)
       return this.get(key)

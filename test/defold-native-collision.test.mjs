@@ -78,7 +78,7 @@ async function verifyCollisionFlow(t, { format, fixture, count, warnings, rays, 
   const common = '[project]\ntitle = Defold Collider Probe\n[bootstrap]\nmain_collection = /probe.collectionc\n' +
     '[input]\ngame_binding = /probe.input_bindingc\n[display]\nwidth = 480\nheight = 300\n[physics]\n'
   const install = ['defold-install', delivery.directory, config, '--asset', model.sourceId,
-    '--editor-version', manifest.native.bob.version]
+    '--editor-version', manifest.native.bob.version, '--editor-sha1', manifest.native.bob.sha1]
   await writeFile(config, common + 'type = 2D\n')
   await assert.rejects(cli(...install), /Тип физики проекта отличается/)
   const settings = common + 'type = 3D\n'

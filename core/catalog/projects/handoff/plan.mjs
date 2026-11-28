@@ -13,6 +13,7 @@ import { defoldLayout } from '../../../engines/defold/resources.mjs'
 import { readDefoldProject } from '../../../engines/defold/project.mjs'
 import { defoldComponentOptions } from '../../../engines/defold/components.mjs'
 import { bobPlatform } from '../../../engines/defold/bob.mjs'
+import { assertBobTarget } from '../../../engines/defold/build-target.mjs'
 import { defoldPlatform } from '../../../engines/defold/platforms.mjs'
 import { viewerMaterialPlan } from '../../../engines/defold/unreal-materials.mjs'
 import { defoldCollisionLookup, packageUses3d } from './collisions.mjs'
@@ -113,6 +114,7 @@ export async function prepareProjectHandoff(index, projectId, collectionId, dest
   const project = index.projects.get(projectId)
   if (engine && project.engine !== engine) throw new IndexInputError('Проект не использует выбранный движок.')
   if (bob && bob.stamp.platform !== bobPlatform(project.platform)) throw new IndexConflictError('Платформа проекта изменилась.')
+  assertBobTarget(project.defoldTarget, bob?.stamp)
   const options = { limit: handoffAssetLimit, libraryIds }
   const scope = libraryScope(project, libraryIds)
   const { collection, assets, nextOffset } = index.projects.members(projectId, collectionId, options)
@@ -176,6 +178,7 @@ export async function prepareProjectHandoff(index, projectId, collectionId, dest
     revision: project.revision }, collection, folder: profile.folder, entries,
     files: [...files.values()].map(({ path, sha256, size }) => ({ path, sha256, size })),
     ...(physics && { native: { ...defoldLayout(profile.folder, collectionId), physics,
+      ...(project.defoldTarget && { target: project.defoldTarget }),
       ...(texturePreset && { texturePreset, textureProfiles: profile.folder + '/asset-viewer.texture_profiles' }),
       ...(bob && { profile: bob.profile, compatibility: 'bob-build-planned', bob: bob.stamp }) } }) }
   const key = createHash('sha256').update(JSON.stringify([destination, manifest])).digest('hex')

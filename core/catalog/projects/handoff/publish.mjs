@@ -2,7 +2,8 @@ import { mkdir, rename, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { checkedPath } from '../../../files/asset-files.mjs'
 import { writeDefoldResources } from '../../../engines/defold/resources.mjs'
-import { buildDefoldHandoff, inspectBob } from '../../../engines/defold/bob.mjs'
+import { buildDefoldHandoff } from '../../../engines/defold/bob.mjs'
+import { selectDefoldBob } from '../../../engines/defold/builder-selection.mjs'
 import { readVerifiedFile } from '../../../files/read-verified.mjs'
 import { IndexConflictError, IndexInputError } from '../../../index/index-errors.mjs'
 import { createDirectory, removeDirectory } from '../../../packages/export/directories.mjs'
@@ -22,9 +23,8 @@ export async function projectHandoff(index, projectId, collectionId, input, {
   const deadline = AbortSignal.timeout(10 * 60_000)
   const task = signal ? AbortSignal.any([signal, deadline]) : deadline
   try {
-    const builder = process.env.ASSET_VIEWER_DEFOLD_BOB
     const selected = index.projects.get(projectId)
-    const bob = builder && selected.engine === 'defold' ? await inspectBob(builder, selected.platform, task) : null
+    const bob = selected.engine === 'defold' ? await selectDefoldBob(selected, task) : null
     const prepare = () => prepareProjectHandoff(index, projectId, collectionId, input?.destination, protectedRoots, task, {
       bob, libraryIds, engine, importDirectory, checkSpace: !automatic,
     })

@@ -6,6 +6,7 @@ import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { checker, model, tone } from '../examples/defold-demo/media.mjs'
 import { addDemoScene } from '../examples/defold-demo/scene.mjs'
+import { inspectBob } from '../core/engines/defold/bob.mjs'
 import { startServer } from '../test/server-fixture.mjs'
 
 const run = promisify(execFile)
@@ -15,6 +16,11 @@ if (!isAbsolute(bob ?? '') || (mode !== undefined && mode !== '--run')) {
   throw new Error('Usage: node scripts/verify-defold-demo.mjs <absolute path to bob.jar> [output parent] [--run]')
 }
 if (process.platform !== 'win32') throw new Error('The demo verifier currently targets Windows x64.')
+const { stamp } = await inspectBob(bob, 'Desktop', AbortSignal.timeout(30_000))
+const { version, sha1 } = stamp
+const defoldTarget = { version, sha1 }
+const wrongSha = sha1 === 'a'.repeat(40) ? 'b'.repeat(40) : 'a'.repeat(40)
+const fallbackBob = process.env.ASSET_VIEWER_TEST_DEFOLD_FALLBACK_BOB ?? bob
 
 await mkdir(resolve(output), { recursive: true })
 const root = await mkdtemp(join(resolve(output), 'defold-demo-'))
@@ -41,20 +47,28 @@ try {
   const { assets } = await read(await app.request('/api/index/search?library=' + library.id))
   await Promise.all([['Panel.gltf', 'defold-box'], ['Checker.png', 'defold-tiles-32x32']].map(([name, tag]) =>
     post('/api/index/assets/' + assets.find(asset => asset.name === name).id, { tags: [tag] })))
-  const { project } = await post('/api/index/projects', { name: 'Defold Demo', engine: 'defold', libraryIds: [library.id] })
+  const settings = { name: 'Defold Demo', engine: 'defold', libraryIds: [library.id] }
+  const { project } = await post('/api/index/projects', { ...settings, defoldTarget: { version, sha1: wrongSha } })
   const route = '/api/index/projects/' + project.id
   const { collections: [collection] } = await read(await app.request(route))
   await post(route + '/members?collection=' + collection.id, {
     action: 'add', assetIds: assets.filter(asset => asset.ext !== 'bin').map(asset => asset.id),
   })
   const args = [cli, 'project-handoff', project.id, collection.id, '--destination', destination, '--json']
-  const env = { ...process.env, ASSET_VIEWER_DATA_DIR: join(root, 'data'), FAB_ASSETS_ROOT: app.fab, ASSET_VIEWER_DEFOLD_BOB: bob }
+  const env = { ...process.env, ASSET_VIEWER_DATA_DIR: join(root, 'data'), FAB_ASSETS_ROOT: app.fab,
+    ASSET_VIEWER_DEFOLD_BOB: fallbackBob, ASSET_VIEWER_DEFOLD_BOBS: JSON.stringify({ [version]: bob }) }
   const call = async (...options) => JSON.parse((await run(process.execPath, [...args, ...options], { env })).stdout)
+  await assert.rejects(call(), /Проект нацелен на Defold/)
+  assert.deepEqual(await readdir(destination), [])
+  await post(route, { ...settings, defoldTarget, revision: project.revision })
   const plan = await call()
   assert.equal(plan.native.compatibility, 'bob-build-planned')
+  assert.deepEqual(plan.native.target, defoldTarget)
+  assert.deepEqual(plan.native.bob, stamp)
   assert.equal(plan.ready, 4, JSON.stringify(plan.entries))
   result = await call('--plan-key', plan.key)
   assert.equal(result.native.compatibility, 'bob-build-pass')
+  assert.deepEqual(result.native.bob, stamp)
   assert.equal(result.native.objects.filter(item => item.skinned && item.animations).length, 1)
   assert.equal(result.native.objects.filter(item => item.collision).length, 1)
   assert.equal(result.native.objects.filter(item => item.tilesource).length, 1)
@@ -71,8 +85,6 @@ try {
 
 const bobVersion = (await run('java', ['-jar', bob, '--version'], { timeout: 15_000 })).stdout.trim()
 console.log(bobVersion)
-const editorVersion = /^bob\.jar version:\s*(\S+)/.exec(bobVersion)?.[1]
-assert.ok(editorVersion)
 const importTarget = join(root, 'editor-import')
 await mkdir(importTarget)
 const targetConfig = join(importTarget, 'game.project')
@@ -80,11 +92,17 @@ const settings = '[project]\ntitle = Editor Import Verification\n[input]\ngame_b
 await writeFile(targetConfig, settings)
 await writeFile(join(importTarget, 'test.input_binding'), '')
 const install = async (...args) => JSON.parse((await run(process.execPath, [cli, 'defold-install',
-  result.directory, '--editor-version', editorVersion, '--json', ...args], { cwd: importTarget })).stdout)
-const installation = await install()
+  result.directory, '--editor-version', version, '--json', ...args], { cwd: importTarget })).stdout)
+const installation = await install('--editor-sha1', sha1)
+assert.equal(installation.editorCompatibility, 'same-engine-build')
 assert.equal(installation.profile, result.native.profile)
+const differentBuild = await install('--editor-sha1', wrongSha)
+assert.equal(differentBuild.editorCompatibility, 'unverified-engine-build')
+assert.equal(differentBuild.profile, 'defold-base-color-v1')
+assert.equal((await install()).profile, 'defold-base-color-v1')
+await assert.rejects(install('--editor-sha1', wrongSha, '--plan-key', installation.key), /Проверьте импорт снова/)
 assert.deepEqual((await readdir(importTarget)).sort(), ['game.project', 'test.input_binding'])
-const installed = await install('--plan-key', installation.key)
+const installed = await install('--editor-sha1', sha1, '--plan-key', installation.key)
 assert.equal(installed.objects.length, 4)
 assert.equal(await readFile(targetConfig, 'utf8'), settings)
 await writeFile(targetConfig, settings + '[bootstrap]\nmain_collection = ' + installed.collection + 'c\n')
@@ -119,6 +137,7 @@ if (mode === '--run') {
   assert.match(stdout, /DEFOLD_ASSET_VIEWER_READY/)
   assert.doesNotMatch(stdout, /ERROR:(?:SCRIPT|RESOURCE|GAMEOBJECT|RENDER|GAMESYS)/)
 }
-await writeFile(join(root, 'verification.json'), JSON.stringify({ bobVersion, project: result.directory,
+await writeFile(join(root, 'verification.json'), JSON.stringify({ bobVersion, defoldTarget, bob: stamp, project: result.directory,
   executable: join(cwd, exe), collection: result.native.collection, runtime: mode === '--run' ? 'pass' : 'not-run',
-  editorImport: { status: 'bob-build-pass', project: targetConfig, collection: installed.collection } }, null, 2))
+  editorImport: { status: 'bob-build-pass', compatibility: installation.editorCompatibility,
+    differentEngineBuild: differentBuild.editorCompatibility, project: targetConfig, collection: installed.collection } }, null, 2))

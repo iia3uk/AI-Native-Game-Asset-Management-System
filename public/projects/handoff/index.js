@@ -24,6 +24,7 @@ export function mountProjectHandoff(panel, { json, post, run, chooseFolder }) {
     const native = outcome?.native ?? plan?.native
     $('native').hidden = !native
     $('native').textContent = native ? [native.collection, native.objects && text.objects(native.objects.length),
+      native.target && text.target(native.target),
       text.compatibility[native.compatibility](native)].filter(Boolean).join(' · ') : ''
     $('listing').hidden = !plan
     $('publish').hidden = !plan?.ready || Boolean(outcome)

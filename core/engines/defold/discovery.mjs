@@ -2,6 +2,7 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { absolutePath, configuredPaths, directories, executable, smallText, verifyCandidates } from '../discovery-files.mjs'
 import { defoldConfig } from './config.mjs'
+import { defoldSha1, defoldVersion } from './build-target.mjs'
 
 const editor = process.platform === 'win32' ? 'Defold.exe' : 'Defold'
 const installName = /^Defold(?:[ _-]\d[^/\\]*|\.app)?$/i
@@ -33,8 +34,8 @@ export async function discoverDefold(env = process.env, home = homedir()) {
     const settings = defoldConfig(config ?? '')
     const build = settings.get('build.version')
     const sha = settings.get('build.engine_sha1')
-    const version = /^\d{1,3}\.\d{1,3}\.\d{1,3}(?:[-.][a-z0-9-]{1,20})?$/i.test(build) ? build : null
-    const engineSha = /^[\da-f]{40}$/i.test(sha) ? sha : null
+    const version = defoldVersion(build)
+    const engineSha = defoldSha1(sha)
     return { executable: found, source, version, engineSha }
   })
 }

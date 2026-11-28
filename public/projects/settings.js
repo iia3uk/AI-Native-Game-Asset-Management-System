@@ -32,6 +32,8 @@ export function projectEditor(form, libraries) {
     }
     for (const key of numericLimits) fields[key].value = project?.limits[key] ?? ''
     fields.requireVerifiedDependencies.checked = Boolean(project?.limits.requireVerifiedDependencies)
+    fields.defoldVersion.value = project?.defoldTarget?.version ?? ''
+    fields.defoldBuildSha.value = project?.defoldTarget?.sha1 ?? ''
   }
 
   function read(project) {
@@ -43,7 +45,10 @@ export function projectEditor(form, libraries) {
       if (fields[key].value !== '') limits[key] = fields[key].valueAsNumber
     }
     limits.requireVerifiedDependencies = fields.requireVerifiedDependencies.checked
-    return { ...result, defoldProject: fields.defoldProject.value.trim(), libraryIds: values(), limits,
+    const version = fields.defoldVersion.value.trim()
+    const sha1 = fields.defoldBuildSha.value
+    const defoldTarget = result.engine === 'defold' && version ? { version, ...(sha1 && { sha1 }) } : null
+    return { ...result, defoldProject: fields.defoldProject.value.trim(), defoldTarget, libraryIds: values(), limits,
       maxFileMiB: fields.maxFileMiB.valueAsNumber || null,
       archived: project?.archived ?? false, ...(project && { revision: project.revision }) }
   }

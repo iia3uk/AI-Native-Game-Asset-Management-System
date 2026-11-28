@@ -6,12 +6,47 @@ import { dirname, join, sep } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { dialog } from 'electron'
 
+async function selectDefoldBuild(webContents, waitFor) {
+  const edit = code => webContents.executeJavaScript(code)
+  const panel = "document.querySelector('#projects-defold')"
+  const build = await edit(`fetch('/api/index/engines').then(response => response.json())
+    .then(inventory => inventory.defold.find(item => item.version && item.engineSha) ?? null)`)
+  await edit(panel + '.open = true; true')
+  if (build) {
+    const key = JSON.stringify(build.version + '@' + build.engineSha)
+    await waitFor(`Array.from(${panel}.querySelector('[data-builds]').options).some(option => option.value === ${key})`)
+    await edit(`{
+      const select = ${panel}.querySelector('[data-builds]')
+      select.value = ${key}
+      select.dispatchEvent(new Event('change'))
+    }`)
+    const saved = await edit(`${panel}.querySelector('[name="defoldBuildSha"]').value`)
+    assert.equal(saved, build.engineSha)
+    assert.match(await edit(`${panel}.querySelector('[data-build-status]').textContent`), new RegExp(build.engineSha))
+  }
+  const screenshot = process.env.ASSET_VIEWER_SMOKE_DEFOLD_TARGET_SCREENSHOT
+  if (screenshot) {
+    await mkdir(dirname(screenshot), { recursive: true })
+    await edit(`${panel}.scrollIntoView({ block: 'center' })
+      new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))`)
+    await writeFile(screenshot, (await webContents.capturePage(undefined, { stayHidden: true })).toPNG())
+  }
+  await edit(`{
+    const version = ${panel}.querySelector('[name="defoldVersion"]')
+    version.value = '1.14.1'
+    version.dispatchEvent(new Event('input'))
+  }`)
+  assert.equal(await edit(`${panel}.querySelector('[name="defoldBuildSha"]').value`), '')
+  await edit(panel + '.open = false; true')
+}
+
 export async function verifyGameProjects(webContents, waitFor, screenshot) {
   await webContents.executeJavaScript(`
     document.querySelector('#index-close').click()
     document.querySelector('#projects-mode').click()
   `)
   await waitFor("document.querySelector('#projects-dialog').open && !document.querySelector('#projects-new').disabled")
+  await selectDefoldBuild(webContents, waitFor)
   await webContents.executeJavaScript(`{
     const form = document.querySelector('#projects-form')
     form.elements.name.value = 'Сосновое озеро'
@@ -24,6 +59,7 @@ export async function verifyGameProjects(webContents, waitFor, screenshot) {
   }`)
   const list = "document.querySelector('#projects-results')"
   await waitFor(list + ".textContent.includes('woodland-cabin.glb') && " + list + ".textContent.includes('pine-tree.glb')")
+  assert.equal(await webContents.executeJavaScript("document.querySelector('[name=defoldVersion]').value"), '1.14.1')
   if (screenshot) {
     await mkdir(dirname(screenshot), { recursive: true })
     await webContents.executeJavaScript('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
@@ -96,6 +132,7 @@ async function verifyProjectHandoff(webContents, waitFor, screenshot) {
     assert.equal(manifest.folder, 'assets/asset-viewer')
     assert.deepEqual(manifest.entries.map(entry => entry.source.name).sort(), ['pine-tree.glb', 'woodland-cabin.glb'])
     assert.equal(manifest.native.objects.length, 2)
+    assert.deepEqual(manifest.native.target, { version: '1.14.1' })
     assert.ok(manifest.native.objects.every(item => item.type === 'model'))
     assert.match(await readFile(join(directory, manifest.native.collection), 'utf8'), /prototype:.*\.go"/)
     for (const file of [...manifest.files, ...manifest.native.files]) {
