@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { renameSync } from 'node:fs'
 import { lstat, lutimes, mkdir, open, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
@@ -56,6 +56,12 @@ export class ThumbnailCache {
     } finally {
       await handle.close()
     }
+  }
+
+  async readVerified(key, expectedHash) {
+    if (!expectedHash) return null
+    const data = await this.read(key, { touch: false })
+    return data && createHash('sha256').update(data).digest('hex') === expectedHash ? data : null
   }
 
   async put(key, image, signal, publish = rename => rename()) {

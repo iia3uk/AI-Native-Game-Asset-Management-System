@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { Worker } from 'node:worker_threads'
 import { IndexInputError } from '../index/index-errors.mjs'
@@ -145,12 +145,13 @@ export class ProcessingWorker {
         cacheFile()
       })
     }
-    if (this.index.similarity.fresh(plan) && await this.cache.get(plan.key)) return publish()
+    if (await this.cache.readVerified(plan.key, this.index.similarity.previewDigest(plan))) return publish()
     const { image, ...fingerprint } = await generateThumbnail(plan, signal)
     const current = this.index.thumbnailSource(job.assetId)
     if (current?.key !== plan.key || !await thumbnailCurrent(current)) throw sourceChanged()
     advance(85)
-    await this.cache.put(plan.key, image, signal, cacheFile => publish(cacheFile, fingerprint))
+    const imageHash = createHash('sha256').update(image).digest('hex')
+    await this.cache.put(plan.key, image, signal, cacheFile => publish(cacheFile, { ...fingerprint, imageHash }))
   }
 }
 

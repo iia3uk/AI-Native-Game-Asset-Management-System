@@ -50,17 +50,18 @@ export class SimilarityRecords {
 
   constructor(db) {
     this.#db = db
-    this.#save = db.prepare(`INSERT INTO asset_similarity VALUES (?, ?, ?, ?, ?, ?, ?)
+    this.#save = db.prepare(`INSERT INTO asset_similarity
+      (asset_id, source_key, source_hash, path_key, visual_hash, geometry_hash, descriptor, image_sha256) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(asset_id) DO UPDATE SET source_key = excluded.source_key, source_hash = excluded.source_hash,
       path_key = excluded.path_key, visual_hash = excluded.visual_hash, geometry_hash = excluded.geometry_hash,
-      descriptor = excluded.descriptor`)
+      descriptor = excluded.descriptor, image_sha256 = excluded.image_sha256`)
     this.#clearInputs = db.prepare('DELETE FROM similarity_buffers WHERE asset_id = ?')
     this.#insertInput = db.prepare('INSERT OR IGNORE INTO similarity_buffers VALUES (?, ?, ?)')
   }
 
   // Called under the thumbnail worker's existing publication transaction and lease.
-  save(plan, { visualHash, geometryHash = null, descriptor }) {
-    this.#save.run(plan.id, plan.key, plan.hash, pathKey(plan.path), visualHash, geometryHash, descriptor)
+  save(plan, { visualHash, geometryHash = null, descriptor, imageHash = null }) {
+    this.#save.run(plan.id, plan.key, plan.hash, pathKey(plan.path), visualHash, geometryHash, descriptor, imageHash)
     this.#clearInputs.run(plan.id)
     for (const dependency of plan.dependencies) this.#insertInput.run(plan.id, pathKey(dependency.path), dependency.hash)
   }
@@ -68,6 +69,11 @@ export class SimilarityRecords {
   fresh(plan) {
     return Boolean(this.#db.prepare('SELECT 1 FROM asset_similarity WHERE asset_id = ? AND source_key = ? AND path_key = ?')
       .get(plan.id, plan.key, pathKey(plan.path)))
+  }
+
+  previewDigest(plan) {
+    return this.#db.prepare('SELECT image_sha256 FROM asset_similarity WHERE asset_id = ? AND source_key = ? AND path_key = ?')
+      .get(plan.id, plan.key, pathKey(plan.path))?.image_sha256
   }
 
   coverage(libraryId) {

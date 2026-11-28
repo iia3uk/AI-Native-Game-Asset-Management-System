@@ -12,7 +12,7 @@ const labels = {
   limited: 'Файл превышает допустимый размер для миниатюры.',
 }
 
-export function mountIndexThumbnail({ json, post, onAvailable }) {
+export function mountIndexThumbnail({ json, post, onStatusChange }) {
   const panel = $('')
   const image = $('-image')
   const generate = $('-generate')
@@ -70,10 +70,10 @@ export function mountIndexThumbnail({ json, post, onAvailable }) {
       if (request !== sequence) return
       const preview = await json(path())
       if (request !== sequence) return
-      const wasActive = active(current?.status)
-      if (preview.status === 'available' && current?.status !== 'available') onAvailable?.()
+      const previous = current?.status
       show(preview)
-      if (cache.open && wasActive && !active(preview.status)) void refreshCache()
+      if (previous !== preview.status) onStatusChange?.(preview.status)
+      if (cache.open && active(previous) && !active(preview.status)) void refreshCache()
     } catch (error) {
       if (request !== sequence) return
       panel.hidden = false

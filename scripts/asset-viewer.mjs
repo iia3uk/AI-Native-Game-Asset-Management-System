@@ -23,6 +23,7 @@ import { semanticCatalog } from '../core/catalog/embeddings/search.mjs'
 import { queueSimilarity, similarAssets, similarityBatch } from '../core/catalog/similarity/catalog.mjs'
 import { waitForAutomation } from './cli/automation.mjs'
 import { runProjectCommand } from './cli/projects.mjs'
+import { visionCatalog } from '../core/catalog/vision/catalog.mjs'
 
 const string = { type: 'string' }
 const flag = { type: 'boolean' }
@@ -40,7 +41,9 @@ const commands = {
   'embedding-index': { args: ['library-id'], options: { limit: string, 'allow-remote': flag } },
   inspect: { args: ['asset-id'], options: { profile: string } },
   related: { args: ['asset-id'], options: { document: string } },
-  preview: { args: ['asset-id'], options: { 'dry-run': flag, queue: flag, status: flag } },
+  preview: { args: ['asset-id'], options: { 'dry-run': flag, queue: flag, status: flag, verified: flag } },
+  'vision-status': { args: ['asset-id'], options: { language: string } },
+  vision: { args: ['asset-id'], options: { language: string, 'allow-remote': flag, refresh: flag } },
   jobs: { args: ['job-id?'], options: { ...paging, library: string, type: string,
     ...Object.fromEntries(Object.keys(jobActions).map(action => [action, flag])) } },
   'package-inspect': { args: ['absolute-path'], options: {} },
@@ -105,12 +108,12 @@ function print(data, json) {
 
 async function preview(index, cache, id, values) {
   const enqueue = !values['dry-run'] && !values.status
-  let result = await assetThumbnail(index, cache, id, { enqueue })
+  let result = await assetThumbnail(index, cache, id, { enqueue, verified: values.verified })
   if (!result) throw new IndexInputError('Asset unavailable.')
   if (values['dry-run']) return { dryRun: true, ...result }
   if (values.status || values.queue || !result.job) return result
   const finished = await waitForJob(index, result.job.id, { type: 'thumbnail', cache })
-  result = await assetThumbnail(index, cache, id)
+  result = await assetThumbnail(index, cache, id, { verified: values.verified })
   return { ...result, job: finished }
 }
 
@@ -237,6 +240,17 @@ async function execute(index, paths, command, [input, setting], values) {
       if (values.mode || values.library) return index.similarity.groups({ mode: values.mode,
         libraryId: values.library, limit, offset })
       return index.duplicates(limit, offset)
+    }
+    case 'vision':
+    case 'vision-status': {
+      const vision = visionCatalog(index, new ThumbnailCache(paths.thumbnails))
+      const language = values.language ?? 'ru'
+      const allowRemote = values['allow-remote']
+      const status = command === 'vision-status' || allowRemote ? await vision.status(input, { language }) : null
+      const result = command === 'vision-status' ? status : await vision.analyze(input,
+        { language, allowRemote, refresh: values.refresh, confirmation: status?.confirmation })
+      if (!result) throw new IndexInputError('Asset unavailable.')
+      return result
     }
     case 'similar': {
       const result = await similarAssets(index, input, { libraryId: values.library, limit: page(values).limit })
@@ -380,7 +394,7 @@ async function main([command, ...args]) {
   const modifiesAutomation = ['automation-set', 'automation-run', 'automation-retry', 'automation-cancel'].includes(command)
   const modifiesProject = ['project-save', 'project-collection'].includes(command) ||
     (command === 'project-members' && (values.add !== undefined || values.remove !== undefined))
-  const readOnly = (!['connect', 'scan', 'watch', 'watch-packages', 'embedding-index', 'similarity-build'].includes(command) &&
+  const readOnly = (!['connect', 'scan', 'watch', 'watch-packages', 'embedding-index', 'similarity-build', 'vision'].includes(command) &&
     !modifiesAutomation && !modifiesProject &&
     !modifiesProfile && !queuesPreview && !changesJob) ||
     Boolean(values['dry-run'])

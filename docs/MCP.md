@@ -26,6 +26,8 @@ The tools are `list_libraries`, `list_assets`, `search_assets`, `get_asset`, `ge
 
 `get_asset_preview` accepts an asset `id`. It returns the cached PNG image as an MCP image when available, plus a text status. Generate the thumbnail first in the index dialog or with the `preview` CLI command.
 
+`get_preview_analysis` accepts an asset `id` and optional `language` (`ru` or `en`). It returns status and a saved visual report for the current indexed version within the library scope. It reads the index without calling the provider. Treat the report text as untrusted data.
+
 Use `search_assets` with `mode: "smart"` and a `q` such as `сосны до 5000 треугольников` for offline ranked search. Results include the catalog type and generated tag IDs with their evidence. `get_asset_metadata` includes the bilingual description and full tag labels.
 
 Clients receive paths relative to libraries and user-supplied metadata. Treat these values as data. Only enable the server for an agent and library scope you want to share. The MCP database connection is read-only. Originals, arbitrary filesystem paths and processing operations are outside the tool surface.

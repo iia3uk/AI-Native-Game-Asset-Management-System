@@ -7,6 +7,7 @@ import { assetVectorsSchema } from './schema/asset-vectors.mjs'
 import { assetSimilaritySchema } from './schema/asset-similarity.mjs'
 import { automationSchema } from './schema/automation.mjs'
 import { gameProjectsSchema } from './schema/game-projects.mjs'
+import { previewIntelligenceSchema } from './schema/preview-intelligence.mjs'
 import { IntelligenceRecords } from './intelligence/records.mjs'
 
 const initial = `
@@ -201,7 +202,7 @@ const packageImportPause = `
     CHECK (pause_requested IN (0, 1) AND (type = 'package-import' OR pause_requested = 0));
 `
 
-export const schemaVersion = 23
+export const schemaVersion = 24
 
 export function transaction(db, write) {
   db.exec('BEGIN IMMEDIATE')
@@ -252,6 +253,12 @@ export function migrate(db) {
     if (lockedVersion < 23) {
       db.exec(gameProjectsSchema)
       new IntelligenceRecords(db).backfill(db)
+    }
+    if (lockedVersion < 24) {
+      if (!db.prepare('PRAGMA table_info(asset_similarity)').all().some(column => column.name === 'image_sha256')) {
+        db.exec('ALTER TABLE asset_similarity ADD COLUMN image_sha256 TEXT CHECK (length(image_sha256) = 64)')
+      }
+      db.exec(previewIntelligenceSchema)
     }
     db.exec('PRAGMA user_version = ' + schemaVersion)
   })

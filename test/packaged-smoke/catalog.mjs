@@ -42,6 +42,19 @@ test('the packaged app classifies an indexed file and searches offline in Russia
   await query('scan', id)
   const build = await query('similarity-build', id)
   assert.deepEqual(build.results.map(job => job.status), ['completed', 'completed'])
+  const preview = await query('preview', assets[0].id, '--status', '--verified')
+  assert.equal(preview.status, 'available')
+  if (env.ASSET_VIEWER_SMOKE_VISION === 'squeezenet-local') {
+    const { provider, preview: status } = await query('vision-status', assets[0].id, '--language', 'en')
+    assert.equal(provider.remote, false)
+    assert.equal(status, 'available')
+    const analysis = await query('vision', assets[0].id, '--language', 'en')
+    assert.match(analysis.report.summary, /ImageNet/)
+    assert.equal(analysis.report.model, 'squeezenet-local')
+    assert.deepEqual((await query('vision-status', assets[0].id, '--language', 'en')).report, analysis.report)
+  } else {
+    assert.equal((await query('vision-status', assets[0].id)).report, null)
+  }
   const duplicates = await query('duplicates', '--mode', 'geometry', '--library', id)
   assert.equal(duplicates.groups[0].count, 2)
   const similar = await query('similar', assets[0].id, '--library', id)

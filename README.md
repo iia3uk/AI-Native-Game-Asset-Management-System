@@ -4,6 +4,8 @@
 
 The optional embedding search combines catalog matches with semantic similarity from a local or external OpenAI-compatible model. Indexing starts on request for a selected library. [Provider setup](docs/USER_GUIDE.md#optional-embedding-search).
 
+An optional visual provider can describe a verified model or texture thumbnail, suggest tags and save a report in the file card. Each external request requires confirmation. [Visual analysis setup](docs/USER_GUIDE.md#optional-ai-preview-analysis).
+
 The library compares local previews, groups normalized geometry matches and identifies byte-identical files. [Similarity and duplicate search](docs/USER_GUIDE.md#find-duplicate-and-similar-assets).
 
 Library automation can run after file changes or on an interval. It scans and classifies assets, imports selected package formats into managed storage, prepares previews and reports duplicate groups. [Automation setup](docs/USER_GUIDE.md#automate-a-library).

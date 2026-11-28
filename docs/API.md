@@ -45,9 +45,11 @@ The server binds to IPv4 loopback. Browser writes require the current origin and
 | POST | `/api/index/assets/:id/open` | Returns the legacy viewer folder session, group and file identity |
 | GET | `/api/index/assets/:id/related` | Returns the primary model ID, indexed members, embedded features and missing links. Members of a managed import also include package evidence |
 | GET | `/api/index/assets/:id/related-document?path=<member>` | Returns a hash-verified JSON description belonging to this group. Use the member's `document` value |
-| GET | `/api/index/assets/:id/thumbnail` | Thumbnail status, active or recent job when applicable, or PNG URL and byte size when available |
-| POST | `/api/index/assets/:id/thumbnail` | Empty object. Queues generation if applicable. Returns 202 with the new or active job, or 200 with the current thumbnail status |
+| GET | `/api/index/assets/:id/thumbnail` | Thumbnail status, active or recent job when applicable, or PNG URL and byte size when available. Use `verified=1` to require the publication digest |
+| POST | `/api/index/assets/:id/thumbnail` | Empty object. Queues generation if applicable. Use `verified=1` to rebuild a missing or invalid publication digest. Returns 202 with the new or active job, or 200 with the current thumbnail status |
 | GET | `/api/index/assets/:id/thumbnail-image?v=<key>` | Returns a cached PNG when the key still matches the current source and the geometry buffers |
+| GET | `/api/index/assets/:id/vision` | Optional `language` (`ru` or `en`). Returns source and provider status, verified preview status, a saved report and the confirmation value when applicable |
+| POST | `/api/index/assets/:id/vision` | Optional `language`, `refresh`, and for external requests `allowRemote: true` with the current GET `confirmation`. Returns the report and `reused`. Returns 409 when consent or a current verified thumbnail is required, and 502 on provider failure |
 | GET | `/api/index/assets/:id/similar` | Optional `library` and `limit`. Returns fingerprint status and ranked matches of the same media kind with `sameGeometry`, `samePreview` and distance |
 | GET | `/api/index/thumbnail-cache` | Returns `entries`, `bytes` and the configured byte `limit` |
 | POST | `/api/index/thumbnail-cache/clear` | Empty object. Removes generated thumbnails and returns cache usage |

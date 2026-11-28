@@ -11,6 +11,7 @@
 - Keep generated catalog data separate from manual metadata. Identify measured facts and filename-based inferences. Use opt-in provider calls and explicit asset-sharing authorization.
 - Keep embedding requests out of scans and agent tools. Only send the chosen search query or the generated document for an explicitly selected library.
 - Keep similarity fingerprints tied to verified thumbnail inputs. Treat matches as inspection results and keep source cleanup in its existing confirmed workflow.
+- Run visual AI only from an explicit request. Send the verified PNG and require consent bound to that image, locale and provider for external endpoints. Keep visual reports separate from source metadata and agent tools read-only.
 - Reuse scan, import and thumbnail jobs for automation. Commit run links with queued jobs and retain source verification on retries.
 - Apply project library scopes to recommendations, collections and export plans. Intersect them with MCP permissions and keep project write operations local.
 - Update status and docs with each tested milestone. Commit locally. Publishing, creating release tags and external transfers require specific authorization.

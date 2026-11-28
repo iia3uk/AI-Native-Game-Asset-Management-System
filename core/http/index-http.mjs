@@ -21,6 +21,7 @@ import { similarityRoute, similarAssetRoute } from './similarity-routes.mjs'
 import { AutomationCoordinator } from '../processing/automation/coordinator.mjs'
 import { automationRoute } from './automation-routes.mjs'
 import { projectRoute } from './project-routes.mjs'
+import { visionRoutes } from './vision-routes.mjs'
 
 export function indexRoutes({ database, thumbnailDirectory, importDirectory, ignoredWatchPaths = [], exportProtectedRoots = [],
   json, body, allowsWrite, openFolder, invalidateFolder, desktop = false }) {
@@ -34,6 +35,7 @@ export function indexRoutes({ database, thumbnailDirectory, importDirectory, ign
   const cache = new ThumbnailCache(thumbnailDirectory)
   const shutdown = new AbortController()
   const semantic = semanticRoutes({ json, body, signal: shutdown.signal })
+  const vision = visionRoutes(cache, { json, body, signal: shutdown.signal })
   const packages = packageRoutes({ json, body, shutdown: shutdown.signal, ignoredPaths: ignoredWatchPaths,
     wake: () => importer?.wake() })
   let currentInventory
@@ -105,6 +107,9 @@ export function indexRoutes({ database, thumbnailDirectory, importDirectory, ign
       }
       if (resource === 'assets' && id && action === 'similar' && method === 'GET') {
         return await similarAssetRoute(index, response, id, params, json)
+      }
+      if (resource === 'assets' && id && action === 'vision') {
+        return await vision.handle(index, request, response, id, params)
       }
       if (resource === 'folder-run' && desktop) {
         if (method === 'GET' && !id && !action) return json(response, 200, { run: folderRunSummary(index.folderRuns.get(), index.jobs) })
@@ -196,7 +201,7 @@ export function indexRoutes({ database, thumbnailDirectory, importDirectory, ign
         if (method === 'POST' && id === 'clear' && !action) return json(response, 200, await cache.clear())
       }
       if (resource === 'assets' && id && action === 'thumbnail') {
-        const preview = await assetThumbnail(index, cache, id, { enqueue: method === 'POST' })
+        const preview = await assetThumbnail(index, cache, id, { enqueue: method === 'POST', verified: params.get('verified') === '1' })
         if (!preview) return json(response, 404, { error: 'Ассет недоступен.' })
         const { status, key, job, format, size } = preview
         if (method === 'POST' && job) thumbnails?.wake()
@@ -284,6 +289,7 @@ export function indexRoutes({ database, thumbnailDirectory, importDirectory, ign
       const index = await pendingIndex
       automation?.stop()
       await semantic.stop()
+      await vision.stop()
       await folderWorker?.stop()
       await watcher?.stop()
       await importer?.stop()

@@ -5,7 +5,7 @@ The sections describe planned increments. See [STATUS.md](STATUS.md) for shipped
 ## Product and Beta priorities
 
 1. Keep source protection, queue recovery and independent decoder CI as release gates.
-2. Extend the logical catalog, text embeddings and local visual comparison with opt-in AI preview analysis.
+2. Extend the AI assistant with collection-level guidance and review controls for applying saved visual suggestions.
 3. Develop the library workspace and collections. Extend library workflows with additional composable conditions and actions, and build a shared queue workspace.
 4. Extend the game project workspace with engine-specific export preparation and controlled agent operations.
 5. Validate the complete Windows install, portable workflow, performance and documentation for the first public Beta.

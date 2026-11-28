@@ -513,6 +513,24 @@
           <button id="index-thumbnail-cancel" type="button" class="control" hidden>Отменить создание</button>
         </div>
       </div>
+      <details id="index-vision" class="index-analysis index-vision" hidden>
+        <summary>AI-анализ миниатюры</summary>
+        <div class="index-toolbar">
+          <label for="index-vision-language">Язык отчёта</label>
+          <select id="index-vision-language">
+            <option value="ru">Русский</option>
+            <option value="en">English</option>
+          </select>
+          <button id="index-vision-action" type="button" class="control" hidden>Анализировать</button>
+        </div>
+        <p class="notice" role="status"></p>
+        <div id="index-vision-report" hidden>
+          <p data-summary></p>
+          <p data-tags class="notice"></p>
+          <ul data-suggestions aria-label="Варианты применения"></ul>
+          <small data-provenance></small>
+        </div>
+      </details>
       <details id="index-similar" class="index-analysis" hidden>
         <summary>Похожие ассеты</summary>
         <p class="notice" role="status"></p>

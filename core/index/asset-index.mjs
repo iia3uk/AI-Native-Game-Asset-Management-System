@@ -23,6 +23,7 @@ import { SemanticVectors } from './intelligence/vectors.mjs'
 import { SimilarityRecords } from './intelligence/similarity.mjs'
 import { AutomationCatalog } from '../processing/automation/catalog.mjs'
 import { GameProjectCatalog } from '../catalog/projects/catalog.mjs'
+import { PreviewReports } from './intelligence/preview-reports.mjs'
 
 const readable = 'a.id, a.library_id AS libraryId, l.name AS library, a.path, a.name, a.ext, a.kind,' +
   ' a.size, a.mtime, a.hash, a.first_seen AS firstSeen, a.missing_since AS missingSince,' +
@@ -97,6 +98,7 @@ export class AssetIndex {
       this.similarity = new SimilarityRecords(this.#db)
       this.automations = new AutomationCatalog(this.#db, this)
       this.projects = new GameProjectCatalog(this.#db)
+      this.previewReports = new PreviewReports(this.#db, this)
     } catch (error) {
       this.#db.close()
       throw error

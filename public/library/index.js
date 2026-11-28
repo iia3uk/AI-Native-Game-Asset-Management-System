@@ -6,6 +6,7 @@ import { renderClassification } from './classification.js'
 import { mountAssetRelations } from './asset-relations.js'
 import { mountSemanticSearch } from './semantic-search.js'
 import { mountAssetSimilarity } from './asset-similarity.js'
+import { mountPreviewIntelligence } from './preview-intelligence.js'
 import { mountDuplicateGroups } from './duplicate-groups.js'
 import { mountAutomation } from './automation.js'
 
@@ -107,11 +108,15 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
   let pollTimer
   const quality = mountQualityProfile({ json, post, run, currentAsset: () => asset?.id })
   const similar = mountAssetSimilarity($('similar'), { json, openAsset: selectIndexed, library: () => selection.value })
+  const vision = mountPreviewIntelligence($('vision'), { json, post, onQueued: () => thumbnail.refresh() })
   const duplicates = mountDuplicateGroups($('duplicates'), { json, post, dialog, openAsset: selectIndexed,
     library: () => selection.value })
   const automation = mountAutomation($('automation'), { json, post, dialog, library: () => selection.value,
     onSaved: () => run(async () => { await refreshLibraries(); await refreshJob() }) })
-  const thumbnail = mountIndexThumbnail({ json, post, onAvailable: similar.refresh })
+  const thumbnail = mountIndexThumbnail({ json, post, onStatusChange: status => {
+    if (status === 'available') void similar.refresh()
+    void vision.refresh()
+  } })
   const relations = mountAssetRelations($('relations'), { json, openAsset: selectIndexed })
   const packages = mountPackageImporter({ dialog, json, post, openIndex,
     hasWatchedLibraries: () => libraries.some(library => library.packageWatchFormats.length),
@@ -192,6 +197,7 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
     quality.visible(Boolean(record))
     thumbnail.select(record)
     similar.select(record)
+    vision.select(record)
     relations.select(record?.id)
     renderClassification($('classification'), record?.classification)
     if (!record) return
@@ -334,6 +340,7 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
     duplicates.stop()
     automation.stop()
     thumbnail.select(null)
+    vision.select(null)
   })
   if (window.assetViewerDesktop) {
     $('pick').hidden = false

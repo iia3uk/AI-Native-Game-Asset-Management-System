@@ -45,7 +45,7 @@ test('stdio MCP exposes bounded read-only tools and filters the configured libra
   try {
     await client.connect(transport)
     const { tools } = await client.listTools()
-    assert.equal(tools.length, 17)
+    assert.equal(tools.length, 18)
     assert.ok(tools.every(tool => tool.annotations.readOnlyHint))
     const call = async (name, args = {}) => {
       const response = await client.callTool({ name, arguments: args })
@@ -91,6 +91,9 @@ test('stdio MCP exposes bounded read-only tools and filters the configured libra
     assert.equal((await client.callTool({ name: 'get_asset_group', arguments: { id: hiddenAsset.id } })).isError, true)
     assert.equal((await client.callTool({ name: 'get_asset_analysis', arguments: { id: hiddenAsset.id } })).isError, true)
     assert.equal((await client.callTool({ name: 'get_asset_preview', arguments: { id: hiddenAsset.id } })).isError, true)
+    const report = await client.callTool({ name: 'get_preview_analysis', arguments: { id: asset.id } })
+    assert.deepEqual(JSON.parse(report.content[0].text), { status: 'missing', language: 'ru', report: null })
+    assert.equal((await client.callTool({ name: 'get_preview_analysis', arguments: { id: hiddenAsset.id } })).isError, true)
     assert.equal((await client.callTool({ name: 'find_similar_assets', arguments: { id: hiddenAsset.id } })).isError, true)
     const invalid = await client.callTool({ name: 'list_assets', arguments: { limit: 200 } })
     assert.equal(invalid.isError, true)

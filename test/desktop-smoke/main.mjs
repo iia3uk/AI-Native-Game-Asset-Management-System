@@ -8,6 +8,7 @@ import { startDesktop } from '../../desktop/bootstrap.mjs'
 import { generateFixtures } from '../../scripts/generate-fixtures.mjs'
 import { verifyLocalAudio } from './local-audio.mjs'
 import { verifyEmbeddings } from './embeddings.mjs'
+import { verifyVision, verifyVisionAfterClear } from './vision.mjs'
 import { verifySimilarity } from './similarity.mjs'
 import { verifyAutomation } from './automation.mjs'
 import { verifyGameProjects } from './projects.mjs'
@@ -149,10 +150,12 @@ void launchSmoke().then(async ({ window, origin }) => {
   await waitFor("!document.querySelector('#index-thumbnail').hidden && !document.querySelector('#index-thumbnail-generate').hidden")
   await webContents.executeJavaScript("document.querySelector('#index-thumbnail-generate').click()")
   await waitFor("document.querySelector('#index-thumbnail-image').naturalWidth === 160 && !document.querySelector('#index-thumbnail-image').hidden")
+  await verifyVision(webContents, waitFor, process.env.ASSET_VIEWER_SMOKE_VISION_SCREENSHOT)
   await webContents.executeJavaScript("document.querySelector('#index-thumbnail-cache summary').click()")
   await waitFor("document.querySelector('#index-thumbnail-cache-usage').textContent.startsWith('Миниатюр 1 ·')")
   await webContents.executeJavaScript("document.querySelector('#index-thumbnail-cache-clear').click()")
   await waitFor("document.querySelector('#index-thumbnail-cache-usage').textContent.startsWith('Миниатюр 0 ·') && document.querySelector('#index-thumbnail-image').hidden")
+  await verifyVisionAfterClear(webContents, waitFor)
   await webContents.executeJavaScript("document.querySelector('#index-thumbnail-cache summary').click()")
   await verifySimilarity(webContents, waitFor, process.env.ASSET_VIEWER_SMOKE_SIMILARITY_SCREENSHOT)
   await verifyAutomation(webContents, waitFor, process.env.ASSET_VIEWER_SMOKE_AUTOMATION_SCREENSHOT)

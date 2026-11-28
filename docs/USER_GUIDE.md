@@ -43,6 +43,27 @@ npm run cli -- search "an evergreen conifer for a snowy slope" --semantic --libr
 
 Repeat `embedding-index` for additional batches. For an external provider add `--allow-remote` to an indexing or search command after reviewing what will be sent.
 
+### Optional AI preview analysis
+
+Start an existing vision model that accepts images and JSON output through the Chat Completions endpoint. Set its URL and model before starting Asset Viewer. Use HTTPS for external endpoints and set `ASSET_VIEWER_VISION_API_KEY` in the launch environment if authentication is required. [Chat Completions API](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create).
+
+```powershell
+$env:ASSET_VIEWER_VISION_URL = 'http://127.0.0.1:11434/v1'
+$env:ASSET_VIEWER_VISION_MODEL = '<installed vision model>'
+```
+
+Open a supported model or PNG card in **Индекс** and expand **AI-анализ миниатюры**. Choose the report language and click **Подготовить миниатюру** if prompted. Click **Анализировать** to view a saved description, proposed tags and possible game uses. External providers require confirmation for each request. They receive the verified 160 × 160 PNG. The report stays in the index after clearing the PNG cache, while the asset and its thumbnail fingerprint remain current.
+
+The model sees the thumbnail's fixed view and its rendered colors. The technical report supplies measured geometry and dependencies. The catalog stores visual suggestions separately from file metadata. **Повторить анализ** runs the provider again for the current language. Set `ASSET_VIEWER_VISION_REVISION` when changing the model behind the same endpoint and name.
+
+```sh
+npm run cli -- preview <asset-id> --verified --json
+npm run cli -- vision-status <asset-id> --language en --json
+npm run cli -- vision <asset-id> --language en --json
+```
+
+For a confirmed external CLI request add `--allow-remote`. Add `--refresh` to run the configured provider again even when its saved report is current.
+
 ### Inspect the parts of an asset
 
 Select an indexed file and expand **Состав ассета**. A local OBJ can link to its MTL and that material's textures. A managed Unity or Unreal import can also link to material descriptions, skeletons, animation files, LOD variants and collisions recorded by the importer. Select a named file to open its card. Verified JSON descriptions open inside the same panel. If a file has changed, rescan the library to refresh its references.
