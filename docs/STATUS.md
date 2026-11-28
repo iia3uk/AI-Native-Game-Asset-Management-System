@@ -43,7 +43,8 @@ The current development version is `0.1.0`. Product and Beta development starts 
 
 - The local Windows x64 setup and portable executables were built with the bundled Unity and Unreal decoders. Both SHA-256 values were verified separately. The build is unsigned.
 - The Portable EXE and the application extracted from the NSIS payload each opened the 3D demo, indexed a local fixture and passed the SQLite check in a fresh application profile. Both tests set the child process search path to Windows system executables. The NSIS executable, application archive and decoder files matched the unpacked build by SHA-256.
-- The drag-and-drop build was packaged again as Setup and Portable. Both artifact hashes match the updated checksum list. The current NSIS payload passes its archive integrity check and its app executable, ASAR and worker binaries match the unpacked build. The current Portable EXE opens the demo, stages a dropped folder and analyzes two dropped Unity packages after submission.
+- The drag-and-drop build verified that the Portable EXE opens the demo, stages a dropped folder and analyzes two dropped Unity packages after submission.
+- Both workflow-preset artifacts match the updated SHA-256 list. The Portable EXE and the app extracted from the Setup payload each loaded a preset into a fresh profile, saved it and generated the one matching model preview. The Setup archive passed its integrity check, and its executable, ASAR and decoder binaries matched the unpacked build. The regular suite passed 196 checks with 33 optional checks skipped. The independent decoder and Windows package suites passed 39 and 16 checks respectively with zero skips.
 - The Windows installer flow on a clean Windows system remains pending. The [format matrix](SUPPORTED_FORMATS.md) and [Beta release notes](RELEASE_NOTES.md) describe supported inputs and limits.
 
 ## Decoder stabilization
