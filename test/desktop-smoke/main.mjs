@@ -9,6 +9,7 @@ import { generateFixtures } from '../../scripts/generate-fixtures.mjs'
 import { verifyLocalAudio } from './local-audio.mjs'
 import { verifyEmbeddings } from './embeddings.mjs'
 import { verifySimilarity } from './similarity.mjs'
+import { verifyAutomation } from './automation.mjs'
 import { verifyUnrealLocalMaterials } from './unreal-local-materials.mjs'
 import { verifyPackageExport } from './package-export.mjs'
 import { verifyPackageCleanup } from './package-cleanup.mjs'
@@ -153,6 +154,7 @@ void launchSmoke().then(async ({ window, origin }) => {
   await waitFor("document.querySelector('#index-thumbnail-cache-usage').textContent.startsWith('Миниатюр 0 ·') && document.querySelector('#index-thumbnail-image').hidden")
   await webContents.executeJavaScript("document.querySelector('#index-thumbnail-cache summary').click()")
   await verifySimilarity(webContents, waitFor, process.env.ASSET_VIEWER_SMOKE_SIMILARITY_SCREENSHOT)
+  await verifyAutomation(webContents, waitFor, process.env.ASSET_VIEWER_SMOKE_AUTOMATION_SCREENSHOT)
   await webContents.executeJavaScript("document.querySelector('#index-analysis summary').click()")
   await waitFor("document.querySelector('#index-analysis').open && document.querySelector('#index-metrics').textContent.includes('Треугольники252')")
   const customProfile = `

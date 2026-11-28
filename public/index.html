@@ -326,6 +326,64 @@
         <button id="index-thumbnail-cache-clear" type="button" class="control">Очистить кэш миниатюр</button>
       </div>
     </details>
+    <details id="index-automation" class="index-analysis index-automation">
+      <summary>Автоматизация</summary>
+      <p data-status class="notice" role="status"></p>
+      <form data-rule hidden>
+        <div class="index-toolbar">
+          <label><input type="checkbox" name="enabled"> Запускать автоматически</label>
+          <label>Триггер
+            <select name="trigger">
+              <option value="change">При изменении файлов</option>
+              <option value="interval">По расписанию</option>
+            </select>
+          </label>
+          <label data-interval hidden>Интервал, мин <input type="number" name="interval" min="1" max="10080" value="30"></label>
+        </div>
+        <fieldset>
+          <legend>Форматы для автоимпорта</legend>
+          <div class="index-toolbar">
+            <label><input type="checkbox" name="format" value="unitypackage"> .unitypackage</label>
+            <label><input type="checkbox" name="format" value="unityfs"> UnityFS</label>
+            <label><input type="checkbox" name="format" value="unity-serialized"> Бинарные Unity</label>
+            <label><input type="checkbox" name="format" value="unreal-pak"> Unreal Pak</label>
+            <label><input type="checkbox" name="format" value="unreal-iostore"> Unreal IoStore</label>
+          </div>
+        </fieldset>
+        <div class="index-toolbar">
+          <label><input type="checkbox" name="previews" checked> Миниатюры и визуальное сравнение</label>
+          <label>Тип
+            <select name="kind">
+              <option value="all">Все поддерживаемые</option>
+              <option value="model">Модели</option>
+              <option value="image">Текстуры</option>
+            </select>
+          </label>
+          <label><input type="checkbox" name="duplicates" checked> Дубликаты в отчёте</label>
+        </div>
+        <div class="index-toolbar">
+          <button class="control primary-control" type="submit">Сохранить сценарий</button>
+          <button class="control" type="button" data-start disabled>Запустить сейчас</button>
+        </div>
+      </form>
+      <section data-history hidden>
+        <div class="index-toolbar">
+          <label>Запуски <select data-runs></select></label>
+          <button class="control" type="button" data-cancel hidden>Остановить запуск</button>
+          <button class="control" type="button" data-retry hidden>Повторить ошибки</button>
+        </div>
+        <p data-progress class="notice" role="status"></p>
+        <ul data-report></ul>
+        <details data-job-panel>
+          <summary>Задания запуска</summary>
+          <ul data-jobs class="index-results"></ul>
+          <div class="index-toolbar">
+            <button class="control" type="button" data-prior hidden>Назад</button>
+            <button class="control" type="button" data-next hidden>Дальше</button>
+          </div>
+        </details>
+      </section>
+    </details>
     <details id="index-duplicates" class="index-analysis">
       <summary>Дубликаты</summary>
       <div class="index-toolbar">

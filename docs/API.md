@@ -12,6 +12,13 @@ The server binds to IPv4 loopback. Browser writes require the current origin and
 | POST | `/api/index/libraries/:id/jobs` | Empty object. Returns 202 and the new or active scan job |
 | GET | `/api/index/jobs` | Optional `library`, `type` (`scan`, `thumbnail`, or `package-import`), `limit` (1–200) and `offset`. Returns active jobs first |
 | GET | `/api/index/jobs/:id` | Persisted status, progress, attempts, trigger and result or error. Progress counts files for scans and reports a percentage for thumbnails and imports |
+| GET | `/api/index/automation?library=<id>` | Rule revision, settings, next scheduled time and recent runs for a connected library |
+| POST | `/api/index/automation` | `libraryId`, `enabled`, `revision` and `settings`. Settings accept `trigger` (change or interval), `intervalMinutes` (1–10,080), `formats`, `previews`, `kind` (all, model, image) and `duplicates`. A stale revision returns 409 |
+| POST | `/api/index/automation/:libraryId/start` | Starts the saved rule on request or returns the current active run |
+| GET | `/api/index/automation/:runId` | The run's settings snapshot, current phase, scan job ID and final report |
+| GET | `/api/index/automation/:runId/jobs` | Paged linked jobs with type, status, attempts and source labels |
+| POST | `/api/index/automation/:runId/retry` | Requeues up to 16 eligible failed or interrupted jobs and resumes the run |
+| POST | `/api/index/automation/:runId/cancel` | Stops workflow dispatch for this run. Jobs already queued remain separately controllable |
 | POST | `/api/index/jobs/:id/cancel` | Cancels a pending job or requests cancellation for a running job |
 | POST | `/api/index/jobs/:id/pause` | Pauses a queued package import or requests that its running worker stop. A stopped import has status `paused`. While the worker is stopping, the job remains `running` with `pauseRequested: true` |
 | POST | `/api/index/jobs/:id/resume` | Queues a paused package import with the same job ID and settings. Returns 202. Returns 409 while its worker is still stopping or if the job cannot be resumed |

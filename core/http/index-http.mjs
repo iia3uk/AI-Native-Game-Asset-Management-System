@@ -18,6 +18,8 @@ import { sharedDirectoryAvailable } from '../packages/storage/shared.mjs'
 import { assetGroup, assetGroupDocument } from '../catalog/relations/asset-group.mjs'
 import { semanticRoutes } from './semantic-routes.mjs'
 import { similarityRoute, similarAssetRoute } from './similarity-routes.mjs'
+import { AutomationCoordinator } from '../processing/automation/coordinator.mjs'
+import { automationRoute } from './automation-routes.mjs'
 
 export function indexRoutes({ database, thumbnailDirectory, importDirectory, ignoredWatchPaths = [], exportProtectedRoots = [],
   json, body, allowsWrite, openFolder, invalidateFolder, desktop = false }) {
@@ -27,6 +29,7 @@ export function indexRoutes({ database, thumbnailDirectory, importDirectory, ign
   let importer
   let watcher
   let folderWorker
+  let automation
   const cache = new ThumbnailCache(thumbnailDirectory)
   const shutdown = new AbortController()
   const semantic = semanticRoutes({ json, body, signal: shutdown.signal })
@@ -50,6 +53,7 @@ export function indexRoutes({ database, thumbnailDirectory, importDirectory, ign
         importer = new ProcessingWorker(index, { type: 'package-import', importDirectory,
           onImportComplete: () => worker.wake(), onImportSettled: queuePackages })
         watcher = new LibraryWatcher(index, () => worker.wake(), { ignoredPaths: ignoredWatchPaths, onRefresh: queuePackages })
+        automation = new AutomationCoordinator(index, ignoredWatchPaths)
         if (desktop) {
           folderWorker = new FolderRunWorker(index, { signal: shutdown.signal, importDirectory,
             protectedRoots: exportProtectedRoots, ignoredPaths: ignoredWatchPaths,
@@ -89,6 +93,11 @@ export function indexRoutes({ database, thumbnailDirectory, importDirectory, ign
     try {
       if (packageAction) return await packages(index, request, response, packageAction)
       if (resource === 'semantic' && !action) return await semantic.handle(index, request, response, id, params.get('library'))
+      if (resource === 'automation') {
+        return await automationRoute(index, request, response, id, action, params, {
+          json, body, ignoredPaths: ignoredWatchPaths, refresh: () => { watcher?.refresh(); automation?.wake() },
+        })
+      }
       if (resource === 'similarity' && !action) {
         return await similarityRoute(index, request, response, id, params, { json, body, wake: () => thumbnails?.wake() })
       }
@@ -263,6 +272,7 @@ export function indexRoutes({ database, thumbnailDirectory, importDirectory, ign
     },
     abort() {
       shutdown.abort()
+      automation?.stop()
       void watcher?.stop()
       void worker?.stop()
       void thumbnails?.stop()
@@ -270,6 +280,7 @@ export function indexRoutes({ database, thumbnailDirectory, importDirectory, ign
     },
     async close() {
       const index = await pendingIndex
+      automation?.stop()
       await semantic.stop()
       await folderWorker?.stop()
       await watcher?.stop()

@@ -21,6 +21,7 @@ import { runPackageExport } from './cli/package-export.mjs'
 import { assetGroup, assetGroupDocument } from '../core/catalog/relations/asset-group.mjs'
 import { semanticCatalog } from '../core/catalog/embeddings/search.mjs'
 import { queueSimilarity, similarAssets, similarityBatch } from '../core/catalog/similarity/catalog.mjs'
+import { waitForAutomation } from './cli/automation.mjs'
 
 const string = { type: 'string' }
 const flag = { type: 'boolean' }
@@ -58,6 +59,12 @@ const commands = {
   duplicates: { args: [], options: { ...paging, mode: string, library: string } },
   similar: { args: ['asset-id'], options: { limit: string, library: string } },
   'similarity-build': { args: ['library-id'], options: { limit: string, after: string, queue: flag } },
+  'automation-status': { args: ['library-id'], options: {} },
+  'automation-set': { args: ['library-id'], options: { 'set-json': string } },
+  'automation-run': { args: ['library-id'], options: { queue: flag } },
+  'automation-retry': { args: ['run-id'], options: { queue: flag } },
+  'automation-cancel': { args: ['run-id'], options: {} },
+  'automation-jobs': { args: ['run-id'], options: paging },
   export: { args: [], options: { library: string } },
   doctor: { args: [], options: {} },
   backup: { args: [], options: { 'dry-run': flag } },
@@ -238,6 +245,27 @@ async function execute(index, paths, command, [input, setting], values) {
       if (results.some(job => job.status !== 'completed')) process.exitCode = 1
       return { ...batch, results }
     }
+    case 'automation-status': return index.automations.status(input)
+    case 'automation-set': {
+      let payload
+      try { payload = JSON.parse(values['set-json']) } catch {
+        throw new IndexInputError('Use --set-json with enabled, revision and settings.')
+      }
+      return index.automations.save(input, payload, [paths.cache, paths.backups, paths.imports])
+    }
+    case 'automation-run':
+    case 'automation-retry': {
+      const run = command === 'automation-run' ? index.automations.start(input) : index.automations.retry(input)
+      if (values.queue) return run
+      const finished = await waitForAutomation(index, paths, run)
+      if (finished.phase !== 'complete') process.exitCode = 1
+      return finished
+    }
+    case 'automation-cancel': return index.automations.cancel(input)
+    case 'automation-jobs': {
+      const { limit, offset } = page(values)
+      return index.automations.jobs(input, limit, offset)
+    }
     case 'export': return index.exportMetadata(values.library)
     case 'doctor': return { node: process.version, platform: process.platform, database: paths.database, ...index.integrity() }
     case 'backup': return { path: await index.backup(paths.backups) }
@@ -338,7 +366,8 @@ async function main([command, ...args]) {
   const queuesPreview = command === 'preview' && !values.status
   const changesJob = command === 'jobs' && Object.keys(jobActions).filter(action => values[action]).length
   if (changesJob && (!input || changesJob > 1)) throw new IndexInputError('Specify a job ID and one action.')
-  const readOnly = (!['connect', 'scan', 'watch', 'watch-packages', 'embedding-index', 'similarity-build'].includes(command) &&
+  const modifiesAutomation = ['automation-set', 'automation-run', 'automation-retry', 'automation-cancel'].includes(command)
+  const readOnly = (!['connect', 'scan', 'watch', 'watch-packages', 'embedding-index', 'similarity-build'].includes(command) && !modifiesAutomation &&
     !modifiesProfile && !queuesPreview && !changesJob) ||
     Boolean(values['dry-run'])
   const index = readOnly ? new AssetIndex(paths.database, { readOnly }) : await AssetIndex.open(paths.database)

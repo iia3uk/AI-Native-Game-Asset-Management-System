@@ -1,5 +1,9 @@
 import { packageWatch, packageWatchByFormat, packageWatchSerialized } from '../../core/index/schema/package-watch.mjs'
 
+export function removeAutomationSchema(db) {
+  db.exec('DROP TABLE automation_run_targets; DROP TABLE automation_run_jobs; DROP TABLE automation_runs; DROP TABLE automation_rules;')
+}
+
 export function removePackageWatchSchema(db) {
   db.exec('DROP TABLE watched_package_sources; DROP TABLE package_watch_imports; DROP TABLE package_watch_libraries; DROP INDEX live_watched_packages;')
 }

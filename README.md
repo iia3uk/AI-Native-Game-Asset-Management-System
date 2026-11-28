@@ -6,6 +6,8 @@ The optional embedding search combines catalog matches with semantic similarity 
 
 The library compares local previews, groups normalized geometry matches and identifies byte-identical files. [Similarity and duplicate search](docs/USER_GUIDE.md#find-duplicate-and-similar-assets).
 
+Library automation can run after file changes or on an interval. It scans and classifies assets, imports selected package formats into managed storage, prepares previews and reports duplicate groups. [Automation setup](docs/USER_GUIDE.md#automate-a-library).
+
 [Русский README](README.ru.md) · [User guide](docs/USER_GUIDE.md) · [Development status](docs/STATUS.md)
 
 ![Asset Viewer with the procedural woodland cabin demo](docs/screenshots/demo.png)

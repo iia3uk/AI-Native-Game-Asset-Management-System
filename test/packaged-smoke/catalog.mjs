@@ -46,5 +46,10 @@ test('the packaged app classifies an indexed file and searches offline in Russia
   assert.equal(duplicates.groups[0].count, 2)
   const similar = await query('similar', assets[0].id, '--library', id)
   assert.deepEqual(similar.matches.map(match => [match.name, match.sameGeometry]), [['ShiftedPine.obj', true]])
+  await query('automation-set', id, '--set-json', JSON.stringify({ enabled: false, revision: 0,
+    settings: { previews: false, duplicates: true } }))
+  const run = await query('automation-run', id)
+  assert.equal(run.phase, 'complete')
+  assert.equal(run.report.duplicates.geometry, 1)
   assert.equal(await readFile(source, 'utf8'), geometry)
 })

@@ -76,14 +76,24 @@ export class SimilarityRecords {
       LEFT JOIN asset_similarity s ON ${current} WHERE ${where} AND ${eligible}`).get(...args)
   }
 
-  batch(libraryId, after, limit) {
+  batch(libraryId, after, limit, kind = 'all') {
     if (!validId(libraryId) || !this.#db.prepare('SELECT 1 FROM libraries WHERE id = ? AND enabled = 1').get(libraryId)) {
       throw new IndexInputError('Выберите подключённую библиотеку.')
     }
     pagination(limit, after)
+    if (!['all', 'model', 'image'].includes(kind)) throw new IndexInputError('Некорректный тип ассетов.')
     return this.#db.prepare(`SELECT a.id, a.rowid AS cursor FROM ${assets} LEFT JOIN asset_similarity s ON ${current}
       WHERE ${active} AND ${eligible} AND a.library_id = ? AND a.rowid > ? AND s.asset_id IS NULL
-      ORDER BY a.rowid LIMIT ?`).all(libraryId, after, limit)
+      AND (? = 'all' OR a.kind = ?) ORDER BY a.rowid LIMIT ?`).all(libraryId, after, kind, kind, limit)
+  }
+
+  groupCount(mode, libraryId) {
+    const { source, key } = groupSource(mode)
+    const { where, args } = scope({ libraryId })
+    const kind = mode === 'bytes' ? '' : ', a.kind'
+    return this.#db.prepare(`SELECT COUNT(*) AS count FROM (
+      SELECT 1 FROM ${source} WHERE ${where} AND ${key} IS NOT NULL GROUP BY ${key}${kind} HAVING count(*) > 1
+    )`).get(...args).count
   }
 
   groups({ mode = 'bytes', libraryId, libraryIds, limit = 30, offset = 0 } = {}) {

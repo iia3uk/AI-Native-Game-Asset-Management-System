@@ -3,14 +3,16 @@ import { thumbnailCurrent } from '../../thumbnails/thumbnail-input.mjs'
 
 export const similarityBatch = 64
 
-export function queueSimilarity(index, { libraryId, after = 0, limit = similarityBatch }) {
+export function queueSimilarity(index, { libraryId, after = 0, limit = similarityBatch, kind = 'all' }, automation = false) {
   if (limit > similarityBatch) throw new IndexInputError('За раз можно обработать до ' + similarityBatch + ' файлов.')
-  const batch = index.similarity.batch(libraryId, after, limit)
+  const batch = index.similarity.batch(libraryId, after, limit, kind)
   const plans = batch.map(({ id }) => index.thumbnailSource(id) ?? { status: 'unavailable' })
-  const { examined, jobIds } = index.jobs.enqueueThumbnailBatch(plans)
+  const { examined, jobIds, existingIds } = index.jobs.enqueueThumbnailBatch(plans,
+    { withinTransaction: automation, adopt: automation })
   const waiting = examined < batch.length
   const nextCursor = waiting || batch.length === limit ? batch[examined - 1]?.cursor ?? after : null
-  return { queued: jobIds.length, jobIds, skipped: examined - jobIds.length, waiting, nextCursor }
+  return { queued: jobIds.length, jobIds, skipped: examined - jobIds.length, waiting, nextCursor,
+    ...(automation && { existingIds }) }
 }
 
 export async function similarAssets(index, id, options = {}) {

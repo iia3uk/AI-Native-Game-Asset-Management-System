@@ -6,7 +6,7 @@ The sections describe planned increments. See [STATUS.md](STATUS.md) for shipped
 
 1. Keep source protection, queue recovery and independent decoder CI as release gates.
 2. Extend the logical catalog, text embeddings and local visual comparison with opt-in AI preview analysis.
-3. Develop the library workspace, collections, automation rules and processing queue controls.
+3. Develop the library workspace and collections. Extend library workflows with additional composable conditions and actions, and build a shared queue workspace.
 4. Add game project profiles and resource recommendations. Expand the local CLI and scoped MCP operations.
 5. Validate the complete Windows install, portable workflow, performance and documentation for the first public Beta.
 

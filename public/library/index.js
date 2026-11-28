@@ -7,6 +7,7 @@ import { mountAssetRelations } from './asset-relations.js'
 import { mountSemanticSearch } from './semantic-search.js'
 import { mountAssetSimilarity } from './asset-similarity.js'
 import { mountDuplicateGroups } from './duplicate-groups.js'
+import { mountAutomation } from './automation.js'
 
 const $ = id => document.getElementById('index-' + id)
 const number = new Intl.NumberFormat('ru')
@@ -108,6 +109,8 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
   const similar = mountAssetSimilarity($('similar'), { json, openAsset: selectIndexed, library: () => selection.value })
   const duplicates = mountDuplicateGroups($('duplicates'), { json, post, dialog, openAsset: selectIndexed,
     library: () => selection.value })
+  const automation = mountAutomation($('automation'), { json, post, dialog, library: () => selection.value,
+    onSaved: () => run(async () => { await refreshLibraries(); await refreshJob() }) })
   const thumbnail = mountIndexThumbnail({ json, post, onAvailable: similar.refresh })
   const relations = mountAssetRelations($('relations'), { json, openAsset: selectIndexed })
   const packages = mountPackageImporter({ dialog, json, post, openIndex,
@@ -123,7 +126,7 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
   const activeJob = () => ['pending', 'running'].includes(job?.status)
   const selectedLibrary = () => libraries.find(library => library.id === selection.value)
   const watching = () => Boolean(selectedLibrary()?.watching)
-  const observing = () => watching() || Boolean(selectedLibrary()?.packageWatchFormats.length)
+  const observing = () => watching() || Boolean(selectedLibrary()?.packageWatchFormats.length) || selectedLibrary()?.automationWatching
   const packageWatch = mountPackageWatch($('package-autoimport'), (format, label) => void run(async () => {
     const id = selection.value
     const enabled = !selectedLibrary()?.packageWatchFormats.includes(format)
@@ -180,6 +183,7 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
       .reduce((sum, library) => sum + library.assets, 0)
     $('count').textContent = number.format(count) + ' файлов в индексе'
     duplicates.sync()
+    automation.sync()
   }
 
   function setAsset(record) {
@@ -287,7 +291,7 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
         if (job?.status === 'completed' && (job.id !== previous?.id || previous?.status !== 'completed')) {
           await refreshLibraries(job.libraryId)
           // Automatic scans must not dismiss metadata fields while the user is editing them.
-          const automatic = job.trigger === 'watch'
+          const automatic = job.trigger === 'watch' || job.automation
           await search(automatic ? offset : 0, { preserveAsset: automatic })
           if (automatic && asset) {
             const { asset: refreshed, analysis, validation } = await json(quality.assetUrl(asset.id))
@@ -328,6 +332,7 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
     clearTimeout(pollTimer)
     semantic.stop()
     duplicates.stop()
+    automation.stop()
     thumbnail.select(null)
   })
   if (window.assetViewerDesktop) {

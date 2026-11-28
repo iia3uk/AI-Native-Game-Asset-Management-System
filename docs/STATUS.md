@@ -13,6 +13,11 @@ The current development version is `0.1.0`. Product and Beta development starts 
 - Schema 21 stores local silhouette, color and geometry fingerprints from verified preview jobs. The Duplicates panel groups byte-identical files, normalized triangle matches and identical renders. A file card and the CLI and MCP can find visually similar prepared assets. The renderer supports GLB, glTF, VRM, OBJ and PNG in this workflow.
 - Windows verified the catalog on up to 25,000 synthetic files. The selective smart search p95 was 9.53 ms and all unchanged scans reused their hashes. [Benchmark method and results](BENCHMARKS.md).
 
+## Automation
+
+- Schema 22 adds one saved workflow per connected library. It can run after a committed change, on a minute interval or on request. Package format and preview type are configurable. A run scans and classifies the source, imports new verified package versions, waits for their output scans, prepares previews and records job and duplicate counts.
+- Rule revisions, timers, queue links and preview cursors persist in SQLite. The UI and CLI show run history, related jobs and failed steps eligible for retry. A missed interval produces one catch-up run. Existing manual jobs and format-by-format auto-import remain available.
+
 ## Active stabilization
 
 - Unity decoder revision 23 restores stock Built-in Standard and Standard Specular detail maps. A Unity 6000.3.10f1 bundle verifies alpha-masked color and whiteout normals, an independent color layer on UV1, the normal-only transform, disabled detail slots and fallback for incompatible UVs. The report identifies the Linear project color-space assumption. Electron verified the indexed GLB and its diagnostics.

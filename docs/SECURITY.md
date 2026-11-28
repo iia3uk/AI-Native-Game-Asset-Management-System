@@ -20,6 +20,8 @@ Unity package import reads explicitly selected local files and checks for TAR.GZ
 
 Automatic import reads package candidates from explicitly enabled library roots. Each format has its own opt-in. Cache, backup and managed import directories are excluded. The worker rechecks source confinement, verifies the detected format against the opt-in and compares the staged SHA-256 against the scan. Automatic imports use engine-free recipes and the same archive and Blender restrictions as manual jobs.
 
+Library workflows use the same confinement and verification. They accept a library ID, trigger and allowlisted format and preview choices. Each run reads only indexed sources and uses the established import and thumbnail worker budgets. Retry keeps the recorded source fingerprint. Automation actions write their records to the application index and publish derivatives to managed storage. Stopping a run stops new workflow dispatches. Child jobs can be managed separately through the queue.
+
 One-time folder discovery bounds traversal to 20,000 entries and 500 candidates. It skips child filesystem links and managed cache, backup and import directories. Inspection and import recheck relative file paths against the selected canonical root. The worker verifies the stored canonical path and inspected SHA-256 before processing, including after a queue restart.
 
 Structured discovery checks the Unreal package signature before grouping loose inputs. Discovery identifies candidates and the format-specific importers validate their contents. Recognized Unity projects use the existing mount allowlist for package contents.

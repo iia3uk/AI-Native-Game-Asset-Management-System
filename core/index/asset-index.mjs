@@ -21,6 +21,7 @@ import { smartQuery } from '../catalog/intelligence/query.mjs'
 import { IntelligenceRecords } from './intelligence/records.mjs'
 import { SemanticVectors } from './intelligence/vectors.mjs'
 import { SimilarityRecords } from './intelligence/similarity.mjs'
+import { AutomationCatalog } from '../processing/automation/catalog.mjs'
 
 const readable = 'a.id, a.library_id AS libraryId, l.name AS library, a.path, a.name, a.ext, a.kind,' +
   ' a.size, a.mtime, a.hash, a.first_seen AS firstSeen, a.missing_since AS missingSince,' +
@@ -93,6 +94,7 @@ export class AssetIndex {
       this.qualityProfiles = new QualityProfiles(this.#db)
       this.vectors = new SemanticVectors(this.#db)
       this.similarity = new SimilarityRecords(this.#db)
+      this.automations = new AutomationCatalog(this.#db, this)
     } catch (error) {
       this.#db.close()
       throw error
@@ -133,6 +135,8 @@ export class AssetIndex {
     return this.#db.prepare(`
       SELECT l.id, l.root, l.name, l.indexed_at AS indexedAt, l.watch_enabled AS watching,
         (SELECT json_group_array(w.format ORDER BY w.format) FROM package_watch_libraries w WHERE w.library_id = l.id) AS packageWatchFormats,
+        EXISTS (SELECT 1 FROM automation_rules r WHERE r.library_id = l.id AND r.enabled = 1
+          AND json_extract(r.settings, '$.trigger') = 'change') AS automationWatching,
         COUNT(a.id) AS assets,
         COUNT(CASE WHEN a.kind = 'model' THEN 1 END) AS models,
         COUNT(CASE WHEN a.kind = 'image' THEN 1 END) AS images,
@@ -141,16 +145,24 @@ export class AssetIndex {
       WHERE l.enabled = 1 GROUP BY l.id ORDER BY l.name, l.id
     `).all().map(library => {
       const packageWatchFormats = JSON.parse(library.packageWatchFormats)
-      return { ...library, watching: Boolean(library.watching), packageWatchFormats, packageWatching: packageWatchFormats.includes('unitypackage') }
+      return { ...library, watching: Boolean(library.watching), automationWatching: Boolean(library.automationWatching),
+        packageWatchFormats, packageWatching: packageWatchFormats.includes('unitypackage') }
     })
   }
 
   watchedLibraries() {
     return this.#db.prepare(`SELECT id, root, (
         SELECT json_group_array(format ORDER BY format) FROM package_watch_libraries WHERE library_id = libraries.id
-      ) AS formats FROM libraries WHERE enabled = 1 AND (watch_enabled = 1 OR EXISTS (
+      ) || COALESCE(':' || r.revision, '') AS formats FROM libraries
+      LEFT JOIN automation_rules r ON r.library_id = libraries.id AND r.enabled = 1 AND json_extract(r.settings, '$.trigger') = 'change'
+      WHERE libraries.enabled = 1 AND (watch_enabled = 1 OR r.library_id IS NOT NULL OR EXISTS (
         SELECT 1 FROM package_watch_libraries WHERE library_id = libraries.id
       ))`).all()
+  }
+
+  #automationWatching(id) {
+    return this.#db.prepare(`SELECT 1 FROM automation_rules WHERE library_id = ? AND enabled = 1
+      AND json_extract(settings, '$.trigger') = 'change'`).get(id)
   }
 
   setWatching(id, enabled) {
@@ -160,7 +172,8 @@ export class AssetIndex {
       const library = this.#db.prepare('UPDATE libraries SET watch_enabled = ? WHERE id = ? AND enabled = 1 RETURNING id')
         .get(Number(enabled), id)
       if (!library) throw new IndexInputError('Библиотека не подключена.')
-      if (!enabled && !this.#db.prepare('SELECT 1 FROM package_watch_libraries WHERE library_id = ?').get(id)) this.jobs.cancelWatch(id)
+      if (!enabled && !this.#automationWatching(id) &&
+          !this.#db.prepare('SELECT 1 FROM package_watch_libraries WHERE library_id = ?').get(id)) this.jobs.cancelWatch(id)
       return { id, watching: enabled }
     })
   }
@@ -189,7 +202,7 @@ export class AssetIndex {
       }
       const packageWatchFormats = this.#db.prepare('SELECT format FROM package_watch_libraries WHERE library_id = ? ORDER BY format')
         .all(id).map(setting => setting.format)
-      if (!library.watching && !packageWatchFormats.length) this.jobs.cancelWatch(id)
+      if (!library.watching && !packageWatchFormats.length && !this.#automationWatching(id)) this.jobs.cancelWatch(id)
       return { id, packageWatchFormats, packageWatching: packageWatchFormats.includes('unitypackage') }
     })
   }
@@ -202,6 +215,7 @@ export class AssetIndex {
         WHERE id = ? AND enabled = 1
       `).run(id)
       if (changes) {
+        this.automations.detach(id)
         this.#db.prepare('DELETE FROM package_watch_libraries WHERE library_id = ?').run(id)
         this.jobs.cancelWatch(id)
         this.jobs.cancelPackageWatch(id)
@@ -239,7 +253,11 @@ export class AssetIndex {
     `).all(id)
     const byPath = new Map(previous.map(item => [item.path_key, item]))
     const discovered = new Map()
-    const watchIoStore = this.#db.prepare("SELECT 1 FROM package_watch_libraries WHERE library_id = ? AND format = 'unreal-iostore'").get(id)
+    const watchIoStore = this.#db.prepare(`SELECT 1 FROM package_watch_libraries WHERE library_id = ? AND format = 'unreal-iostore'
+      UNION ALL SELECT 1 FROM automation_rules r, json_each(r.settings, '$.formats') f
+        WHERE r.library_id = ? AND r.enabled = 1 AND f.value = 'unreal-iostore'
+      UNION ALL SELECT 1 FROM automation_runs r, json_each(r.settings, '$.formats') f
+        WHERE r.library_id = ? AND r.finished_at IS NULL AND f.value = 'unreal-iostore' LIMIT 1`).get(id, id, id)
     const ioStoreFiles = new Map()
     const ioStoreTocs = []
     let hashed = 0

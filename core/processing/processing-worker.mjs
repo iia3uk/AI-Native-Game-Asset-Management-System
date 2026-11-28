@@ -17,12 +17,13 @@ export class ProcessingWorker {
   #task = null
   #timer
 
-  constructor(index, { type = 'scan', cache, importDirectory, targetId, onScanComplete, onImportComplete, onImportSettled,
+  constructor(index, { type = 'scan', cache, importDirectory, targetId, automationRunId, onScanComplete, onImportComplete, onImportSettled,
     timeoutMs = timeouts[type], pollMs = 500 } = {}) {
     this.index = index
     this.type = type
     this.cache = cache
     this.targetId = targetId
+    this.automationRunId = automationRunId
     this.onScanComplete = onScanComplete
     this.importDirectory = importDirectory
     this.onImportComplete = onImportComplete
@@ -56,7 +57,7 @@ export class ProcessingWorker {
 
   async #work() {
     while (!this.#stop.signal.aborted) {
-      const job = this.index.jobs.claim(this.#id, this.type, this.targetId)
+      const job = this.index.jobs.claim(this.#id, this.type, this.targetId, this.automationRunId)
       if (!job) return
       await this.#run(job)
     }
@@ -84,7 +85,10 @@ export class ProcessingWorker {
       if (job.type === 'scan') {
         await this.index.scan(job.libraryId, {
           signal, onProgress: value => { progress = value }, beforeCommit: heartbeat,
-          onCommit: result => this.index.jobs.finish(job.id, this.#id, { status: 'completed', progress, result }),
+          onCommit: result => {
+            const finished = this.index.jobs.finish(job.id, this.#id, { status: 'completed', progress, result })
+            if (finished?.status === 'completed') this.index.automations.observeScan(finished)
+          },
         })
       } else if (job.type === 'thumbnail') {
         await this.#thumbnail(job, signal, value => { progress = value; heartbeat(); signal.throwIfAborted() })

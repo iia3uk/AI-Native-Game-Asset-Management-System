@@ -2,17 +2,20 @@ import { join, relative } from 'node:path'
 import { inside, pathKey, portablePath } from '../files/asset-files.mjs'
 import { watchedFormatByExtension, watchedPackageRecipe } from '../packages/watch-formats.mjs'
 
-export function queueWatchedPackages(db, slots, ignoredPaths, enqueue) {
+export function queueWatchedPackages(db, slots, ignoredPaths, enqueue, scope = null) {
   if (slots <= 0) return 0
-  const libraries = db.prepare(`SELECT DISTINCT l.id, l.root FROM libraries l JOIN package_watch_libraries w ON w.library_id = l.id
-    WHERE l.enabled = 1 ORDER BY l.id`).all()
+  const libraries = scope ? db.prepare('SELECT id, root FROM libraries WHERE id = ? AND enabled = 1').all(scope.libraryId)
+    : db.prepare(`SELECT DISTINCT l.id, l.root FROM libraries l JOIN package_watch_libraries w ON w.library_id = l.id
+      WHERE l.enabled = 1 ORDER BY l.id`).all()
   const settings = db.prepare('SELECT format FROM package_watch_libraries WHERE library_id = ?')
   const remember = db.prepare(`INSERT INTO package_watch_imports (library_id, path_key, source_path, source_key, job_id, format)
     VALUES (?, ?, ?, ?, ?, ?)`)
   let queued = 0
   for (const { id, root } of libraries) {
     if (ignoredPaths.some(path => inside(path, root))) continue
-    const extensions = settings.all(id).flatMap(({ format }) => watchedPackageRecipe(format).extensions)
+    const formats = scope?.formats ?? settings.all(id).map(row => row.format)
+    const extensions = formats.flatMap(format => watchedPackageRecipe(format).extensions)
+    if (!extensions.length) continue
     const prefixes = ignoredPaths.filter(path => inside(root, path)).map(path => pathKey(portablePath(relative(root, path))) + '/')
     const exclusions = prefixes.map(() => ' AND substr(a.path_key, 1, length(?)) <> ?').join('')
     const find = db.prepare(`WITH candidates AS (

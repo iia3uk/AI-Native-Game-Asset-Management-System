@@ -7,7 +7,8 @@ import { queueWatchedPackages } from './package-watch.mjs'
 const fields = 'id, library_id AS libraryId, type, status, priority, created_at AS createdAt, started_at AS startedAt,' +
   ' finished_at AS finishedAt, attempts, progress, result, error, trigger, cancel_requested AS cancelRequested,' +
   ' asset_id AS assetId, source_key AS sourceKey, package_path AS packagePath, export_formats AS exportFormats,' +
-  ' engine_mode AS engineMode, editor_version AS editorVersion, pause_requested AS pauseRequested, output_root_id AS outputRootId'
+  ' engine_mode AS engineMode, editor_version AS editorVersion, pause_requested AS pauseRequested, output_root_id AS outputRootId,' +
+  " CASE WHEN type = 'scan' THEN EXISTS (SELECT 1 FROM automation_run_jobs WHERE job_id = processing_jobs.id) END AS automation"
 const leaseMs = 15_000
 const importLimit = 16
 const now = () => new Date().toISOString()
@@ -24,7 +25,8 @@ const releasingLease = `
 
 function shape(job) {
   if (!job) return job
-  const { packagePath, exportFormats, engineMode, editorVersion, pauseRequested, outputRootId, ...fields } = job
+  const { packagePath, exportFormats, engineMode, editorVersion, pauseRequested, outputRootId, automation, ...fields } = job
+  if (automation) fields.automation = true
   if (packagePath) {
     fields.packageName = basename(packagePath)
     if (exportFormats) fields.exportFormats = exportFormats.split(',')
@@ -80,7 +82,9 @@ export class ProcessingJobs {
   #enqueueScan(libraryId, priority, trigger) {
     const library = this.#db.prepare(`SELECT watch_enabled OR EXISTS (
       SELECT 1 FROM package_watch_libraries WHERE library_id = libraries.id
-    ) AS watching FROM libraries WHERE id = ? AND enabled = 1`).get(libraryId)
+    ) OR EXISTS (SELECT 1 FROM automation_rules WHERE library_id = libraries.id AND enabled = 1
+      AND json_extract(settings, '$.trigger') = 'change') AS watching
+      FROM libraries WHERE id = ? AND enabled = 1`).get(libraryId)
     if (!library || (trigger === 'watch' && !library.watching)) return null
     const current = this.#db.prepare(`SELECT id, trigger, cancel_requested FROM processing_jobs WHERE library_id = ? AND type = 'scan'
       AND status IN ('pending','running')`).get(libraryId)
@@ -140,6 +144,30 @@ export class ProcessingJobs {
     }))
   }
 
+  // Automation owns the surrounding transaction so the job and its run link commit together.
+  automationScan(libraryId) {
+    const running = this.#db.prepare(`SELECT 1 FROM processing_jobs WHERE library_id = ? AND type = 'scan'
+      AND status IN ('pending','running') AND (status = 'running' OR cancel_requested = 1)`).get(libraryId)
+    return running ? null : this.#enqueueScan(libraryId, -10, 'manual')
+  }
+
+  automationImports(scope, ignoredPaths, attach) {
+    const slots = Math.min(8, importLimit - 1 - this.#importCount())
+    if (slots <= 0) return false
+    const excluded = [...ignoredPaths, ...this.#db.prepare('SELECT root FROM package_output_roots').all().map(row => row.root)]
+    let waiting = false
+    const queued = queueWatchedPackages(this.#db, slots, excluded, (path, key, formats) => {
+      if (this.#activeImport(path, key, formats, 'engineless', '')) {
+        waiting = true
+        return null
+      }
+      const job = this.#createImport(path, key, formats, 'engineless', '', -10, 'watch')
+      attach(job.id)
+      return job
+    }, scope)
+    return !waiting && queued < slots
+  }
+
   latestThumbnail(assetId, sourceKey) {
     return shape(this.#db.prepare(`SELECT ${fields} FROM processing_jobs
       WHERE type = 'thumbnail' AND asset_id = ? AND source_key = ? ORDER BY rowid DESC LIMIT 1`).get(assetId, sourceKey))
@@ -168,13 +196,15 @@ export class ProcessingJobs {
       .get(libraryId ?? null, libraryId ?? null).active
   }
 
-  enqueueThumbnailBatch(plans) {
-    return transaction(this.#db, () => {
+  enqueueThumbnailBatch(plans, { withinTransaction = false, adopt = false } = {}) {
+    const write = () => {
       let capacity = Math.max(0, 128 - this.activeThumbnails())
       const jobIds = []
+      const existingIds = []
       let examined = 0
       for (const { id, libraryId, key, status } of plans) {
         const previous = status === 'ready' && this.latestThumbnail(id, key)
+        if (adopt && previous && previous.status !== 'completed') existingIds.push(previous.id)
         if (status === 'ready' && (!previous || previous.status === 'completed')) {
           if (!capacity) break
           const job = this.#enqueueThumbnail(id, libraryId, key)
@@ -185,8 +215,9 @@ export class ProcessingJobs {
         }
         examined++
       }
-      return { examined, jobIds }
-    })
+      return { examined, jobIds, ...(adopt && { existingIds }) }
+    }
+    return withinTransaction ? write() : transaction(this.#db, write)
   }
 
   cancelWatch(libraryId) {
@@ -231,13 +262,24 @@ export class ProcessingJobs {
   }
 
   retry(id) {
-    return transaction(this.#db, () => {
+    return transaction(this.#db, () => this.#retry(id))
+  }
+
+  // Reuse the same source fingerprint and preserve the automatic source checks.
+  retryAutomation(id) {
+    return this.#retry(id, true)
+  }
+
+  #retry(id, automatic = false) {
       const job = this.get(id)
       if (!job || !['failed', 'interrupted', 'cancelled'].includes(job.status) || job.attempts >= 3) return null
       if (job.type === 'package-import') {
         if (this.#activeImport(this.importSource(job.id), job.sourceKey, job.exportFormats?.join(',') ?? '',
           job.engineMode ?? 'engineless', job.editorVersion ?? '', job.outputRootId)) return null
-        if (this.#importCount() >= importLimit) throw new IndexInputError('Очередь импорта заполнена.')
+        if (this.#importCount() >= importLimit) {
+          if (automatic) return null
+          throw new IndexInputError('Очередь импорта заполнена.')
+        }
       } else {
         const library = this.#db.prepare('SELECT id FROM libraries WHERE id = ? AND enabled = 1').get(job.libraryId)
         const other = job.type === 'scan' ? this.#db.prepare(`SELECT id FROM processing_jobs
@@ -247,13 +289,12 @@ export class ProcessingJobs {
         if (!library || other) return null
       }
       this.#db.prepare(`UPDATE processing_jobs SET status = 'pending', progress = 0, started_at = NULL,
-        finished_at = NULL, result = NULL, error = NULL, cancel_requested = 0, trigger = 'manual', priority = MAX(priority, 0)
-        WHERE id = ?`).run(id)
+        finished_at = NULL, result = NULL, error = NULL, cancel_requested = 0, trigger = ?, priority = ?
+        WHERE id = ?`).run(automatic ? job.trigger : 'manual', automatic ? job.priority : Math.max(job.priority, 0), id)
       return this.get(id)
-    })
   }
 
-  claim(worker, type = 'scan', targetId = null) {
+  claim(worker, type = 'scan', targetId = null, automationRunId = null) {
     const time = Date.now()
     const pending = this.#db.prepare(`SELECT 1 FROM processing_jobs
       WHERE type = ? AND ((status = 'pending' AND pause_requested = 0) OR
@@ -265,7 +306,9 @@ export class ProcessingJobs {
         .run('interrupted', null, null, 'Worker stopped unexpectedly.', now(), type, time)
       if (type !== 'scan' && this.#db.prepare("SELECT 1 FROM processing_jobs WHERE type = ? AND status = 'running'").get(type)) return null
       const job = this.#db.prepare(`SELECT id FROM processing_jobs WHERE type = ? AND status = 'pending' AND pause_requested = 0
-        AND (? IS NULL OR id = ?) ORDER BY priority DESC, created_at, rowid LIMIT 1`).get(type, targetId, targetId)
+        AND (? IS NULL OR id = ?) AND (? IS NULL OR EXISTS (
+          SELECT 1 FROM automation_run_jobs WHERE run_id = ? AND job_id = processing_jobs.id
+        )) ORDER BY priority DESC, created_at, rowid LIMIT 1`).get(type, targetId, targetId, automationRunId, automationRunId)
       if (!job) return null
       this.#db.prepare(`UPDATE processing_jobs SET status = 'running', attempts = attempts + 1,
         started_at = ?, worker = ?, lease_until = ? WHERE id = ?`).run(now(), worker, time + leaseMs, job.id)

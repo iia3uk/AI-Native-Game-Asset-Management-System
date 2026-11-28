@@ -63,6 +63,23 @@ npm run cli -- similar <asset-id> --library <library-id> --json
 
 The build command handles one page. When it returns `nextCursor`, use that value as `--after` for the next page. Files that exceed preview limits or fail rendering can remain unprepared. Open the file to view or retry its preview job. Clearing the PNG cache keeps finished fingerprints available for comparison.
 
+### Automate a library
+
+Select a connected library under **Индекс** and open **Автоматизация**. Choose **При изменении файлов** or **По расписанию**. You can select package formats for engine-free import, generate previews for models or textures and add duplicate counts to the report. Save the workflow with **Запускать автоматически** checked to start its initial run. **Запустить сейчас** runs any saved workflow on request.
+
+Each run scans and indexes the source library. Selected new packages use the existing managed import, material reconstruction and GLB/FBX conversion paths where supported. The run then indexes the results, prepares the requested previews and records work and duplicate counts for the source and output libraries. The report totals groups computed within each library. The files in the source library remain in place.
+
+The app or local server processes schedules while it is running. Reopening the app resumes unfinished workflow steps and processes one missed interval. The history shows linked jobs, failed items and their messages. **Повторить ошибки** reuses the records of eligible failed jobs. **Остановить запуск** stops adding work from that run. Queued jobs have their own controls. Clear **Запускать автоматически** and save to turn off future automatic runs.
+
+```sh
+npm run cli -- automation-status <library-id> --json
+npm run cli -- automation-run <library-id> --json
+npm run cli -- automation-jobs <run-id> --json
+npm run cli -- automation-retry <run-id> --json
+```
+
+Use `automation-set --set-json` to save the configuration in the same shape as the API. A CLI run advances only its linked jobs. Use `--queue` to leave the run to the next running application or server.
+
 ## Import a Unity package
 
 Open **Индекс → Импорт пакетов Unity и Unreal**. In the desktop app, select or drop up to 16 files. Use **Выбрать папку ресурсов…** for direct folder imports. In the browser, enter the full local path and click **Проанализировать**. Expand a package to see its contents, then choose **Обработать и добавить в индекс**. With multiple packages analyzed, **Обработать проанализированные пакеты** queues the remaining packages using settings supported by each format. The jobs list displays progress and offers cancellation or retry where available.
