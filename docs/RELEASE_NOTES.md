@@ -16,6 +16,7 @@
 - Schedule library workflows or run them after changes. Filter package imports by format, folder and size, and choose the conversion and preview actions. The shared processing queue tracks scans, imports and preview jobs, including paused and interrupted work.
 - Apply manual category, tag and review conditions to previews and duplicate reports. Download workflow settings as a JSON preset and load it into another library's draft.
 - Switch automation settings, reports and preset validation between Russian and English. The language is shared with Overview, the queue, System, Asset Assistant and the dependency graph during the session.
+- Repeat an IoStore import containing only textures, audio and other files without convertible geometry across Blender installations. The importer reuses the verified output in the same format configuration.
 - Save engine and platform budgets in game projects, shortlist local matches and plan exports from named collections.
 - Use **Asset Assistant** to match several game tasks offline, see the reasons and gaps, and save selected results to a project collection.
 - Configure AI providers, check the SQLite index, back it up and discover local editors and decoders from **Settings**.

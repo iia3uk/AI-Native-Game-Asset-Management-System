@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { setTimeout } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
@@ -10,6 +10,7 @@ import { scanPackageFolder } from '../core/packages/folder.mjs'
 import { ioStoreResult, ioStoreTextureRevision } from '../core/engines/unreal/decoder/protocol.mjs'
 import { locateUnrealDecoder, runUnrealDecoder } from '../core/engines/unreal/decoder/run.mjs'
 import { processIoStore } from '../core/packages/unreal/iostore/import.mjs'
+import { findIoStoreCache } from '../core/packages/unreal/iostore/cache.mjs'
 import { readPngRgb } from '../core/files/png-rgb.mjs'
 import { readFbxGeometry } from './fixtures/blender-model.mjs'
 import { makeIoStore, writeIoStoreFixture } from './fixtures/unreal-iostore.mjs'
@@ -465,6 +466,10 @@ test('IoStore Zen material parameters and verified dependencies reach GLBs and s
         assert.deepEqual(await readFbxGeometry(fbx.map(row => join(directory, row.path))), [[2, 2, 1, 2], [1, 2, 1, 1]])
       }
       assert.equal((await queue()).result.reused, true)
+      if (mode === 'ue53') {
+        const configuredBlender = { identity: ['alternate-engine'], fbxRevision: 1 }
+        assert.equal(await findIoStoreCache(dirname(directory), hash, ['glb'], configuredBlender, 'ue53.utoc'), null)
+      }
       if (!['ue54', 'pbr'].includes(mode)) continue
       const route = '/api/index/jobs/' + job.id
       const asset = entries.indexOf(mesh)

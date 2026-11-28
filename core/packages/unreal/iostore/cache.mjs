@@ -24,7 +24,13 @@ export const ioStoreRecipe = (formats, blender) => exportRecipe(formats, blender
     ioStoreMaterialRevision, ioStoreCollisionRevision, cookedMaterialPreviewRevision])
 export const ioStoreFormat = 'unreal-iostore'
 
-export async function readIoStoreCache(root, hash, recipe, sourceName, signal) {
+export async function findIoStoreCache(root, hash, formats, blender, sourceName, signal) {
+  const exact = await readIoStoreCache(root, hash, ioStoreRecipe(formats, blender), sourceName, signal)
+  if (exact || !blender) return exact
+  return readIoStoreCache(root, hash, ioStoreRecipe(formats, null), sourceName, signal, { withoutModelInputs: true })
+}
+
+export async function readIoStoreCache(root, hash, recipe, sourceName, signal, { withoutModelInputs = false } = {}) {
   const output = await checkedPath(root, join(root, hash + '-' + recipe))
   if (!output) return null
   try {
@@ -43,6 +49,7 @@ export async function readIoStoreCache(root, hash, recipe, sourceName, signal) {
         report.meshDecoder !== ioStoreMeshRevision || report.materialDecoder !== ioStoreMaterialRevision ||
         report.collisionDecoder !== ioStoreCollisionRevision ||
         !Array.isArray(entries) || entries.length > 10_000 || report.total !== entries.length) throw new Error('Invalid cache metadata')
+    if (withoutModelInputs && report.meshes?.gltf) return null
     const extracted = entries.filter(entry => entry.status === 'extracted')
     const derivatives = extracted.flatMap(entry => entry.exports ?? [])
     if (extracted.length !== report.extracted || report.skipped !== entries.length - extracted.length ||

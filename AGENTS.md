@@ -12,6 +12,7 @@
 - Keep embedding requests out of scans and agent tools. Only send the chosen search query or the generated document for an explicitly selected library.
 - Keep similarity fingerprints tied to verified thumbnail inputs. Treat matches as inspection results and keep source cleanup in its existing confirmed workflow.
 - Retry transient Windows thumbnail rename failures outside the SQLite transaction. Check the current source and lease again before publication.
+- Include Blender identity in IoStore cache keys when there are model inputs for derivative conversion. Verify the source, report and artifact hashes before reusing a cache entry across converter changes.
 - Run visual AI only from an explicit request. Send the verified PNG and require consent bound to that image, locale and provider for external endpoints. Keep visual reports separate from source metadata and agent tools read-only.
 - Reuse scan, import and thumbnail jobs for automation. Commit run links with queued jobs and retain source verification on retries. Keep reusable presets limited to validated rule settings. Require an explicit save against the destination library's revision.
 - Bind translated workspaces to the shared renderer language. Translate labels and app-owned validation messages while preserving drafts, selection, file metadata and worker diagnostics.

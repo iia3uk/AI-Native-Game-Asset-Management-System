@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { mkdir, readFile } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
+import { basename, dirname, join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { promisify } from 'node:util'
@@ -42,11 +42,12 @@ test('The packaged Windows importer verifies and indexes a multi-partition Unrea
   const root = await testDirectory(t)
   const source = join(root, 'Incoming IoStore')
   await mkdir(source)
-  const { path, partitionPaths, payloads } = await writeIoStoreFixture(source, 'Installed', { texture: 'external' })
+  const { path, partitionPaths, payloads, toc, data } = await writeIoStoreFixture(source, 'Installed', { texture: 'external' })
   const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1', ASSET_VIEWER_CUE4PARSE: '',
     ASSET_VIEWER_DATA_DIR: join(root, 'data') }
-  const cli = async (...args) => JSON.parse((await run(executable, [script, ...args, '--json'],
-    { env, windowsHide: true, timeout: 10_000 })).stdout)
+  const query = async (overrides, ...args) => JSON.parse((await run(executable, [script, ...args, '--json'],
+    { env: { ...env, ...overrides }, windowsHide: true, timeout: 10_000 })).stdout)
+  const cli = (...args) => query({}, ...args)
   const plan = await cli('package-inspect', path)
   assert.equal(plan.format, 'unreal-iostore')
   assert.equal(plan.partitions, 2)
@@ -59,16 +60,29 @@ test('The packaged Windows importer verifies and indexes a multi-partition Unrea
   const { directory, report } = job.result
   assert.deepEqual(report.extractedTypes, { package: 1, bulk: 1, file: 1, registry: 0 })
   assert.equal(report.textures.converted, 1)
-  const { entries } = JSON.parse(await readFile(join(directory, 'manifest.json'), 'utf8'))
+  const { entries, recipe } = JSON.parse(await readFile(join(directory, 'manifest.json'), 'utf8'))
   const sound = entries.find(row => row.kind === 'file')
   assert.deepEqual(await readFile(join(directory, sound.artifact.path)), payloads.audio)
   const asset = entries.find(row => row.kind === 'package')
   assertZenPng(await readFile(join(directory, asset.exports[0].path)), false)
-  const cached = await cli('package-import', partitionPaths[1], '--export', 'fbx,glb')
+  const blender = join(root, 'alternate-blender.exe')
+  // The fixture has no mesh input. Engine discovery reads this marker and never runs it.
+  await writeFile(blender, 'MZ synthetic Blender identity')
+  const cached = await query({ ASSET_VIEWER_BLENDER: blender }, 'package-import', partitionPaths[1], '--export', 'fbx,glb')
   assert.equal(cached.job.status, 'completed', cached.job.error)
   assert.equal(cached.scan.status, 'completed', cached.scan.error)
-  assert.equal(cached.job.result.reused, true)
+  if (!cached.job.result.reused) {
+    const repeated = JSON.parse(await readFile(join(cached.job.result.directory, 'manifest.json'), 'utf8'))
+    assert.fail('IoStore did not reuse the import: ' + JSON.stringify({
+      original: { directory, recipe, sourceKey: job.sourceKey, report },
+      repeated: { directory: cached.job.result.directory, recipe: repeated.recipe, sourceKey: cached.job.sourceKey,
+        report: cached.job.result.report },
+    }))
+  }
   assert.equal(cached.job.result.directory, directory)
+  assert.deepEqual(await readdir(dirname(directory)), [basename(directory)])
+  assert.deepEqual(await readFile(path), toc)
+  assert.deepEqual(await Promise.all(partitionPaths.map(part => readFile(part))), data)
 
   const audioFixture = await writeIoStoreFixture(root, 'PackagedSoundWave', { soundWave: 'vorbis' })
   const { job: audioJob, scan } = await cli('package-import', audioFixture.path)

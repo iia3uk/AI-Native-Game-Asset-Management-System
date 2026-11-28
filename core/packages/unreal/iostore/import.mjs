@@ -12,7 +12,7 @@ import { locateBatchBlender } from '../../../engines/blender/batch.mjs'
 import { ioStoreResult } from '../../../engines/unreal/decoder/protocol.mjs'
 import { cue4parseVersion, locateUnrealDecoder, runUnrealDecoder, stageUnrealInputs } from '../../../engines/unreal/decoder/run.mjs'
 import { packageWorkspaceRoot } from '../../workspace.mjs'
-import { ioStoreFormat, ioStoreRecipe, readIoStoreCache } from './cache.mjs'
+import { findIoStoreCache, ioStoreFormat, ioStoreRecipe, readIoStoreCache } from './cache.mjs'
 import { ioStoreFingerprint, ioStoreSource } from './source.mjs'
 
 async function fingerprintFiles(workspace, source, signal) {
@@ -26,7 +26,7 @@ async function fingerprintFiles(workspace, source, signal) {
   return inputs
 }
 
-async function saveOutputs(workspace, source, files, result, hash, { recipe, blender, formats, signal }) {
+async function saveOutputs(workspace, source, files, result, hash, { blender, formats, signal }) {
   const output = join(workspace, 'publish')
   await mkdir(output)
   await Promise.all(exportFolders.map(folder => mkdir(join(output, folder))))
@@ -35,6 +35,7 @@ async function saveOutputs(workspace, source, files, result, hash, { recipe, ble
   const { materials, dependencies, resolve } = await publishIoStoreMaterials(entries, result.entries, { workspace, store, signal })
   const meshes = await publishIoStoreMeshes(entries, result.entries, { workspace, store, blender, formats, signal,
     resolve, dependencies })
+  const recipe = ioStoreRecipe(formats, meshes?.gltf ? blender : null)
   const collision = await publishIoStoreCollision(entries, result.entries, { workspace, store, signal })
   const counts = { extracted: 0, skipped: 0, failed: 0 }
   const extractedTypes = { package: 0, bulk: 0, file: 0, registry: 0 }
@@ -69,7 +70,7 @@ async function saveOutputs(workspace, source, files, result, hash, { recipe, ble
   const cacheable = !failed && !materials?.issue && !meshes?.issue && !collision?.failed &&
     !entries.some(entry => entry.issue === 'unreal-iostore-space-limit' ||
       entry.exports?.some(product => product.status === 'failed' || /-(io|limit)$/.test(product.issue ?? '')))
-  return { output, cacheable, report: { ...summary, ...(!extracted && { entries: entries.slice(0, 500) }) } }
+  return { output, cacheable, recipe, report: { ...summary, ...(!extracted && { entries: entries.slice(0, 500) }) } }
 }
 
 const failure = issue => ({ status: 'failed', issue })
@@ -82,7 +83,6 @@ export async function processIoStore(input, { directory, inspectOnly = false, ex
   if (inspectOnly && !executable) return failure('unreal-worker-unavailable')
   const formats = withFbx ? ['fbx', 'glb'] : ['glb']
   const blender = !inspectOnly && withFbx ? await locateBatchBlender() : null
-  const recipe = ioStoreRecipe(formats, blender)
   const root = inspectOnly ? await realpath(tmpdir()) : await packageWorkspaceRoot(directory, 'unreal-iostore-v1')
   const workspace = await mkdtemp(join(root, inspectOnly ? 'asset-viewer-iostore-' : '.stage-'))
   try {
@@ -93,7 +93,7 @@ export async function processIoStore(input, { directory, inspectOnly = false, ex
     if (!hash || (expectedHash && hash !== expectedHash)) return failure('unreal-iostore-changed')
     onProgress?.(20)
     if (!inspectOnly) {
-      const cached = await readIoStoreCache(root, hash, recipe, source.name, signal)
+      const cached = await findIoStoreCache(root, hash, formats, blender, source.name, signal)
       if (cached) {
         signal?.throwIfAborted()
         return publish(cached, () => {})
@@ -109,7 +109,7 @@ export async function processIoStore(input, { directory, inspectOnly = false, ex
       total: result.entries.length, entries: result.entries.slice(0, 500) }
 
     onProgress?.(60)
-    const { output, report, cacheable } = await saveOutputs(workspace, source, files, result, hash, { recipe, blender, formats, signal })
+    const { output, report, cacheable, recipe } = await saveOutputs(workspace, source, files, result, hash, { blender, formats, signal })
     const destination = join(root, cacheable ? hash + '-' + recipe : randomUUID())
     onProgress?.(90)
     signal?.throwIfAborted()
