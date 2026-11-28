@@ -8,6 +8,8 @@ An optional visual provider can describe a verified model or texture thumbnail, 
 
 The processing queue tracks scans, package imports and thumbnail jobs in one place. It supports live status, filters and job controls. [Processing queue](docs/USER_GUIDE.md#monitor-the-processing-queue).
 
+Overview summarizes indexed files, connected libraries, recent jobs and automation runs. Select a row to open its workspace. [Overview and search](docs/USER_GUIDE.md#connect-and-search-a-library).
+
 Settings manage AI provider endpoints. Diagnostics checks the profile and SQLite index, creates backups and lists detected editors and decoder executables. [Settings and diagnostics](docs/USER_GUIDE.md#check-the-profile-and-engine-tools).
 
 The library compares local previews, groups normalized geometry matches and identifies byte-identical files. [Similarity and duplicate search](docs/USER_GUIDE.md#find-duplicate-and-similar-assets).

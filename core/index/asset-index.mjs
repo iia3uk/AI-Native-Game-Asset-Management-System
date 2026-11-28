@@ -26,6 +26,7 @@ import { GameProjectCatalog } from '../catalog/projects/catalog.mjs'
 import { PreviewReports } from './intelligence/preview-reports.mjs'
 import { ApplicationSettings } from '../config/application-settings.mjs'
 import { indexIntegrity } from './integrity.mjs'
+import { catalogOverview } from './catalog-overview.mjs'
 
 const readable = 'a.id, a.library_id AS libraryId, l.name AS library, a.path, a.name, a.ext, a.kind,' +
   ' a.size, a.mtime, a.hash, a.first_seen AS firstSeen, a.missing_since AS missingSince,' +
@@ -155,6 +156,10 @@ export class AssetIndex {
       return { ...library, watching: Boolean(library.watching), automationWatching: Boolean(library.automationWatching),
         packageWatchFormats, packageWatching: packageWatchFormats.includes('unitypackage') }
     })
+  }
+
+  overview() {
+    return catalogOverview(this.#db, this)
   }
 
   watchedLibraries() {

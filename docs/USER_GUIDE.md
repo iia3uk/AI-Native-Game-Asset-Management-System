@@ -8,6 +8,8 @@ Use **Локальные папки** to open an existing folder without creatin
 
 ## Connect and search a library
 
+Open **Обзор** to check the catalog size, connected libraries, processing queue and recent workflow runs. Select a library to see its indexed contents. Select a job to open it in the queue. The queue offers **Показать всю очередь** to clear that selection. Select a workflow run to open its details under **Автоматизация**. The top actions open library setup, the importer, smart search, duplicate detection, projects or the demo.
+
 Open **Индекс**, choose or enter the absolute folder path, then click **Подключить и сканировать**. Filter by library and file type. Search accepts substrings in paths, names, formats, categories, tags, notes and license text.
 
 Select **По смыслу** to use offline catalog search. For example, try `стилизованные сосны до 5000 треугольников`, `footstep audio` or `карты нормалей грибов`. Search understands supported English and Russian catalog terms. A triangle budget requires a saved measurement. The file card shows a generated description and the evidence behind the tags. **По тексту** remains available for literal names and paths.

@@ -1,0 +1,28 @@
+export const dashboardLabels = {
+  ru: {
+    title: 'Обзор', close: 'Закрыть', refresh: 'Обновить', language: 'Язык',
+    connect: 'Подключить библиотеку', importer: 'Импорт UE / Unity', demo: 'Открыть демо',
+    search: 'Умный поиск', duplicates: 'Дубликаты', projects: 'Проекты',
+    assets: 'Файлов в индексе', models: 'Модели', textures: 'Текстуры', active: 'В очереди и работе',
+    paused: 'Приостановлено', failed: 'Заданий с ошибками', libraries: 'Библиотеки', jobs: 'Последние задания',
+    automation: 'Автоматизация', queue: 'Вся очередь', watching: 'Наблюдение включено',
+    noLibraries: 'Подключите папку с ассетами или начните с демобиблиотеки.',
+    noJobs: 'Задания появятся после сканирования, импорта или создания миниатюр.',
+    noRuns: 'Выберите библиотеку и сохраните сценарий в разделе «Автоматизация».',
+    loading: 'Загружаю состояние библиотеки…', scanned: 'В индексе', waiting: 'Ожидает сканирования',
+    rules: 'Включено', running: 'Выполняется', next: 'Следующий запуск',
+  },
+  en: {
+    title: 'Overview', close: 'Close', refresh: 'Refresh', language: 'Language',
+    connect: 'Connect library', importer: 'Import UE / Unity', demo: 'Open demo',
+    search: 'Smart search', duplicates: 'Duplicates', projects: 'Projects',
+    assets: 'Indexed files', models: 'Models', textures: 'Textures', active: 'Queued and running',
+    paused: 'Paused', failed: 'Jobs with errors', libraries: 'Libraries', jobs: 'Recent jobs',
+    automation: 'Automation', queue: 'Full queue', watching: 'Watching enabled',
+    noLibraries: 'Connect an asset folder or start with the demo library.',
+    noJobs: 'Scan a library, import a package or generate a thumbnail to see its job here.',
+    noRuns: 'Choose a library and save a workflow in Automation.',
+    loading: 'Loading library status…', scanned: 'Indexed', waiting: 'Waiting for scan',
+    rules: 'Enabled', running: 'Running', next: 'Next run',
+  },
+}

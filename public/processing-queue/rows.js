@@ -5,15 +5,17 @@ function element(tag, className, text) {
   return node
 }
 
+export const jobTitle = (job, text) => job.packageName ?? job.assetName ?? job.libraryName ?? text[job.type]
+export const jobStatus = job => job.status === 'running' && job.cancelRequested ? 'cancelRequested' :
+  job.status === 'running' && job.pauseRequested ? 'pauseRequested' : job.status === 'failed' ? 'failedJob' : job.status
+
 export function jobRow(job, text, language) {
   const row = element('li', 'queue-row')
   row.dataset.id = job.id
   const header = element('div', 'queue-row-heading')
-  const title = job.packageName ?? job.assetName ?? job.libraryName ?? text[job.type]
+  const title = jobTitle(job, text)
   header.append(element('strong', '', title))
-  const status = job.status === 'running' && job.cancelRequested ? 'cancelRequested' :
-    job.status === 'running' && job.pauseRequested ? 'pauseRequested' : job.status === 'failed' ? 'failedJob' : job.status
-  header.append(element('span', 'queue-job-status', text[status]))
+  header.append(element('span', 'queue-job-status', text[jobStatus(job)]))
   row.append(header)
   const details = [text[job.type]]
   if (job.libraryName && job.libraryName !== title) details.push(job.libraryName)

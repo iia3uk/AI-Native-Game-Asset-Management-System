@@ -13,6 +13,7 @@
 - Schedule library workflows or run them after changes. Filter package imports by format, folder and size, and choose the conversion and preview actions. The shared processing queue tracks scans, imports and preview jobs, including paused and interrupted work.
 - Save engine and platform budgets in game projects, shortlist local matches and plan exports from named collections.
 - Configure AI providers, check the SQLite index, back it up and discover local editors and decoders from **Settings**.
+- Use **Overview** to open a connected library, inspect a recent job or follow an automation run from one screen.
 
 ## Windows distribution
 

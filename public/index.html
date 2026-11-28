@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/projects/projects.css">
   <link rel="stylesheet" href="/processing-queue/queue.css">
   <link rel="stylesheet" href="/system/system.css">
+  <link rel="stylesheet" href="/dashboard/dashboard.css">
   <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
   <script type="module" src="/app.js"></script>
 </head>
@@ -20,6 +21,7 @@
       <div><div class="brand-name">Asset Viewer</div><div class="brand-caption">Библиотека ассетов</div></div>
     </div>
     <nav class="topnav" aria-label="Разделы приложения">
+      <button id="overview-mode" class="tab-button" aria-haspopup="dialog">Обзор</button>
       <button id="fab-mode" class="tab-button" aria-pressed="true">Fab</button>
       <button id="open-folder" class="tab-button" aria-pressed="false">Локальные папки</button>
       <button id="index-mode" class="tab-button" aria-haspopup="dialog">Индекс</button>
@@ -607,6 +609,69 @@
       </form>
     </section>
   </dialog>
+  <dialog id="overview-dialog" class="folder-dialog overview-dialog" aria-labelledby="overview-heading">
+    <header class="index-header">
+      <h2 id="overview-heading" data-label="title">Обзор</h2>
+      <div class="overview-header-actions">
+        <label for="overview-language" data-label="language">Язык</label>
+        <select id="overview-language"><option value="ru">Русский</option><option value="en">English</option></select>
+        <button id="overview-refresh" class="control" type="button" data-label="refresh">Обновить</button>
+        <button id="overview-close" class="control" type="button" data-label="close">Закрыть</button>
+      </div>
+    </header>
+    <div class="overview-actions index-toolbar">
+      <button class="control primary-control" type="button" data-go="connect" data-label="connect">Подключить библиотеку</button>
+      <button class="control" type="button" data-go="importer" data-label="importer">Импорт UE / Unity</button>
+      <button class="control" type="button" data-go="search" data-label="search">Умный поиск</button>
+      <button class="control" type="button" data-go="duplicates" data-label="duplicates">Дубликаты</button>
+      <button class="control" type="button" data-go="projects" data-label="projects">Проекты</button>
+      <button class="control" type="button" data-go="demo" data-label="demo">Открыть демо</button>
+    </div>
+    <p id="overview-status" class="notice overview-status" role="status"></p>
+    <div id="overview-content" hidden>
+      <div class="overview-metrics">
+        <button class="overview-metric" type="button" data-go="library">
+          <span data-label="assets">Файлов в индексе</span><strong id="overview-asset-count"></strong>
+          <small id="overview-asset-types"></small>
+        </button>
+        <button class="overview-metric" type="button" data-go="active">
+          <span data-label="active">В очереди и работе</span><strong id="overview-job-active"></strong>
+        </button>
+        <button class="overview-metric" type="button" data-go="paused">
+          <span data-label="paused">Приостановлено</span><strong id="overview-job-paused"></strong>
+        </button>
+        <button class="overview-metric" type="button" data-go="failed">
+          <span data-label="failed">Заданий с ошибками</span><strong id="overview-job-failed"></strong>
+        </button>
+      </div>
+      <div class="overview-grid">
+        <section class="overview-panel" aria-labelledby="overview-library-heading">
+          <div class="overview-panel-header">
+            <h3 id="overview-library-heading" data-label="libraries">Библиотеки</h3>
+            <span id="overview-library-count"></span>
+          </div>
+          <p id="overview-empty-libraries" class="notice" data-label="noLibraries"></p>
+          <ul id="overview-libraries" class="overview-list"></ul>
+        </section>
+        <section class="overview-panel" aria-labelledby="overview-jobs-heading">
+          <div class="overview-panel-header">
+            <h3 id="overview-jobs-heading" data-label="jobs">Последние задания</h3>
+            <button class="control" type="button" data-go="queue" data-label="queue">Вся очередь</button>
+          </div>
+          <p id="overview-empty-jobs" class="notice" data-label="noJobs"></p>
+          <ul id="overview-jobs" class="overview-list"></ul>
+        </section>
+        <section class="overview-panel overview-panel-run" aria-labelledby="overview-automation-heading">
+          <div class="overview-panel-header">
+            <h3 id="overview-automation-heading" data-label="automation">Автоматизация</h3>
+          </div>
+          <p id="overview-automation-summary" class="notice"></p>
+          <p id="overview-empty-runs" class="notice" data-label="noRuns"></p>
+          <ul id="overview-runs" class="overview-list"></ul>
+        </section>
+      </div>
+    </div>
+  </dialog>
   <dialog id="queue-dialog" class="folder-dialog queue-dialog" aria-labelledby="queue-title">
     <div class="index-header">
       <h2 id="queue-title" data-label="title">Очередь обработки</h2>
@@ -634,6 +699,7 @@
         <select id="queue-language"><option value="ru">Русский</option><option value="en">English</option></select>
       </label>
       <button id="queue-refresh" class="control" type="button" data-label="refresh">Обновить</button>
+      <button id="queue-full" class="control" type="button" data-label="fullQueue" hidden>Показать всю очередь</button>
     </div>
     <p id="queue-status" class="notice" role="status"></p>
     <ul id="queue-jobs" class="queue-list"></ul>

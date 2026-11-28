@@ -29,23 +29,31 @@ try {
       const rescanning = performance.now()
       const second = await index.scan(id)
       const unchangedScanMs = Math.round(performance.now() - rescanning)
-      const measure = query => {
+      const measure = action => {
         const samples = []
         for (let iteration = 0; iteration < 100; iteration++) {
-          const asset = (iteration * 131) % size
           const before = performance.now()
-          const found = index.search({ ...query(asset), libraryId: id, limit: 25 })
+          action(iteration)
           samples.push(performance.now() - before)
-          if (!found.assets.some(row => row.name === 'bench-' + asset + '.obj')) throw new Error('Search missed the benchmark model.')
         }
         samples.sort((left, right) => left - right)
         return { p50: Number(samples[49].toFixed(3)), p95: Number(samples[94].toFixed(3)) }
       }
-      const textSearchMs = measure(asset => ({ q: 'bench-' + asset + '.obj' }))
-      const smartSearchMs = measure(asset => ({ q: 'найди модель bench ' + asset, mode: 'smart' }))
+      const search = query => measure(iteration => {
+        const asset = (iteration * 131) % size
+        const found = index.search({ ...query(asset), libraryId: id, limit: 25 })
+        if (!found.assets.some(row => row.name === 'bench-' + asset + '.obj')) throw new Error('Search missed the benchmark model.')
+      })
+      const textSearchMs = search(asset => ({ q: 'bench-' + asset + '.obj' }))
+      const smartSearchMs = search(asset => ({ q: 'найди модель bench ' + asset, mode: 'smart' }))
+      const expected = sizes.slice(0, run + 1).reduce((total, count) => total + count, 0)
+      const overviewMs = measure(() => {
+        const { counts } = index.overview()
+        if (counts.libraries !== run + 1 || counts.assets !== expected) throw new Error('Overview missed indexed files.')
+      })
       const [databaseFile, journal] = await Promise.all([stat(database), stat(database + '-wal')])
       console.log(JSON.stringify({ files: size, firstScanMs: Math.round(rescanning - started),
-        unchangedScanMs, textSearchMs, smartSearchMs, databaseBytes: databaseFile.size, walBytes: journal.size,
+        unchangedScanMs, textSearchMs, smartSearchMs, overviewMs, databaseBytes: databaseFile.size, walBytes: journal.size,
         hashed: first.hashed, reused: second.reused }))
     }
   } finally { await index.close() }

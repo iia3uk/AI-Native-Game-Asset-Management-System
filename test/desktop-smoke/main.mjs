@@ -10,6 +10,7 @@ import { verifyLocalAudio } from './local-audio.mjs'
 import { verifyEmbeddings } from './embeddings.mjs'
 import { verifyVision, verifyVisionAfterClear } from './vision.mjs'
 import { verifyProcessingQueue } from './processing-queue.mjs'
+import { verifyDashboard, verifyEmptyOverview } from './dashboard.mjs'
 import { verifySystemSettings } from './system.mjs'
 import { verifySimilarity } from './similarity.mjs'
 import { verifyAutomation } from './automation.mjs'
@@ -90,8 +91,12 @@ void launchSmoke().then(async ({ window, origin }) => {
     })()
   `), { header: '/brand/asset-viewer.png', tab: '/brand/asset-viewer.ico', sourceWidth: 128, displayWidth: 36 })
   assert.equal(await webContents.executeJavaScript("typeof window.assetViewerDesktop.chooseFolder"), 'function')
+  await verifyEmptyOverview(webContents, waitFor)
   await verifySkinning(webContents)
-  await webContents.executeJavaScript("document.querySelector('#demo-mode').click()")
+  await webContents.executeJavaScript(`
+    document.querySelector('#overview-mode').click()
+    document.querySelector('#overview-dialog [data-go=demo]').click()
+  `)
   await waitFor("document.querySelector('#animation-tools').hidden === false")
   await waitFor("document.querySelector('#model-stats').textContent.includes('252')")
   await waitFor("document.querySelectorAll('#pack-list img').length === 3")
@@ -314,6 +319,7 @@ void launchSmoke().then(async ({ window, origin }) => {
   if (player) await verifyUnityAudio(webContents, waitFor, player, { companion: true })
   if (pak) await verifyUnrealPak(webContents, waitFor, fixtures)
   if (ioStore) await verifyUnrealIoStore(webContents, waitFor, fixtures)
+  await verifyDashboard(webContents, waitFor, process.env.ASSET_VIEWER_SMOKE_DASHBOARD_SCREENSHOT)
   await verifyStartupWithoutInterface()
   assert.deepEqual(externalRequests, [])
   assert.equal(window.isVisible(), false)

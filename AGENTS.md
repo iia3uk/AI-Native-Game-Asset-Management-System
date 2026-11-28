@@ -15,6 +15,7 @@
 - Reuse scan, import and thumbnail jobs for automation. Commit run links with queued jobs and retain source verification on retries.
 - Apply the same package eligibility filters when dispatching work and linking existing watcher jobs. Keep active rule snapshots and account for companion bytes in package size conditions.
 - Keep the processing queue workspace on the existing durable job records and actions. Use a bounded summary for job lists and open individual manifests on demand.
+- Keep Overview on read-only index snapshots and route its actions to the existing workspaces. Use the same queue state predicates for overview counters and queue filters.
 - Keep AI endpoint preferences separate from launch credentials. A launch configuration takes precedence as a group. Bind remote browser confirmation to the effective provider and selected data scope.
 - Keep database diagnostics available when normal index startup fails. Run integrity checks with a read-only worker and place user-requested backups in the existing application backup directory.
 - Apply project library scopes to recommendations, collections and export plans. Intersect them with MCP permissions and keep project write operations local.

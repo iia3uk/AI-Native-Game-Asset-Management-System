@@ -19,6 +19,7 @@ const queueStates = new Map([
   ['failed', "status IN ('failed', 'interrupted')"],
   ['finished', "status IN ('completed', 'cancelled')"],
 ])
+const jobIdPattern = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/
 const queueFields = `id, library_id AS libraryId, type, status, created_at AS createdAt, attempts, progress, trigger,
   substr(error, 1, 500) AS error, pause_requested AS pauseRequested, cancel_requested AS cancelRequested, package_path AS packagePath,
   asset_id AS assetId, (SELECT name FROM assets WHERE id = processing_jobs.asset_id) AS assetName,
@@ -85,18 +86,24 @@ export class ProcessingJobs {
       .all(...args, limit, offset).map(shape)
   }
 
-  queuePage({ type, state, limit, offset }) {
+  queueCounts() {
+    const fields = [...queueStates].map(([name, predicate]) => 'count(CASE WHEN ' + predicate + ' THEN 1 END) AS ' + name)
+    return this.#db.prepare('SELECT ' + fields.join(', ') + ' FROM processing_jobs').get()
+  }
+
+  queuePage({ type, state, jobId, limit, offset }) {
     const stateFilter = state ? queueStates.get(state) : null
     if ((state && !stateFilter) || (type && !['scan', 'thumbnail', 'package-import'].includes(type)) ||
+        (jobId && (typeof jobId !== 'string' || !jobIdPattern.test(jobId))) ||
         !Number.isSafeInteger(limit) || limit < 1 || limit > 50 ||
         !Number.isSafeInteger(offset) || offset < 0 || offset > 1_000_000) {
       throw new IndexInputError('Недопустимые параметры очереди.')
     }
-    const conditions = [type && 'type = ?', stateFilter && '(' + stateFilter + ')'].filter(Boolean)
+    const conditions = [type && 'type = ?', jobId && 'id = ?', stateFilter && '(' + stateFilter + ')'].filter(Boolean)
     const where = conditions.length ? 'WHERE ' + conditions.join(' AND ') : ''
     const rows = this.#db.prepare(`SELECT ${queueFields} FROM processing_jobs ${where}
       ORDER BY (status = 'running' OR (status = 'pending' AND pause_requested = 0)) DESC,
-      created_at DESC, rowid DESC LIMIT ? OFFSET ?`).all(...(type ? [type] : []), limit + 1, offset)
+      created_at DESC, rowid DESC LIMIT ? OFFSET ?`).all(...[type, jobId].filter(Boolean), limit + 1, offset)
     return { jobs: rows.slice(0, limit).map(shape), nextOffset: rows.length > limit ? offset + limit : null }
   }
 

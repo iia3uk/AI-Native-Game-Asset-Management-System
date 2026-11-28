@@ -14,6 +14,7 @@ export function mountProcessingQueue({ json, post, openAsset }) {
   const status = $('status')
   let text = labels.ru
   let jobs = []
+  let jobId
   let offset = 0
   let nextOffset = null
   let timer
@@ -43,6 +44,7 @@ export function mountProcessingQueue({ json, post, openAsset }) {
     const request = ++version
     if (showLoading) status.textContent = text.loading
     const params = new URLSearchParams({ type: type.value, state: state.value, limit: pageSize, offset })
+    if (jobId) params.set('job', jobId)
     try {
       const page = await json(endpoint + '?' + params)
       if (request !== version || !dialog.open) return
@@ -65,6 +67,12 @@ export function mountProcessingQueue({ json, post, openAsset }) {
     void refresh({ showLoading: true })
   }
 
+  function clearJobFocus() {
+    jobId = null
+    $('full').hidden = true
+    reset()
+  }
+
   function translate() {
     text = labels[language.value]
     dialog.lang = language.value
@@ -72,18 +80,24 @@ export function mountProcessingQueue({ json, post, openAsset }) {
     paint()
   }
 
-  $('mode').addEventListener('click', () => {
-    dialog.showModal()
+  function open({ type: jobType, state: jobState, job } = {}) {
+    jobId = job
+    if (jobType !== undefined || jobId) type.value = jobType ?? ''
+    if (jobState !== undefined || jobId) state.value = jobState ?? ''
+    $('full').hidden = !jobId
+    if (!dialog.open) dialog.showModal()
     reset()
-  })
+  }
+  $('mode').addEventListener('click', () => open())
   $('close').addEventListener('click', () => dialog.close())
   dialog.addEventListener('close', () => {
     if (dialog.open) return
     version++
     clearTimeout(timer)
   })
-  type.addEventListener('change', reset)
-  state.addEventListener('change', reset)
+  type.addEventListener('change', clearJobFocus)
+  state.addEventListener('change', clearJobFocus)
+  $('full').addEventListener('click', clearJobFocus)
   language.addEventListener('change', translate)
   $('refresh').addEventListener('click', () => void refresh())
   $('previous').addEventListener('click', () => {
@@ -121,4 +135,5 @@ export function mountProcessingQueue({ json, post, openAsset }) {
     }
     await refresh({ message })
   })
+  return { open }
 }

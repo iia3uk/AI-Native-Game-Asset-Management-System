@@ -130,8 +130,9 @@ export function indexRoutes({ paths, ignoredWatchPaths = [], exportProtectedRoot
         }
       }
       if (method === 'GET' && resource === 'libraries' && !id) return json(response, 200, { libraries: index.libraries() })
+      if (method === 'GET' && resource === 'overview' && !id && !action) return json(response, 200, index.overview())
       if (method === 'GET' && resource === 'queue' && !id && !action) {
-        return json(response, 200, index.jobs.queuePage({ type: params.get('type'), state: params.get('state'),
+        return json(response, 200, index.jobs.queuePage({ type: params.get('type'), state: params.get('state'), jobId: params.get('job'),
           limit: Number(params.get('limit') ?? 25), offset: Number(params.get('offset') ?? 0) }))
       }
       if (method === 'POST' && resource === 'libraries' && !id) {

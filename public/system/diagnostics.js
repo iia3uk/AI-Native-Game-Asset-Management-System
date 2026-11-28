@@ -1,3 +1,5 @@
+import { byteSize } from '../shared/byte-size.js'
+
 export function mountDiagnostics(panel, { json, post, text, language }) {
   const values = panel.querySelector('dl')
   const status = panel.querySelector('[role=status]')
@@ -13,13 +15,7 @@ export function mountDiagnostics(panel, { json, post, text, language }) {
 
   function render() {
     const labels = text()
-    const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB']
-    const numbers = new Intl.NumberFormat(language(), { maximumFractionDigits: 1 })
-    const bytes = value => {
-      if (value == null) return labels.unavailable
-      const unit = value > 0 ? Math.min(units.length - 1, Math.floor(Math.log2(value) / 10)) : 0
-      return numbers.format(value / 1024 ** unit) + ' ' + units[unit]
-    }
+    const bytes = value => value == null ? labels.unavailable : byteSize(value, language())
     values.replaceChildren()
     if (snapshot) {
       const { runtime, paths, index, diskBytes, thumbnails, decoders, startupLog } = snapshot

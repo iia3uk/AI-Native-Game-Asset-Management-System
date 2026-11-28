@@ -1,11 +1,7 @@
 import { automationForm } from './automation/form.js'
+import { phaseLabels } from './automation/labels.js'
 
 const endpoint = '/api/index/automation'
-const phases = {
-  scan: 'Сканирование', import: 'Импорт пакетов', preview: 'Индексация результатов и миниатюры',
-  report: 'Подготовка отчёта', complete: 'Завершено', partial: 'Завершено с ошибками',
-  failed: 'Ошибка', cancelled: 'Остановлено',
-}
 const triggers = { initial: 'Первый запуск', change: 'Изменение файлов', interval: 'По расписанию', manual: 'Вручную' }
 const jobTypes = { scan: 'Индексация', 'package-import': 'Импорт', thumbnail: 'Миниатюра' }
 const jobStatuses = {
@@ -36,6 +32,7 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
   let dirty = false
   let draftRevision = 0
   let followLatest = true
+  let requestedRun
   const visible = () => dialog.open && panel.open
   const currentRun = () => state?.runs.find(run => run.id === $('runs').value)
 
@@ -49,7 +46,7 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
     $('cancel').hidden = !run || !!run.finishedAt
     $('retry').hidden = !run || !['partial', 'failed'].includes(run.phase)
     $('cancel').disabled = $('retry').disabled = busy
-    $('progress').textContent = run ? [phases[run.phase], run.error].filter(Boolean).join(' · ') : ''
+    $('progress').textContent = run ? [phaseLabels.ru[run.phase], run.error].filter(Boolean).join(' · ') : ''
     const report = run?.report
     fill($('report'), report ? [
       'Файлов в исходной библиотеке: ' + fmt.format(report.scan.assets),
@@ -72,7 +69,13 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
     const prior = select.value
     select.replaceChildren(...state.runs.map(run =>
       new Option(date.format(new Date(run.startedAt)) + ' · ' + triggers[run.trigger], run.id)))
-    if (!followLatest && state.runs.some(run => run.id === prior)) select.value = prior
+    if (requestedRun && state.runs.some(run => run.id === requestedRun)) {
+      select.value = requestedRun
+      followLatest = requestedRun === state.runs[0]?.id
+      requestedRun = null
+    } else if (!followLatest && state.runs.some(run => run.id === prior)) {
+      select.value = prior
+    }
     $('start').disabled = busy || dirty || !state.revision || state.runs.some(run => !run.finishedAt)
     form.querySelector('button[type="submit"]').disabled = busy
     $('status').textContent = state.nextAt ? 'Следующий запуск · ' + date.format(new Date(state.nextAt)) : ''
@@ -181,5 +184,11 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
     if (visible()) void refresh()
   }
   panel.addEventListener('toggle', () => panel.open ? sync() : stop())
-  return { sync, stop }
+  return { sync, stop, focus(runId) {
+    requestedRun = runId
+    if (state) {
+      paint()
+      void loadJobs()
+    }
+  } }
 }

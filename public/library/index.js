@@ -323,13 +323,30 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
     showJob(jobs[0])
   }
 
-  function openIndex() {
+  function openIndex({ section, libraryId, runId } = {}) {
     if (dialog.open) return
     const root = currentFolder()
     if (root && !$('root').value) $('root').value = root
     dialog.showModal()
     void packages.refresh()
-    return run(async () => { await refreshLibraries(); await search(); await refreshJob() })
+    return run(async () => {
+      await refreshLibraries(libraryId ?? selection.value)
+      if (libraryId !== undefined || section === 'search') query.value = $('kind').value = ''
+      if (section === 'search') searchMode.value = 'smart'
+      await search()
+      await refreshJob()
+      if (!dialog.open) return
+      if (section === 'connect') $('root').focus()
+      if (section === 'search') query.focus()
+      const panels = { importer: 'package-importer', duplicates: 'index-duplicates', automation: 'index-automation' }
+      if (panels[section]) {
+        const panel = document.getElementById(panels[section])
+        panel.open = true
+        if (section === 'automation') automation.focus(runId)
+        panel.querySelector('summary').focus()
+        panel.scrollIntoView({ block: 'start' })
+      }
+    })
   }
   $('mode').addEventListener('click', openIndex)
   $('close').addEventListener('click', () => dialog.close())
@@ -431,6 +448,7 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
     await openPreview(preview)
   }))
   return {
+    open: openIndex,
     async inspect(id) {
       await openIndex()
       await selectIndexed(id)
