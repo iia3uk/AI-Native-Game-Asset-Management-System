@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { AssetIndex } from '../core/index/asset-index.mjs'
 import { assetGroup } from '../core/catalog/relations/asset-group.mjs'
+import { relationTree } from '../public/library/relations/graph.js'
 import { fixtureTexture } from './fixtures/unitypackage.mjs'
 import { startServer, testDirectory } from './server-fixture.mjs'
 
@@ -40,6 +41,11 @@ test('logical catalog follows exact library paths, opens indexed dependents and 
     textureId = bark.assetId
     assert.equal(index.asset(bark.assetId).libraryId, selected.id)
     assert.equal(bark.via, 'paint/Oak.mtl')
+    assert.deepEqual(group.edges, [
+      { from: 'Oak.obj', to: 'paint/Oak.mtl', evidence: 'file-reference' },
+      { from: 'paint/Oak.mtl', to: 'paint/bark.png', evidence: 'file-reference' },
+      { from: 'paint/Oak.mtl', to: 'paint/missing.png', evidence: 'file-reference' },
+    ])
     assert.equal(group.asset.root, undefined)
     assert.equal(await assetGroup(index, primary.id, { importDirectory: imports, libraryIds: [unrelated.id] }), undefined)
   } finally { await index.close() }
@@ -65,4 +71,20 @@ test('logical catalog follows exact library paths, opens indexed dependents and 
     await writeFile(join(library, 'Oak.obj'), mesh + '# changed\n')
     assert.equal((await server.request(assetRoute + '/related')).status, 409)
   } finally { await server.close() }
+})
+
+test('dependency tree keeps shared and cyclic links visible without expanding a node twice', () => {
+  const paths = ['model', 'materialA', 'materialB', 'texture', 'variant', 'buffer']
+  const [asset, ...members] = paths.map(path => ({ path }))
+  const edges = [
+    ['model', 'materialA'], ['model', 'materialB'], ['materialA', 'texture'],
+    ['materialB', 'texture'], ['materialB', 'model'], ['variant', 'buffer'], ['unknown', 'variant'],
+  ].map(([from, to]) => ({ from, to, evidence: 'package-link' }))
+  const { primary, other } = relationTree({ asset, members, edges })
+  const [first, second] = primary.children
+  assert.equal(first.children[0].item.path, 'texture')
+  assert.equal(first.children[0].shared, false)
+  assert.deepEqual(second.children.map(child => [child.item.path, child.shared, child.children.length]),
+    [['texture', true, 0], ['model', true, 0]])
+  assert.deepEqual(other.map(branch => [branch.item.path, branch.children[0].item.path]), [['variant', 'buffer']])
 })

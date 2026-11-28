@@ -1,0 +1,64 @@
+.relation-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+.relation-tools button { text-align: left; overflow-wrap: anywhere; }
+.relation-tools select { width: auto; margin-inline-start: auto; }
+.index-relations [role="status"]:empty { display: none; }
+.relation-graph {
+  max-height: 25rem;
+  overflow: auto;
+  padding: 12px;
+  margin-block: 8px;
+  background: #121914;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.relation-branches { padding: 0; margin: 0; list-style: none; min-width: 10rem; }
+.relation-branches .relation-branches {
+  margin-inline-start: 12px;
+  padding-inline-start: 20px;
+}
+.relation-branches .relation-branches > li { position: relative; padding-top: 7px; }
+.relation-branches .relation-branches > li::before,
+.relation-branches .relation-branches > li::after {
+  position: absolute;
+  content: "";
+  pointer-events: none;
+  inset-inline-start: -20px;
+  top: 0;
+}
+.relation-branches .relation-branches > li::before { height: 100%; border-inline-start: 1px solid #536953; }
+.relation-branches .relation-branches > li:last-child::before { height: 24px; }
+.relation-branches .relation-branches > li::after { top: 24px; width: 20px; border-top: 1px solid #536953; }
+.relation-node {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-height: 36px;
+  padding: 3px 8px;
+  margin-block-end: 3px;
+  color: var(--text);
+  background: #1a251c;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.relation-role, .relation-state, .relation-shared { color: var(--muted); font-size: 12px; }
+.relation-role[data-role="current"] { color: var(--accent); }
+.relation-role[data-role="material"] { color: #f0c899; }
+.relation-role[data-role="texture"] { color: #9ad7d8; }
+.relation-state { color: #edcb98; }
+.relation-file { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+button.relation-file {
+  padding: 2px 0;
+  text-align: left;
+  color: var(--accent);
+  background: transparent;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.relation-graph > .notice { margin-block: 12px 6px; }
+.relation-notes { margin-block: 8px; }
+.relation-notes ul { margin-block: 4px 8px; }
+.relation-document { margin-top: 8px; }
+.relation-document .index-toolbar { justify-content: space-between; }
+.relation-document pre { max-height: 18rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }

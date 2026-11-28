@@ -3,7 +3,7 @@ import { mountIndexThumbnail } from './index-thumbnail.js'
 import { mountPackageImporter } from '../package-importer/index.js'
 import { mountPackageWatch } from './package-watch.js'
 import { renderClassification } from './classification.js'
-import { mountAssetRelations } from './asset-relations.js'
+import { mountAssetRelations } from './relations/index.js'
 import { mountSemanticSearch } from './semantic-search.js'
 import { mountAssetSimilarity } from './asset-similarity.js'
 import { mountPreviewIntelligence } from './preview-intelligence.js'
@@ -201,7 +201,7 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
     thumbnail.select(record)
     similar.select(record)
     vision.select(record)
-    relations.select(record?.id)
+    relations.select(record)
     renderClassification($('classification'), record?.classification)
     if (!record) return
     $('name').textContent = record.name
@@ -379,6 +379,7 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
     automation.stop()
     thumbnail.select(null)
     vision.select(null)
+    relations.select(null)
     batch.reset()
   })
   if (window.assetViewerDesktop) {

@@ -82,7 +82,9 @@ Use **Инструменты движков** in the same dialog to list detecte
 
 ### Inspect the parts of an asset
 
-Select an indexed file and expand **Состав ассета**. A local OBJ can link to its MTL and that material's textures. A managed Unity or Unreal import can also link to material descriptions, skeletons, animation files, LOD variants and collisions recorded by the importer. Select a named file to open its card. Verified JSON descriptions open inside the same panel. If a file has changed, rescan the library to refresh its references.
+Select an indexed file and expand **Состав ассета**. Follow the branches from a local OBJ to its MTL and the textures that material references. Managed Unity and Unreal imports show the links their import reports recorded. Files such as LOD variants can appear in a separate list under the graph. Missing and changed files show their status on the branch.
+
+Select an underlined file name to open its indexed card or a verified JSON description. Use **Назад к…** to return to the previous card. Choose **English** to translate the graph labels. If a file has changed, rescan the library to refresh its references.
 
 Use `asset-viewer related <asset-id> --json` to read the group. The response includes the primary model ID when several model files belong to the same manifest entry. For package files, the recorded import job ID and asset position identify the existing selective export option.
 

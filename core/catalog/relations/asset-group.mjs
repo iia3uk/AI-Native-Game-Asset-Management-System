@@ -4,6 +4,7 @@ import { readVerifiedFile } from '../../files/read-verified.mjs'
 import { IndexConflictError } from '../../index/index-errors.mjs'
 import { sharedDirectoryAvailable } from '../../packages/storage/shared.mjs'
 import { packageGroup } from './package-graph.mjs'
+import { groupEdges } from './group-edges.mjs'
 
 const reportDocumentBytes = 1024 ** 2
 const partLimit = 128
@@ -12,6 +13,7 @@ const unavailable = () => new IndexConflictError('Состав ассета из
 
 function fromAnalysis(analysis, root) {
   const items = new Map()
+  const references = []
   const issues = []
   const embedded = new Map()
   for (const dependency of analysis.dependencies) {
@@ -19,6 +21,7 @@ function fromAnalysis(analysis, root) {
     if (dependency.status === 'embedded') {
       embedded.set(role, (embedded.get(role) ?? 0) + 1)
     } else if (dependency.path && dependency.path !== root.path) {
+      references.push({ path: dependency.path, via: dependency.via })
       const key = pathKey(dependency.path)
       if (items.has(key)) continue
       items.set(key, { path: dependency.path, libraryPath: dependency.path, role, evidence: 'file-reference',
@@ -32,7 +35,7 @@ function fromAnalysis(analysis, root) {
   for (const [role, count] of [['skeleton', analysis.metrics.skins], ['animation', analysis.metrics.animations]]) {
     if (count > 0) embedded.set(role, count)
   }
-  return { items, issues, embedded: [...embedded].map(([role, count]) => ({ role, count })) }
+  return { items, references, issues, embedded: [...embedded].map(([role, count]) => ({ role, count })) }
 }
 
 async function memberState(file, indexed, asset, directory) {
@@ -73,7 +76,7 @@ async function resolveGroup(index, id, { importDirectory, libraryIds }) {
   if (!indexedSource || file.info.size !== indexedSource.size || file.info.mtimeMs !== indexedSource.mtime ||
       file.info.ctimeMs !== indexedSource.ctime) throw unavailable()
   const pkg = await packageGroup(index, asset, importDirectory)
-  const { items, issues, embedded } = fromAnalysis(analysis, asset)
+  const { items, references, issues, embedded } = fromAnalysis(analysis, asset)
   for (const file of pkg.members ?? []) items.set(pathKey(file.libraryPath ?? file.path), file)
   const inputs = [...items.values()].slice(0, partLimit)
   const lookup = new Map(index.assetPaths(asset.libraryId, inputs.map(item => item.libraryPath).filter(Boolean))
@@ -97,10 +100,12 @@ async function resolveGroup(index, id, { importDirectory, libraryIds }) {
   }
   stillVisible(index, asset)
   const primary = pkg.origin && canonicalMember(members)
+  const parts = members.filter(member => member.assetId !== asset.id)
+  const { edges, truncated } = groupEdges(asset, parts, references, pkg.edges)
   const group = { asset: publicAsset(asset), primaryId: primary?.assetId ?? asset.id,
-    members: members.filter(member => member.assetId !== asset.id), embedded, issues: [...issues, ...(pkg.issues ?? [])],
+    members: parts, edges, embedded, issues: [...issues, ...(pkg.issues ?? [])],
     packageStatus: pkg.status, ...(pkg.origin && { origin: pkg.origin }),
-    truncated: Boolean(pkg.truncated || analysis.dependenciesTruncated || inputs.length < items.size) }
+    truncated: Boolean(truncated || pkg.truncated || analysis.dependenciesTruncated || inputs.length < items.size) }
   return { asset, group, documents, directory: pkg.directory }
 }
 

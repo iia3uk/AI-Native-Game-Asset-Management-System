@@ -16,6 +16,7 @@ import { verifySimilarity } from './similarity.mjs'
 import { verifyAutomation } from './automation.mjs'
 import { verifyGameProjects } from './projects.mjs'
 import { verifyBatchAssets } from './batch-assets.mjs'
+import { verifyDependencyGraph } from './relations.mjs'
 import { verifyUnrealLocalMaterials } from './unreal-local-materials.mjs'
 import { verifyPackageExport } from './package-export.mjs'
 import { verifyPackageCleanup } from './package-cleanup.mjs'
@@ -203,24 +204,7 @@ void launchSmoke().then(async ({ window, origin }) => {
   assert.equal(await webContents.executeJavaScript("document.querySelector('#index-analysis').open"), true)
   await webContents.executeJavaScript("document.querySelector('#index-watch').click()")
   await waitFor("document.querySelector('#index-watch').getAttribute('aria-pressed') === 'false'")
-  await webContents.executeJavaScript(`
-    Array.from(document.querySelectorAll('#index-results button'))
-      .find(button => button.textContent.startsWith('pennant.obj')).click()
-  `)
-  await waitFor("document.querySelector('#index-name').textContent === 'pennant.obj' && !document.querySelector('#index-preview').disabled")
-  await webContents.executeJavaScript("document.querySelector('#index-relations summary').click()")
-  await waitFor("Array.from(document.querySelectorAll('#index-relations button')).some(button => button.textContent === 'pennant.svg')")
-  const relationsScreenshot = process.env.ASSET_VIEWER_SMOKE_RELATIONS_SCREENSHOT
-  if (relationsScreenshot) {
-    await mkdir(dirname(relationsScreenshot), { recursive: true })
-    await webContents.executeJavaScript("document.querySelector('#index-relations').scrollIntoView({ block: 'center' })")
-    await webContents.executeJavaScript('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
-    await writeFile(relationsScreenshot, (await webContents.capturePage(undefined, { stayHidden: true })).toPNG())
-  }
-  await webContents.executeJavaScript(`
-    Array.from(document.querySelectorAll('#index-relations button')).find(button => button.textContent === 'pennant.svg').click()
-  `)
-  await waitFor("document.querySelector('#index-name').textContent === 'pennant.svg' && !document.querySelector('#index-preview').disabled")
+  await verifyDependencyGraph(webContents, waitFor, process.env.ASSET_VIEWER_SMOKE_RELATIONS_SCREENSHOT)
   const cabin = await readFile(join(fixtures, 'Architecture', 'woodland-cabin.glb'))
   const packagePath = await writeUnityFixture(join(process.env.ASSET_VIEWER_DATA_DIR, 'Smoke.unitypackage'),
     unityFixtureEntries(unityEntries('7'.repeat(32), 'Assets/Imported/smoke-cabin.glb', cabin)))

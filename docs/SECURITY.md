@@ -24,6 +24,8 @@ Index checks run in a read-only SQLite connection on a local worker and report f
 
 Asset groups follow exact references inside the selected library. Package relationships require a completed import associated with the library and a matching artifact fingerprint. When the manifest records a dependency report hash, the catalog checks it before using those links. The read-only groups cap report sizes and traversal. Related JSON is limited to named report artifacts in the requested group and is rehashed before being returned. Absolute local paths remain outside the group response.
 
+Dependency edges reference only the selected asset or returned members of its group. The renderer inserts labels as text and opens indexed IDs or verified description keys through the existing endpoints.
+
 The background thumbnail renderer receives only a verified indexed source and its in-library geometry buffers. It strips texture fetches and other URI-bearing fields before passing glTF geometry to the loader. Byte, geometry and render limits apply in a terminable worker. The HTTP image route derives the cache entry from the asset ID and current source version. The MCP tool checks library scope and returns cached PNG data without exposing local cache paths.
 
 Similarity fingerprints are computed locally from the verified thumbnail inputs. PNG previews use the bounded PNG reader in the same worker. The publication lease covers the fingerprint write and the cache rename. Parallel library scans can invalidate records through their saved source and buffer hashes. Duplicate and similarity responses show links for inspection. The scoped MCP tool can read results without scheduling work.

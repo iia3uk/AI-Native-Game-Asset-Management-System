@@ -187,11 +187,6 @@ textarea { resize: vertical; min-height: 60px; padding: 7px 8px; font-size: 13px
 .index-classification { margin-block: 8px; color: var(--muted); }
 .index-classification p { margin: 0 0 6px; }
 .index-classification ul { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; padding: 0; list-style: none; }
-.index-relations li { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-block: 4px; }
-.index-relations li small { color: var(--muted); }
-.index-relations li .control { max-width: 100%; overflow-wrap: anywhere; }
-.index-relations li span { overflow-wrap: anywhere; }
-.index-relations pre { max-height: 18rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .index-toolbar { margin-top: 8px; }
 .index-toolbar #index-count { margin-inline-start: auto; }
 .index-results { display: grid; gap: 4px; max-height: 260px; padding: 0; margin: 8px 0 0; overflow: auto; list-style: none; }

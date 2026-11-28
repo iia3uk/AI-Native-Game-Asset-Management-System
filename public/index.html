@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/system/system.css">
   <link rel="stylesheet" href="/dashboard/dashboard.css">
   <link rel="stylesheet" href="/library/batch/batch.css">
+  <link rel="stylesheet" href="/library/relations/relations.css">
   <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
   <script type="module" src="/app.js"></script>
 </head>
@@ -573,9 +574,17 @@
       <dl id="index-file-info"></dl>
       <details id="index-relations" class="index-analysis index-relations" hidden>
         <summary>Состав ассета</summary>
+        <div class="relation-tools">
+          <button class="control" type="button" data-back hidden></button>
+          <select aria-label="Язык схемы"><option value="ru">Русский</option><option value="en">English</option></select>
+        </div>
         <p class="notice" role="status"></p>
-        <ul></ul>
-        <pre tabindex="0" hidden></pre>
+        <div class="relation-graph" role="group" tabindex="0" data-graph hidden></div>
+        <div class="relation-notes" data-notes hidden></div>
+        <div class="relation-document" data-document hidden>
+          <div class="index-toolbar"><strong></strong><button class="control" type="button">Закрыть описание</button></div>
+          <pre tabindex="0"></pre>
+        </div>
       </details>
       <div id="index-thumbnail" class="index-thumbnail" hidden>
         <img id="index-thumbnail-image" width="112" height="112" alt="Миниатюра ассета" hidden>

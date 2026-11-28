@@ -79,7 +79,10 @@ export async function verifyStandardDetail(root, source, query) {
   assert.equal(material.status, 'document')
   const details = await query('related', indexed.id, '--document', material.document)
   assert.equal(details.data.shaderName, 'Standard')
-  assert.ok(related.members.some(item => item.role === 'texture' && item.name.includes('StandardDetailColor') && item.assetId))
+  const colorPart = related.members.find(item => item.role === 'texture' && item.name.includes('StandardDetailColor') && item.assetId)
+  assert.ok(colorPart)
+  assert.ok(related.edges.some(edge => edge.from === indexed.path && edge.to === material.path && edge.evidence === 'package-link'))
+  assert.ok(related.edges.some(edge => edge.from === material.path && edge.to === colorPart.path && edge.evidence === 'package-link'))
   const destination = join(root, 'export')
   await mkdir(destination)
   const args = ['package-export', job.id, destination, '--asset', String(manifest.assets.indexOf(mesh))]

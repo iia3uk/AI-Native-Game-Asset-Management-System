@@ -50,7 +50,7 @@ The server binds to IPv4 loopback. Browser writes require the current origin and
 | GET | `/api/index/assets/:id` | Returns `asset`, the latest 100 `versions` and `analysis`. Optional `profile` adds a `validation` report |
 | POST | `/api/index/assets/:id` | Partial update of `category`, `tags`, `note`, `review` or `license` |
 | POST | `/api/index/assets/:id/open` | Returns the legacy viewer folder session, group and file identity |
-| GET | `/api/index/assets/:id/related` | Returns the primary model ID, indexed members, embedded features and missing links. Members of a managed import also include package evidence |
+| GET | `/api/index/assets/:id/related` | Returns the primary model ID, indexed members, embedded features and missing links. Each entry in `edges` contains `from` and `to` paths present in the selected asset or members and `evidence` of `file-reference` or `package-link`. Up to 256 edges are returned |
 | GET | `/api/index/assets/:id/related-document?path=<member>` | Returns a hash-verified JSON description belonging to this group. Use the member's `document` value |
 | GET | `/api/index/assets/:id/thumbnail` | Thumbnail status, active or recent job when applicable, or PNG URL and byte size when available. Use `verified=1` to require the publication digest |
 | POST | `/api/index/assets/:id/thumbnail` | Empty object. Queues generation if applicable. Use `verified=1` to rebuild a missing or invalid publication digest. Returns 202 with the new or active job, or 200 with the current thumbnail status |

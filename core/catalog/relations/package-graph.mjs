@@ -4,6 +4,7 @@ import { inside, pathKey, portablePath } from '../../files/asset-files.mjs'
 import { packageArtifactPaths, recordedArtifact } from '../../packages/artifact-files.mjs'
 import { packageRelationships } from '../../packages/export/dependencies.mjs'
 import { readPackageDocument, readPackageResult } from '../../packages/manifest-page.mjs'
+import { groupEdgeLimit, packageEdges } from './group-edges.mjs'
 
 const reportLimit = 16 * 1024 ** 2
 const linkLimit = 100_000
@@ -62,12 +63,17 @@ function matchAsset(assets, selected, prefix) {
   return chosen
 }
 
-function traverse(root, links, prefix) {
+function traverse(asset, root, links, prefix) {
   const members = new Map()
   const issues = new Map()
   const seen = new Map([[root, null]])
+  const rows = new Map()
+  const references = new Map()
+  let edgeCount = 0
   let truncated = false
   for (const [row, expectedRole] of seen) {
+    const files = []
+    rows.set(row, { files, role: expectedRole })
     for (const file of listArtifacts(row, prefix)) {
       const role = roleFor(file, row, expectedRole)
       if (!role) continue
@@ -84,6 +90,7 @@ function traverse(root, links, prefix) {
         members.set(key, { ...file, role, ext, evidence: row === root ? 'package-output' : 'package-link',
           document: ext === 'json' && documentRole.has(role) })
       }
+      if (!members.get(key).conflict) files.push(members.get(key))
     }
     for (const { target, info } of links.get(row) ?? []) {
       const role = relatedRoles.get(info.type) ?? (!info.type && info.fileID !== undefined ?
@@ -91,12 +98,21 @@ function traverse(root, links, prefix) {
           : 'dependency' : null)
       if (!role || info.status === 'builtin') continue
       if (target && resolved.has(info.status)) {
-        if (seen.has(target)) continue
-        if (seen.size >= groupLimit) {
-          truncated = true
-          break
+        if (!seen.has(target)) {
+          if (seen.size >= groupLimit) {
+            truncated = true
+            break
+          }
+          seen.set(target, role)
         }
-        seen.set(target, role)
+        if (target !== row && !references.get(row)?.has(target)) {
+          if (edgeCount >= groupEdgeLimit) truncated = true
+          else {
+            if (!references.has(row)) references.set(row, new Set())
+            references.get(row).add(target)
+            edgeCount++
+          }
+        }
       } else {
         const status = unknown.has(info.status) ? info.status : 'missing'
         const key = role + ':' + status
@@ -106,7 +122,8 @@ function traverse(root, links, prefix) {
       }
     }
   }
-  return { members: [...members.values()], issues: [...issues.values()], truncated }
+  return { members: [...members.values()], issues: [...issues.values()],
+    edges: packageEdges(root, asset, rows, references), truncated }
 }
 
 export async function packageGroup(index, asset, importDirectory) {
@@ -133,7 +150,7 @@ export async function packageGroup(index, asset, importDirectory) {
   const usable = validHash && Array.isArray(list) && list.length <= linkLimit &&
     list.every(row => row && typeof row === 'object' && !Array.isArray(row))
   const links = usable ? packageRelationships(managed.assets, dependencies.data, managed.archive) : new Map()
-  const graph = traverse(chosen.row, links, prefix)
+  const graph = traverse(asset, chosen.row, links, prefix)
   const missingLods = Array.isArray(chosen.row.missingLods) ? [...new Set(chosen.row.missingLods.filter(lod =>
     Number.isInteger(lod) && lod >= 0 && lod < 256))] : []
   if (missingLods.length) graph.issues.push({ role: 'model', status: 'missing', count: missingLods.length, lods: missingLods })
