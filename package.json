@@ -24,6 +24,7 @@
     "cli": "node scripts/asset-viewer.mjs",
     "check": "node scripts/check-syntax.mjs",
     "test": "node --test test/*.test.mjs",
+    "test:decoders": "node test/decoder-ci/run.mjs",
     "benchmark": "node scripts/benchmark-index.mjs"
   },
   "dependencies": {

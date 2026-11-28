@@ -27,6 +27,36 @@ jobs:
       - run: npm run check
       - run: npm test
 
+  decoders:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          dotnet-version: '10.0.x'
+      - run: npm ci
+      - run: npm run build:unity-bundle
+      - run: npm run build:cue4parse
+      - name: Run independent decoder tests
+        shell: pwsh
+        run: |
+          node test/decoder-ci/run.mjs > decoder-tests.tap
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: decoder-tests-${{ matrix.os }}
+          path: decoder-tests.tap
+          if-no-files-found: ignore
+
   windows-package:
     if: github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
@@ -41,7 +71,7 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - run: npm run build:windows
-      - run: node --test test/packaged-smoke/unreal-pak.mjs test/packaged-smoke/unreal-iostore.mjs
+      - run: node --test test/packaged-smoke/unity-bundle.mjs test/packaged-smoke/unreal-pak.mjs test/packaged-smoke/unreal-iostore.mjs
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: asset-viewer-windows-x64

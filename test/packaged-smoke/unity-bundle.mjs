@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
+import { copyFile, readFile } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
+import { test } from 'node:test'
+import { promisify } from 'node:util'
+import { testDirectory } from '../server-fixture.mjs'
+import { readTexture } from '../unity-bundle/png.mjs'
+
+const execute = promisify(execFile)
+const release = resolve(process.env.ASSET_VIEWER_TEST_PACKAGED_DIR || 'release/win-unpacked')
+const executable = join(release, 'Asset Viewer.exe')
+const cli = join(release, 'resources', 'app.asar', 'scripts', 'asset-viewer.mjs')
+
+test('the packaged Windows application uses its bundled Unity decoder to index a native bundle', { timeout: 30_000 }, async t => {
+  const root = await testDirectory(t)
+  const bundle = join(root, 'geometry.bundle')
+  await copyFile(new URL('../fixtures/decoder-ci/geometry.bundle', import.meta.url), bundle)
+  const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1', ASSET_VIEWER_UNITY_BUNDLE: '', ASSET_VIEWER_DATA_DIR: join(root, 'data') }
+  const query = async (...args) => JSON.parse((await execute(executable, [cli, ...args, '--json'], { env, windowsHide: true })).stdout)
+  const before = await readFile(bundle)
+  const result = await query('unity-bundle', bundle)
+  assert.deepEqual([result.status, result.converted, result.skipped], ['completed', 9, 1])
+  const manifest = JSON.parse(await readFile(join(result.output, 'manifest.json'), 'utf8'))
+  const { pixel } = await readTexture(manifest, result.output, 'Albedo')
+  assert.deepEqual(pixel(1, 3), [32, 0, 96, 255])
+  const indexed = await query('search', 'Triangle', '--library', result.library.id)
+  assert.deepEqual(indexed.assets.map(asset => asset.ext), ['glb'])
+  assert.equal((await query('unity-bundle', bundle)).reused, true)
+  assert.deepEqual(await readFile(bundle), before)
+})
