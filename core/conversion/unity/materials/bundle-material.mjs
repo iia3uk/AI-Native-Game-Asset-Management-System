@@ -3,10 +3,11 @@ import { join } from 'node:path'
 import { fileInfo } from '../../../files/asset-files.mjs'
 import { bundleIdentity } from '../bundle-names.mjs'
 import { standardSlotActive, standardSlotRoles } from './standard-slots.mjs'
-import { litSurface } from './lit-surface.mjs'
+import { bundleSurface } from './bundle-surface.mjs'
 import { urpSlotActive, urpSlotRoles } from './urp-lit.mjs'
 import { simpleLitSlotActive, simpleLitSlotRoles } from './urp-simple-lit.mjs'
 import { hdrpSlotActive, hdrpSlotRoles, hdrpUv } from './hdrp-lit.mjs'
+import { unlitBindingActive, unlitBindingRoles, unlitProfile } from './unlit-profile.mjs'
 
 export const bundleObjectKey = (member, pathId) => member + ':' + pathId
 
@@ -31,16 +32,18 @@ export async function saveBundleMaterial(asset, stage, store, decoder, objects, 
   const simple = profile === 'urp-simple-lit'
   const urp = simple || profile === 'urp-lit'
   const hdrp = profile === 'hdrp-lit'
-  const surface = litSurface(asset.material)
+  const unlit = unlitProfile(profile)
+  const surface = bundleSurface(asset.material)
   const slotActive = hdrp ? hdrpSlotActive : simple ? simpleLitSlotActive : urp ? urpSlotActive : standardSlotActive
   const slotRoles = hdrp ? hdrpSlotRoles : simple ? simpleLitSlotRoles : urp ? urpSlotRoles : standardSlotRoles
   const textures = asset.material.textures.map(binding => {
     const target = bundleTarget(objects, asset.member, binding.texture, 28)
     const status = target ? 'resolved' : bundlePointer(asset.member, binding.texture) ? 'missing' : 'external'
-    const roles = slotRoles(asset.material, binding.property, active)
-    const activeSlot = slotActive(binding.property, active)
-    const enabled = profile && keywords && (roles.length || (urp || hdrp) && !activeSlot) ? activeSlot : null
-    const texCoord = hdrp && enabled ? hdrpUv(asset.material, active, binding.property === '_EmissiveColorMap') : null
+    const roles = unlit ? unlitBindingRoles(asset.material, binding.property, surface) : slotRoles(asset.material, binding.property, active)
+    const activeSlot = unlit ? unlitBindingActive(asset.material, binding.property, active) : slotActive(binding.property, active)
+    const enabled = unlit || profile && keywords && (roles.length || (urp || hdrp) && !activeSlot) ? activeSlot : null
+    const texCoord = enabled && unlit ? 0 :
+      enabled && hdrp ? hdrpUv(asset.material, active, binding.property === '_EmissiveColorMap') : null
     return { ...binding, roles, ...(enabled !== null && { active: enabled }), ...(texCoord !== null && { texCoord }), status, ...(target && {
       target: { path: target.artifact.path, sha256: target.artifact.sha256, colorSpace: target.textureColorSpace ?? null },
     }) }
@@ -49,6 +52,7 @@ export async function saveBundleMaterial(asset, stage, store, decoder, objects, 
     shader, profile, numbers, color, ...(shaderName && { shaderName }), ...(keywords && { keywords }),
     ...(inactiveKeywords && { inactiveKeywords }), ...(emissionColor && { emissionColor }), ...(specularColor && { specularColor }),
     ...(surface && { surface }), ...(baseColor && { baseColor }), ...(baseTransform && { baseTransform }), ...(vectors && { vectors }),
+    ...(unlit && { shadingModel: 'unlit' }),
     ...(mainTransform && { mainTransform }), textures }
   const staged = join(stage, id + '.json')
   await writeFile(staged, JSON.stringify(document, null, 2) + '\n', { flag: 'wx', signal })

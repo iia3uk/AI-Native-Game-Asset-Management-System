@@ -11,15 +11,18 @@ const numericProperties = ['_Mode', '_Cutoff', '_Metallic', '_Glossiness', '_Glo
   '_AlphaCutoffEnable', '_AlphaCutoff', '_DoubleSidedEnable', '_DoubleSidedNormalMode',
   '_EnableBlendModePreserveSpecularLighting', '_UVBase', '_UVDetail', '_UVEmissive',
   '_NormalScale', '_NormalMapSpace', '_AlbedoAffectEmissive', '_EmissiveExposureWeight',
-  '_RefractionModel', '_DistortionEnable', '_EnableGeometricSpecularAA']
+  '_RefractionModel', '_DistortionEnable', '_DistortionOnly', '_EnableGeometricSpecularAA']
 const vectorProperties = ['_UVMappingMask', '_UVDetailsMappingMask', '_UVMappingMaskEmissive', '_DoubleSidedConstants',
-  '_EmissiveColor', '_SpecularColor']
+  '_EmissiveColor', '_SpecularColor', '_UnlitColor']
 const shaders = new Map([
   ['standard-specular', 'Standard (Specular setup)'],
   ['urp-lit', 'Universal Render Pipeline/Lit'],
   ['urp-simple-lit', 'Universal Render Pipeline/Simple Lit'],
+  ['urp-unlit', 'Universal Render Pipeline/Unlit'],
   ['hdrp-lit', 'HDRP/Lit'],
+  ['hdrp-unlit', 'HDRP/Unlit'],
 ])
+const builtinUnlit = new Set(['Unlit/Color', 'Unlit/Texture', 'Unlit/Transparent', 'Unlit/Transparent Cutout'])
 const validKeywords = values => Array.isArray(values) && values.length <= 256 && new Set(values).size === values.length &&
   values.every(value => typeof value === 'string' && /^[^\s\p{Cc}]{1,80}$/u.test(value))
 const vector = (values, length) => Array.isArray(values) && values.length === length &&
@@ -35,7 +38,7 @@ function reference(value) {
   return { fileId, pathId, ...(targetMember && { targetMember }) }
 }
 export function materialSource(value) {
-  if (!value || (value.profile !== null && value.profile !== 'standard' && !shaders.has(value.profile)) ||
+  if (!value || (value.profile !== null && value.profile !== 'standard' && value.profile !== 'builtin-unlit' && !shaders.has(value.profile)) ||
       !Array.isArray(value.textures) || value.textures.length > 64 ||
       !value.numbers || typeof value.numbers !== 'object' || Array.isArray(value.numbers) ||
       (value.color !== null && !vector(value.color, 4))) return null
@@ -44,6 +47,7 @@ export function materialSource(value) {
       (inactiveKeywords !== undefined && !validKeywords(inactiveKeywords))) return null
   if (shaderName !== undefined && (typeof shaderName !== 'string' || !/^[^\p{Cc}]{1,180}$/u.test(shaderName))) return null
   if (shaders.has(value.profile) && shaderName !== shaders.get(value.profile)) return null
+  if (value.profile === 'builtin-unlit' && !builtinUnlit.has(shaderName)) return null
   if (value.profile === 'standard' && shaderName !== undefined && shaderName !== 'Standard') return null
   if ([specularColor, emissionColor, baseColor].some(color => color !== undefined && !vector(color, 4))) return null
   if ([mainTransform, baseTransform].some(transform => transform !== undefined &&

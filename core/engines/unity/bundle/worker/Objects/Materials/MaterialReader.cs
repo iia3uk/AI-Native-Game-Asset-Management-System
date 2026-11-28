@@ -33,7 +33,7 @@ internal sealed class MaterialReader(Func<AssetTypeValueField, ObjectReference?>
             var slot = pair["second"];
             var reference = readReference(slot["m_Texture"]);
             var property = pair["first"].AsString;
-            var sharedTransform = property is "_MainTex" or "_BaseMap" or "_BaseColorMap";
+            var sharedTransform = property is "_MainTex" or "_BaseMap" or "_BaseColorMap" or "_UnlitColorMap";
             if (reference == null && !sharedTransform) continue;
             var scale = Vector(slot["m_Scale"], "x", "y");
             var offset = Vector(slot["m_Offset"], "x", "y");
@@ -109,14 +109,24 @@ internal sealed class MaterialReader(Func<AssetTypeValueField, ObjectReference?>
             "Standard (Specular setup)" => "standard-specular",
             "Universal Render Pipeline/Lit" => "urp-lit",
             "Universal Render Pipeline/Simple Lit" => "urp-simple-lit",
+            "Universal Render Pipeline/Unlit" => "urp-unlit",
             "HDRP/Lit" => "hdrp-lit",
+            "HDRP/Unlit" => "hdrp-unlit",
+            "Unlit/Color" or "Unlit/Texture" or "Unlit/Transparent" or "Unlit/Transparent Cutout" => "builtin-unlit",
             _ => null,
         };
+        var baseProperty = profile switch
+        {
+            "hdrp-lit" => "_BaseColorMap",
+            "hdrp-unlit" => "_UnlitColorMap",
+            _ => "_BaseMap",
+        };
         return new MaterialSource(shader, profile, textures.Values.ToArray(), numbers, color, keywords,
-            profile == "hdrp-lit" ? hdrp.GetValueOrDefault("_EmissiveColor") : emission,
+            profile is "hdrp-lit" or "hdrp-unlit" ? hdrp.GetValueOrDefault("_EmissiveColor") : emission,
             transforms.GetValueOrDefault("_MainTex"), nameOfShader,
             profile == "hdrp-lit" ? hdrp.GetValueOrDefault("_SpecularColor") : specular, inactive,
-            baseColor, transforms.GetValueOrDefault(profile == "hdrp-lit" ? "_BaseColorMap" : "_BaseMap"),
+            profile == "hdrp-unlit" ? hdrp.GetValueOrDefault("_UnlitColor") : baseColor,
+            transforms.GetValueOrDefault(baseProperty),
             hdrp.Count == 0 ? null : hdrp);
     }
 

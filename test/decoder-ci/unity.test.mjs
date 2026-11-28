@@ -16,6 +16,7 @@ import { verifySpecularBundle } from '../unity-bundle/specular.mjs'
 import { verifyUrpBundle } from '../unity-bundle/urp-lit.mjs'
 import { verifySimpleLitBundle } from '../unity-bundle/simple-lit.mjs'
 import { verifyHdrpBundle } from '../unity-bundle/hdrp-lit.mjs'
+import { verifyUnlitBundle } from '../unity-bundle/unlit.mjs'
 
 const cli = fileURLToPath(new URL('../../scripts/asset-viewer.mjs', import.meta.url))
 const fixture = name => new URL('../fixtures/decoder-ci/' + name, import.meta.url)
@@ -54,6 +55,16 @@ test('Unity reconstructs a native HDRP Lit mask, UV sets and surface modes', asy
   await copyFile(fixture('hdrp-lit.bundle'), source)
   await verifyHdrpBundle(root, source, queryAt(join(root, 'data')))
 })
+
+for (const family of ['Urp', 'Hdrp', 'Builtin']) {
+  test('Unity restores stock ' + family + ' Unlit materials as unlit GLB', async t => {
+    const root = await testDirectory(t)
+    const filename = family.toLowerCase() + '-unlit.bundle'
+    const source = join(root, filename)
+    await copyFile(fixture(filename), source)
+    await verifyUnlitBundle(root, source, queryAt(join(root, 'data')), family)
+  })
+}
 
 test('both decoder workers are built and the Unity worker rejects an invalid request with its protocol version', async t => {
   const [unity, unreal] = await Promise.all([locateBundleWorker(), locateUnrealDecoder()])

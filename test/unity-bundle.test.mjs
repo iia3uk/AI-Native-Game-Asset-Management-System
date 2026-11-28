@@ -154,6 +154,11 @@ test('UnityFS validates decoder reports and rejects non-bundle sources without t
   const hdrp = { ...urp, profile: 'hdrp-lit', shaderName: 'HDRP/Lit',
     numbers: { _UVBase: 1, _MaterialID: 1, _AORemapMin: .25 }, vectors: { _UVMappingMask: [0, 1, 0, 0] } }
   assert.deepEqual(bundleResult({ ...report, assets: [row, { ...paint, material: hdrp }] }, false).assets[1].material, hdrp)
+  const unlit = { ...urp, profile: 'urp-unlit', shaderName: 'Universal Render Pipeline/Unlit' }
+  const builtInUnlit = { ...material, profile: 'builtin-unlit', shaderName: 'Unlit/Transparent Cutout' }
+  for (const value of [unlit, builtInUnlit]) {
+    assert.deepEqual(bundleResult({ ...report, assets: [row, { ...paint, material: value }] }, false).assets[1].material, value)
+  }
   for (const bad of [{ ...material, shader: null }, { ...material, textures: [binding, binding] },
     { ...pbr, keywords: ['_EMISSION', '_EMISSION'] }, { ...pbr, keywords: ['unexpected keyword'] },
     { ...pbr, inactiveKeywords: [42] }, { ...specular, shaderName: 'Custom/Fade' },
@@ -162,6 +167,7 @@ test('UnityFS validates decoder reports and rejects non-bundle sources without t
     { ...simple, shaderName: urp.shaderName },
     { ...hdrp, shaderName: 'Custom/HDRP/Lit' }, { ...hdrp, vectors: { _UVMappingMask: [0, 1] } },
     { ...hdrp, vectors: { _Unknown: [0, 0, 0, 0] } },
+    { ...unlit, shaderName: urp.shaderName }, { ...builtInUnlit, shaderName: 'Unlit/Custom' },
     { ...pbr, emissionColor: [Infinity, 0, 1, 1] }, { ...pbr, mainTransform: { scale: [], offset: [1, 0] } },
     { ...material, textures: [{ ...binding, texture: { fileId: -1, pathId: '42' } }] },
     { ...material, textures: [{ ...binding, texture: { fileId: 0, pathId: '9223372036854775808' } }] }]) {

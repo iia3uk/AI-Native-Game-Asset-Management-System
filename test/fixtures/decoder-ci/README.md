@@ -10,6 +10,9 @@ Unity 6000.3.10f1 generated these bundles from the synthetic geometry, textures 
 - `urp-lit.bundle` SHA-256 `03036cea79fe7784f355e1fbafdd9f721370c96987a12ebed670d13537fb473f`
 - `urp-simple-lit.bundle` SHA-256 `e1631af9105f31287107e153cf038853d22667b6b8ef3d6e6db04e2967eb4c51`
 - `hdrp-lit.bundle` SHA-256 `52842ae4e942ab92a602a86dcd2afbd14315b5571634136eb0754fc2afdf5756`
+- `builtin-unlit.bundle` SHA-256 `a35a1edc331a2590710a089f58c9520917a11d1f2b1e88f99c5246f5f399220c`
+- `urp-unlit.bundle` SHA-256 `b5e7000537a3fdd94d11505a557274a17f3c6c91bb953eea2904e03ccbbb42fe`
+- `hdrp-unlit.bundle` SHA-256 `b594eeef1d1a60077ff954df11eddd0a3618eed9cc18fa944c5e7d0085992359`
 
 Run `buildLargeTextureFixture` with the same Editor to regenerate the small LZ4-compressed bundle containing synthetic streamed 4096 × 4096 linear RGBA32 and 8192 × 8192 sRGB BC1 textures. The authored quadrant colors and alpha values support orientation and channel checks.
 
@@ -22,5 +25,7 @@ Run `buildUrpFixture` with URP 17.3.0 to regenerate the stock Lit shader fixture
 Run `buildSimpleLitFixture` with URP 17.3.0 to regenerate the stock Simple Lit fixture. Its three submeshes use a tinted highlight map with double-sided cutout, constant highlight color with base-map alpha used for smoothness and cutout, and straight Alpha blending with a saved but disabled highlight map.
 
 Run `buildHdrpFixture` with HDRP 17.3.0 to regenerate the stock Lit fixture. Its four submeshes cover a double-sided cutout with per-channel ranges and separate emissive UVs, Specular Color with a secondary base UV set, Alpha blending and a planar projection. The Mask Map preserves an independent blue detail channel.
+
+Run `buildBuiltinUnlitFixture`, `buildUrpUnlitFixture` or `buildHdrpUnlitFixture` for the stock Unlit materials. The fixtures use independent synthetic colors and opacity values, magenta vertex colors and separate texture transforms. The URP fixture includes an Additive variant. The HDRP fixture includes remapped texture alpha and an independently authored emission map.
 
 These are engine-generated test outputs. The CI job decodes them without starting Unity. The optional native Editor test still generates fresh inputs.

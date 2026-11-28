@@ -95,3 +95,18 @@ test('the packaged Unity decoder publishes HDRP Lit and its secondary UV binding
   assert.equal(document.materials[1].occlusionTexture.texCoord, 1)
   assert.equal(document.materials[2].alphaMode, 'BLEND')
 })
+
+for (const family of ['Urp', 'Hdrp', 'Builtin']) {
+  test('the packaged Unity decoder exports ' + family + ' Unlit', { timeout: 30_000 }, async t => {
+    const { query, bundle } = await packagedUnity(t, family.toLowerCase() + '-unlit.bundle')
+    const result = await query('unity-bundle', bundle)
+    assert.equal(result.status, 'completed')
+    const manifest = JSON.parse(await readFile(join(result.output, 'manifest.json'), 'utf8'))
+    const mesh = manifest.assets.find(asset => asset.name === family + 'UnlitMesh')
+    const { document } = glb(await readFile(join(result.output, mesh.artifact.path)))
+    assert.ok(document.extensionsUsed.includes('KHR_materials_unlit'))
+    for (const [name, mode] of [['Cutout', 'MASK'], ['Alpha', 'BLEND']]) {
+      assert.equal(document.materials.find(material => material.name === family + 'Unlit' + name).alphaMode, mode)
+    }
+  })
+}

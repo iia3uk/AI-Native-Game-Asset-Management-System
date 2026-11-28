@@ -19,6 +19,7 @@ const issues = {
   'hdrp-specular-approximation': 'Отражения HDRP перенесены с приближённым учётом энергии',
   'hdrp-backface-normal-approximation': 'Нормали обратной стороны HDRP переданы приближённо',
   'unsupported-uv-mapping': 'Способ проекции текстуры не поддерживается в GLB',
+  'unlit-emission-unavailable': 'Отдельная эмиссия HDRP Unlit сохранена в исходных данных',
   'inactive-smoothness-source': 'Источник гладкости из настроек не активирован в шейдере',
   'material-keywords': 'Вариант шейдера не подтверждён',
   'unsupported-material-feature': 'Часть свойств шейдера не восстановлена',

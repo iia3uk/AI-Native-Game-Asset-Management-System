@@ -37,6 +37,22 @@ export function buildHdrpFixture(root, editor) {
     'AssetViewerHdrpFixture.Build', 'hdrp-lit.bundle', { 'com.unity.render-pipelines.high-definition': '17.3.0' }, 300_000)
 }
 
+export function buildUrpUnlitFixture(root, editor) {
+  return buildFixture(root, editor, ['BuildMaterials.cs', 'BuildPbrMaterials.cs', 'BuildUrpMaterials.cs',
+    'BuildUnlitScenes.cs', 'BuildUrpUnlit.cs'],
+    'AssetViewerUrpUnlitFixture.Build', 'urp-unlit.bundle', { 'com.unity.render-pipelines.universal': '17.3.0' }, 240_000)
+}
+
+export function buildHdrpUnlitFixture(root, editor) {
+  return buildFixture(root, editor, ['BuildMaterials.cs', 'BuildPbrMaterials.cs', 'BuildUnlitScenes.cs', 'BuildHdrpUnlit.cs'],
+    'AssetViewerHdrpUnlitFixture.Build', 'hdrp-unlit.bundle', { 'com.unity.render-pipelines.high-definition': '17.3.0' }, 300_000)
+}
+
+export function buildBuiltinUnlitFixture(root, editor) {
+  return buildFixture(root, editor, ['BuildMaterials.cs', 'BuildPbrMaterials.cs', 'BuildUnlitScenes.cs', 'BuildBuiltinUnlit.cs'],
+    'AssetViewerBuiltinUnlitFixture.Build', 'builtin-unlit.bundle')
+}
+
 async function buildFixture(root, editor, files, entry, output, packages = {}, timeout = 120_000) {
   const project = join(root, 'BundleProject')
   for (const directory of ['Assets/Editor', 'Packages', 'ProjectSettings']) {

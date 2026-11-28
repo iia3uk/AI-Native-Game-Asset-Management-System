@@ -4,7 +4,7 @@ const transparentKeyword = '_SURFACE_TYPE_TRANSPARENT'
 const premultipliedKeyword = '_ALPHAPREMULTIPLY_ON'
 const modulatedKeyword = '_ALPHAMODULATE_ON'
 
-export function urpSurface({ numbers, keywords }) {
+export function urpSurface({ numbers, keywords, profile }) {
   const { _Surface: surface, _Blend: blend, _AlphaClip: clip, _Cull: cull, _Cutoff: cutoff,
     _SrcBlend: source, _DstBlend: destination, _ZWrite: depthWrite, _BlendModePreserveSpecular: preserve,
     _SrcBlendAlpha: sourceAlpha, _DstBlendAlpha: destinationAlpha } = numbers
@@ -22,8 +22,9 @@ export function urpSurface({ numbers, keywords }) {
     return { surface, blend, alphaMode: clipped ? 'MASK' : 'OPAQUE', doubleSided,
       ...(clipped && { alphaCutoff: unit(cutoff ?? .5) }) }
   }
-  const supportedAlpha = preserve === 0 && source === 5 && !premultiplied ||
-    preserve === 1 && source === 1 && premultiplied
+  const lit = profile !== 'urp-unlit'
+  const supportedAlpha = (!lit || preserve === 0) && source === 5 && !premultiplied ||
+    lit && preserve === 1 && source === 1 && premultiplied
   if (surface === 1 && transparent && blend === 0 && !clipped && supportedAlpha &&
       destination === 10 && sourceAlpha === 1 && destinationAlpha === 10 && depthWrite === 0) {
     return { surface, blend, alphaMode: 'BLEND', doubleSided,

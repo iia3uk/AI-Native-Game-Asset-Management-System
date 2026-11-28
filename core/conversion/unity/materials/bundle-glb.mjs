@@ -4,8 +4,10 @@ import { bundleGlbParts } from '../bundle-glb-parts.mjs'
 import { bundleImages } from './bundle-image.mjs'
 import { bundleTarget } from './bundle-material.mjs'
 import { litPreview } from './lit-preview.mjs'
-import { litSurface } from './lit-surface.mjs'
+import { bundleSurface } from './bundle-surface.mjs'
 import { hdrpPreview } from './hdrp-preview.mjs'
+import { unlitExtension, unlitPreview } from './unlit-preview.mjs'
+import { unlitProfile } from './unlit-profile.mjs'
 
 export async function applyBundleMaterials(file, entry, output, objects, budget, signal) {
   const bindings = entry.meshMaterials
@@ -26,7 +28,7 @@ export async function applyBundleMaterials(file, entry, output, objects, budget,
     signal?.throwIfAborted()
     const source = bundleTarget(objects, bindings.rendererMember ?? entry.member, reference, 21)
     const material = source?.material
-    const surface = litSurface(material)
+    const surface = bundleSurface(material)
     if (!surface) {
       issues.add(!source ? 'material-reference-missing' : 'unsupported-shader-or-alpha')
       continue
@@ -40,7 +42,7 @@ export async function applyBundleMaterials(file, entry, output, objects, budget,
     const tangent = primitive.attributes?.TANGENT !== undefined && primitive.attributes?.NORMAL !== undefined
     const key = source.id + ':' + uv + ':' + tangent
     if (!materials.has(key)) {
-      const buildPreview = material.profile === 'hdrp-lit' ? hdrpPreview : litPreview
+      const buildPreview = unlitProfile(material.profile) ? unlitPreview : material.profile === 'hdrp-lit' ? hdrpPreview : litPreview
       const result = await buildPreview(source, primitive, surface, { output, objects, images, extensions, signal })
       for (const issue of result.issues) issues.add(issue)
       for (const channel of result.channels) channels.add(channel)
@@ -68,6 +70,7 @@ export async function applyBundleMaterials(file, entry, output, objects, budget,
     doubleSided: gltfMaterials.some(material => material.doubleSided),
     specular: gltfMaterials.some(material => material.extensions?.KHR_materials_specular),
     secondaryUv: gltfMaterials.some(usesSecondaryUv),
+    unlit: gltfMaterials.some(material => material.extensions?.[unlitExtension]),
   }
 }
 

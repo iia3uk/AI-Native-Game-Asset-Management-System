@@ -2,8 +2,9 @@ import { basename } from 'node:path'
 
 export async function verifyUnityBundle(webContents, waitFor, fixture,
   { standalone = false, materials = false, linked = false, pbr = false, skin = false, largeTexture = false,
-    specular = false, urp = false, simpleLit = false, hdrp = false } = {}) {
-  const name = largeTexture ? 'Bc1_8K' : hdrp ? 'HdrpLitMesh' : simpleLit ? 'SimpleLitMesh' : urp ? 'UrpLitMesh' : specular ? 'SpecularMesh' :
+    specular = false, urp = false, simpleLit = false, hdrp = false, unlit = false } = {}) {
+  const name = largeTexture ? 'Bc1_8K' : unlit ? 'UrpUnlitMesh' : hdrp ? 'HdrpLitMesh' : simpleLit ? 'SimpleLitMesh' :
+    urp ? 'UrpLitMesh' : specular ? 'SpecularMesh' :
     skin ? 'SkinnedBody' : pbr ? 'PbrMesh' : linked ? 'LinkedMesh' : materials ? 'Painted' : 'Triangle'
   const preview = largeTexture ? 'Texture-' + name + '.png' : 'Mesh-' + name + '.glb'
   await webContents.executeJavaScript(`
@@ -48,6 +49,9 @@ export async function verifyUnityBundle(webContents, waitFor, fixture,
   } else if (hdrp) {
     await waitFor(`(${row})?.textContent.includes('Способ проекции текстуры не поддерживается в GLB') &&
       (${row})?.textContent.includes('металличность и шероховатость, затенение')`)
+  } else if (unlit) {
+    await waitFor(`(${row})?.textContent.includes('Режим смешивания не восстановлен') &&
+      (${row})?.textContent.includes('Карты GLB · базовый цвет')`)
   } else if (specular) {
     await waitFor(`(${row})?.textContent.includes('Карты GLB · базовый цвет, цвет отражений, шероховатость') &&
       (${row})?.textContent.includes('Прозрачность перенесена с упрощённой обработкой отражений')`)
@@ -77,10 +81,12 @@ export async function verifyUnityBundle(webContents, waitFor, fixture,
       document.querySelector('#stage-label').textContent.includes('Предпросмотр 1024 × 1024')`)
     return
   }
-  const triangles = hdrp ? 4 : simpleLit ? 3 : 2
+  const triangles = hdrp || unlit ? 4 : simpleLit ? 3 : 2
   await waitFor(`!document.querySelector('#index-dialog').open && document.querySelector('#model-stats').textContent.includes('${triangles} треугольника')`)
   if (materials) await waitFor("document.querySelector('#color-source').textContent.includes('с текстурой 2')")
-  if (linked || pbr || skin || urp || simpleLit || hdrp) await waitFor("document.querySelector('#color-source').textContent.includes('с текстурой')")
+  if (linked || pbr || skin || urp || simpleLit || hdrp || unlit) {
+    await waitFor("document.querySelector('#color-source').textContent.includes('с текстурой')")
+  }
   if (skin) await verifySkinClips(webContents, waitFor)
 }
 
