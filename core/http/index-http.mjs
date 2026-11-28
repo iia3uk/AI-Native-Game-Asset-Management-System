@@ -123,6 +123,10 @@ export function indexRoutes({ database, thumbnailDirectory, importDirectory, ign
         }
       }
       if (method === 'GET' && resource === 'libraries' && !id) return json(response, 200, { libraries: index.libraries() })
+      if (method === 'GET' && resource === 'queue' && !id && !action) {
+        return json(response, 200, index.jobs.queuePage({ type: params.get('type'), state: params.get('state'),
+          limit: Number(params.get('limit') ?? 25), offset: Number(params.get('offset') ?? 0) }))
+      }
       if (method === 'POST' && resource === 'libraries' && !id) {
         const input = await body(request).catch(() => null)
         return json(response, 201, { library: await index.connect(input?.path) })

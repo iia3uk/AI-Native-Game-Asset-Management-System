@@ -1,0 +1,17 @@
+.queue-dialog { width: min(850px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); }
+.queue-filters { align-items: end; }
+.queue-filters label { margin: 0; }
+.queue-filters select {
+  display: block; appearance: auto; min-width: 120px; min-height: 34px; padding: 0 8px; margin-top: 4px;
+  color: var(--text); background: #111713; border: 1px solid var(--line); border-radius: 7px;
+}
+.queue-list { display: grid; gap: 6px; margin: 12px 0; padding: 0; list-style: none; }
+.queue-row { padding: 10px 12px; border: 1px solid var(--line); border-radius: 7px; overflow-wrap: anywhere; }
+.queue-row-heading, .queue-row-actions { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.queue-row-heading { justify-content: space-between; }
+.queue-job-status { color: var(--accent); font-size: 12px; }
+.queue-row-meta { display: block; margin-top: 4px; color: var(--muted); }
+.queue-row progress { width: min(100%, 320px); margin-block: 6px; accent-color: var(--accent); }
+.queue-row-actions { margin-top: 8px; }
+.queue-job-error { margin: 6px 0 0; font-size: 13px; }
+.queue-dialog .notice:empty { display: none; }

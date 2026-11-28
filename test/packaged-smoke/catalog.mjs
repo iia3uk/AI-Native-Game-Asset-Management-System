@@ -4,7 +4,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { promisify } from 'node:util'
-import { testDirectory } from '../server-fixture.mjs'
+import { startServer, testDirectory } from '../server-fixture.mjs'
 
 const execute = promisify(execFile)
 const release = resolve(process.env.ASSET_VIEWER_TEST_PACKAGED_DIR || 'release/win-unpacked')
@@ -76,4 +76,13 @@ test('the packaged app classifies an indexed file and searches offline in Russia
   assert.deepEqual(plan.assets[0].dependencies.map(item => item.name), ['Pine.mtl'])
   assert.equal(plan.assets[0].budget, 'pass')
   assert.equal(await readFile(source, 'utf8'), geometry)
+  const server = await startServer(root, { ELECTRON_RUN_AS_NODE: '1' }, {
+    executable, entry: join(release, 'resources', 'app.asar', 'server.mjs'),
+  })
+  try {
+    const { jobs } = await (await server.request('/api/index/queue?type=thumbnail&state=finished')).json()
+    assert.deepEqual(new Set(jobs.map(job => job.assetName)), new Set(['StylizedPine.obj', 'ShiftedPine.obj']))
+  } finally {
+    await server.close()
+  }
 })

@@ -101,6 +101,12 @@ npm run cli -- automation-retry <run-id> --json
 
 Use `automation-set --set-json` to save the configuration in the same shape as the API. A CLI run advances only its linked jobs. Use `--queue` to leave the run to the next running application or server.
 
+### Monitor the processing queue
+
+Open **Очередь** in the top bar. Filter scan, package import and thumbnail jobs by type and status. Active jobs appear first, and the first page refreshes while the dialog is open. Set **Язык** to English to switch the queue controls. Job errors appear on their rows.
+
+Use **Пауза** and **Продолжить** to hold or resume a package import. Use **Отменить** to cancel a queued or running job. A cancelled, failed or interrupted job can show **Повторить** when it has attempts remaining. **Карточка** opens the catalog entry for a thumbnail job.
+
 ## Plan a game project
 
 Open **Проекты → Новый проект**. Set the engine, target platform, genre and style and describe the game in a sentence or two. Check specific libraries to limit the catalog scope. In **Технический бюджет**, set the limits needed for the project. Saving runs the first local recommendation against the brief.

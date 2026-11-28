@@ -6,6 +6,8 @@ The optional embedding search combines catalog matches with semantic similarity 
 
 An optional visual provider can describe a verified model or texture thumbnail, suggest tags and save a report in the file card. Each external request requires confirmation. [Visual analysis setup](docs/USER_GUIDE.md#optional-ai-preview-analysis).
 
+The processing queue tracks scans, package imports and thumbnail jobs in one place. It supports live status, filters and job controls. [Processing queue](docs/USER_GUIDE.md#monitor-the-processing-queue).
+
 The library compares local previews, groups normalized geometry matches and identifies byte-identical files. [Similarity and duplicate search](docs/USER_GUIDE.md#find-duplicate-and-similar-assets).
 
 Library automation can run after file changes or on an interval. It scans and classifies assets, imports selected package formats into managed storage, prepares previews and reports duplicate groups. [Automation setup](docs/USER_GUIDE.md#automate-a-library).

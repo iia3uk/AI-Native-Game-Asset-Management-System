@@ -12,6 +12,7 @@ The server binds to IPv4 loopback. Browser writes require the current origin and
 | POST | `/api/index/libraries/:id/jobs` | Empty object. Returns 202 and the new or active scan job |
 | GET | `/api/index/jobs` | Optional `library`, `type` (`scan`, `thumbnail`, or `package-import`), `limit` (1–200) and `offset`. Returns active jobs first |
 | GET | `/api/index/jobs/:id` | Persisted status, progress, attempts, trigger and result or error. Progress counts files for scans and reports a percentage for thumbnails and imports |
+| GET | `/api/index/queue` | Paged job summaries and `nextOffset`. Filter by `type` or `state` (`active`, `paused`, `failed`, `finished`). `limit` is 1–50 |
 | GET | `/api/index/automation?library=<id>` | Rule revision, settings, next scheduled time and recent runs for a connected library |
 | POST | `/api/index/automation` | `libraryId`, `enabled`, `revision` and `settings`. Settings accept `trigger` (change or interval), `intervalMinutes` (1–10,080), `formats`, `previews`, `kind` (all, model, image) and `duplicates`. A stale revision returns 409 |
 | POST | `/api/index/automation/:libraryId/start` | Starts the saved rule on request or returns the current active run |

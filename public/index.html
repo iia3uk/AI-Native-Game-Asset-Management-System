@@ -8,6 +8,7 @@
   <link rel="icon" href="/brand/asset-viewer.ico">
   <link rel="stylesheet" href="/styles/viewer.css">
   <link rel="stylesheet" href="/projects/projects.css">
+  <link rel="stylesheet" href="/processing-queue/queue.css">
   <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
   <script type="module" src="/app.js"></script>
 </head>
@@ -17,11 +18,12 @@
       <img class="brand-mark" src="/brand/asset-viewer.png" alt="" width="36" height="36">
       <div><div class="brand-name">Asset Viewer</div><div class="brand-caption">Библиотека ассетов</div></div>
     </div>
-    <nav class="topnav" aria-label="Источники ассетов">
+    <nav class="topnav" aria-label="Разделы приложения">
       <button id="fab-mode" class="tab-button" aria-pressed="true">Fab</button>
       <button id="open-folder" class="tab-button" aria-pressed="false">Локальные папки</button>
       <button id="index-mode" class="tab-button" aria-haspopup="dialog">Индекс</button>
       <button id="projects-mode" class="tab-button" aria-haspopup="dialog">Проекты</button>
+      <button id="queue-mode" class="tab-button" aria-haspopup="dialog">Очередь</button>
       <button id="package-process-folder-quick" type="button" class="tab-button" aria-haspopup="dialog" hidden>Импорт UE / Unity…</button>
       <button id="demo-mode" class="tab-button" aria-pressed="false">Демобиблиотека</button>
     </nav>
@@ -579,6 +581,42 @@
         </div>
       </form>
     </section>
+  </dialog>
+  <dialog id="queue-dialog" class="folder-dialog queue-dialog" aria-labelledby="queue-title">
+    <div class="index-header">
+      <h2 id="queue-title" data-label="title">Очередь обработки</h2>
+      <button id="queue-close" class="control" type="button" data-label="close">Закрыть</button>
+    </div>
+    <div class="index-toolbar queue-filters">
+      <label><span data-label="type">Тип задания</span>
+        <select id="queue-type">
+          <option value="" data-label="allTypes">Все типы</option>
+          <option value="scan" data-label="scan">Индексация</option>
+          <option value="package-import" data-label="package-import">Импорт пакета</option>
+          <option value="thumbnail" data-label="thumbnail">Миниатюра</option>
+        </select>
+      </label>
+      <label><span data-label="state">Состояние</span>
+        <select id="queue-state">
+          <option value="" data-label="allStates">Все состояния</option>
+          <option value="active" data-label="active">Активные</option>
+          <option value="paused" data-label="paused">На паузе</option>
+          <option value="failed" data-label="failed">Ошибки</option>
+          <option value="finished" data-label="finished">Завершённые</option>
+        </select>
+      </label>
+      <label><span data-label="language">Язык</span>
+        <select id="queue-language"><option value="ru">Русский</option><option value="en">English</option></select>
+      </label>
+      <button id="queue-refresh" class="control" type="button" data-label="refresh">Обновить</button>
+    </div>
+    <p id="queue-status" class="notice" role="status"></p>
+    <ul id="queue-jobs" class="queue-list"></ul>
+    <div class="index-toolbar">
+      <button id="queue-previous" class="control" type="button" disabled data-label="previous">Назад</button>
+      <span id="queue-page"></span>
+      <button id="queue-next" class="control" type="button" disabled data-label="next">Дальше</button>
+    </div>
   </dialog>
 </body>
 </html>
