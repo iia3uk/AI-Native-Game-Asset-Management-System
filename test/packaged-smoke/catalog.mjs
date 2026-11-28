@@ -37,5 +37,14 @@ test('the packaged app classifies an indexed file and searches offline in Russia
     assert.equal(semantic.semantic.used, true)
     assert.deepEqual(semantic.assets.map(asset => asset.name), ['StylizedPine.obj'])
   }
+  const copy = 'mtllib Pine.mtl\nv 3 4 5\nv 3 6 5\nv 5 4 5\nusemtl Pine\nf 3 2 1\n'
+  await writeFile(join(library, 'ShiftedPine.obj'), copy)
+  await query('scan', id)
+  const build = await query('similarity-build', id)
+  assert.deepEqual(build.results.map(job => job.status), ['completed', 'completed'])
+  const duplicates = await query('duplicates', '--mode', 'geometry', '--library', id)
+  assert.equal(duplicates.groups[0].count, 2)
+  const similar = await query('similar', assets[0].id, '--library', id)
+  assert.deepEqual(similar.matches.map(match => [match.name, match.sameGeometry]), [['ShiftedPine.obj', true]])
   assert.equal(await readFile(source, 'utf8'), geometry)
 })

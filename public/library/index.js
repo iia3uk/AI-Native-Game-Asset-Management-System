@@ -5,6 +5,8 @@ import { mountPackageWatch } from './package-watch.js'
 import { renderClassification } from './classification.js'
 import { mountAssetRelations } from './asset-relations.js'
 import { mountSemanticSearch } from './semantic-search.js'
+import { mountAssetSimilarity } from './asset-similarity.js'
+import { mountDuplicateGroups } from './duplicate-groups.js'
 
 const $ = id => document.getElementById('index-' + id)
 const number = new Intl.NumberFormat('ru')
@@ -103,7 +105,10 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
   let job
   let pollTimer
   const quality = mountQualityProfile({ json, post, run, currentAsset: () => asset?.id })
-  const thumbnail = mountIndexThumbnail({ json, post })
+  const similar = mountAssetSimilarity($('similar'), { json, openAsset: selectIndexed, library: () => selection.value })
+  const duplicates = mountDuplicateGroups($('duplicates'), { json, post, dialog, openAsset: selectIndexed,
+    library: () => selection.value })
+  const thumbnail = mountIndexThumbnail({ json, post, onAvailable: similar.refresh })
   const relations = mountAssetRelations($('relations'), { json, openAsset: selectIndexed })
   const packages = mountPackageImporter({ dialog, json, post, openIndex,
     hasWatchedLibraries: () => libraries.some(library => library.packageWatchFormats.length),
@@ -174,6 +179,7 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
     const count = libraries.filter(library => !selection.value || selection.value === library.id)
       .reduce((sum, library) => sum + library.assets, 0)
     $('count').textContent = number.format(count) + ' файлов в индексе'
+    duplicates.sync()
   }
 
   function setAsset(record) {
@@ -181,6 +187,7 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
     details.hidden = !record
     quality.visible(Boolean(record))
     thumbnail.select(record)
+    similar.select(record)
     relations.select(record?.id)
     renderClassification($('classification'), record?.classification)
     if (!record) return
@@ -320,6 +327,7 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
     if (dialog.open) return
     clearTimeout(pollTimer)
     semantic.stop()
+    duplicates.stop()
     thumbnail.select(null)
   })
   if (window.assetViewerDesktop) {

@@ -17,6 +17,7 @@ import { folderRunSummary } from '../packages/folder-processing/state.mjs'
 import { sharedDirectoryAvailable } from '../packages/storage/shared.mjs'
 import { assetGroup, assetGroupDocument } from '../catalog/relations/asset-group.mjs'
 import { semanticRoutes } from './semantic-routes.mjs'
+import { similarityRoute, similarAssetRoute } from './similarity-routes.mjs'
 
 export function indexRoutes({ database, thumbnailDirectory, importDirectory, ignoredWatchPaths = [], exportProtectedRoots = [],
   json, body, allowsWrite, openFolder, invalidateFolder, desktop = false }) {
@@ -88,6 +89,12 @@ export function indexRoutes({ database, thumbnailDirectory, importDirectory, ign
     try {
       if (packageAction) return await packages(index, request, response, packageAction)
       if (resource === 'semantic' && !action) return await semantic.handle(index, request, response, id, params.get('library'))
+      if (resource === 'similarity' && !action) {
+        return await similarityRoute(index, request, response, id, params, { json, body, wake: () => thumbnails?.wake() })
+      }
+      if (resource === 'assets' && id && action === 'similar' && method === 'GET') {
+        return await similarAssetRoute(index, response, id, params, json)
+      }
       if (resource === 'folder-run' && desktop) {
         if (method === 'GET' && !id && !action) return json(response, 200, { run: folderRunSummary(index.folderRuns.get(), index.jobs) })
         if (method === 'POST' && !id && !action) {

@@ -6,6 +6,7 @@ import { dataPaths } from '../core/config/data-paths.mjs'
 import { ThumbnailCache } from '../core/thumbnails/thumbnail-cache.mjs'
 import { assetThumbnail } from '../core/thumbnails/thumbnail-service.mjs'
 import { assetGroup } from '../core/catalog/relations/asset-group.mjs'
+import { similarAssets } from '../core/catalog/similarity/catalog.mjs'
 
 const uuid = z.string().uuid()
 const limit = z.number().int().min(1).max(20).default(20)
@@ -100,6 +101,12 @@ export async function startMcp(database, env = process.env) {
     })
   tool('list_duplicate_groups', 'List available groups of byte-identical files. Use an exact SHA-256 to find the files.',
     paging, ({ limit, offset }) => ({ groups: index.duplicates(limit, offset, libraryIds) }))
+  tool('find_similar_assets', 'Compare an indexed model or texture to prepared assets using local preview and geometry fingerprints.',
+    { id: uuid, limit, libraryId: uuid.optional() }, async ({ id, ...options }) => {
+      const matches = await similarAssets(index, id, { ...options, libraryIds })
+      if (!matches) throw new Error('Asset unavailable.')
+      return matches
+    })
   tool('find_identical_assets', 'Find available indexed files with exactly this SHA-256.', { ...paging, hash },
     args => page(index.search({ ...args, libraryIds })))
   const transport = new StdioServerTransport()

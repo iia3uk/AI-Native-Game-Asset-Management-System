@@ -146,7 +146,10 @@ export class ProcessingJobs {
   }
 
   enqueueThumbnail({ id: assetId, libraryId, key }) {
-    return transaction(this.#db, () => {
+    return transaction(this.#db, () => this.#enqueueThumbnail(assetId, libraryId, key))
+  }
+
+  #enqueueThumbnail(assetId, libraryId, key) {
       const asset = this.#db.prepare(`SELECT 1 FROM assets a JOIN libraries l ON a.library_id = l.id
         WHERE a.id = ? AND l.id = ? AND l.enabled = 1 AND a.missing_since IS NULL`).get(assetId, libraryId)
       if (!asset) return null
@@ -157,6 +160,32 @@ export class ProcessingJobs {
       this.#db.prepare(`INSERT INTO processing_jobs (id, library_id, type, status, priority, created_at, asset_id, source_key)
         VALUES (?, ?, 'thumbnail', 'pending', 0, ?, ?, ?)`).run(id, libraryId, now(), assetId, key)
       return this.get(id)
+  }
+
+  activeThumbnails(libraryId) {
+    return this.#db.prepare(`SELECT count(*) AS active FROM processing_jobs
+      WHERE type = 'thumbnail' AND status IN ('pending','running') AND (? IS NULL OR library_id = ?)`)
+      .get(libraryId ?? null, libraryId ?? null).active
+  }
+
+  enqueueThumbnailBatch(plans) {
+    return transaction(this.#db, () => {
+      let capacity = Math.max(0, 128 - this.activeThumbnails())
+      const jobIds = []
+      let examined = 0
+      for (const { id, libraryId, key, status } of plans) {
+        const previous = status === 'ready' && this.latestThumbnail(id, key)
+        if (status === 'ready' && (!previous || previous.status === 'completed')) {
+          if (!capacity) break
+          const job = this.#enqueueThumbnail(id, libraryId, key)
+          if (job) {
+            capacity--
+            jobIds.push(job.id)
+          }
+        }
+        examined++
+      }
+      return { examined, jobIds }
     })
   }
 

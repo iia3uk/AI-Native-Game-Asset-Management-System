@@ -10,6 +10,7 @@ The current development version is `0.1.0`. Product and Beta development starts 
 - The indexed library, CLI and read-only MCP share an offline ranked search mode. It maps English and Russian terms to catalog concepts and applies numeric triangle budgets to analyzed geometry. Migration backfills existing files from saved metadata and analysis.
 - Schema 20 adds optional OpenAI-compatible embeddings for the indexed library and CLI. A user-initiated batch indexes generated text for one library. Search can combine cosine similarity with offline catalog ranking while keeping library, file type and triangle filters. Provider failures fall back to offline results. See [provider configuration](USER_GUIDE.md#optional-embedding-search).
 - A local quantized MiniLM-L3-v2 model ranked the demo pine first for a natural-language conifer query in the CLI and Electron. The packaged Windows CLI also indexed and searched against the local model. The model is supplied by the configured provider.
+- Schema 21 stores local silhouette, color and geometry fingerprints from verified preview jobs. The Duplicates panel groups byte-identical files, normalized triangle matches and identical renders. A file card and the CLI and MCP can find visually similar prepared assets. The renderer supports GLB, glTF, VRM, OBJ and PNG in this workflow.
 - Windows verified the catalog on up to 25,000 synthetic files. The selective smart search p95 was 9.53 ms and all unchanged scans reused their hashes. [Benchmark method and results](BENCHMARKS.md).
 
 ## Active stabilization

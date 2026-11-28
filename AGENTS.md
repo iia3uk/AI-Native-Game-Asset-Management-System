@@ -10,4 +10,5 @@
 - Prioritize the indexed library, offline search, automation and the Windows Beta workflow. Reopen decoder work for regressions, security fixes and product blockers.
 - Keep generated catalog data separate from manual metadata. Identify measured facts and filename-based inferences. Use opt-in provider calls and explicit asset-sharing authorization.
 - Keep embedding requests out of scans and agent tools. Only send the chosen search query or the generated document for an explicitly selected library.
+- Keep similarity fingerprints tied to verified thumbnail inputs. Treat matches as inspection results and keep source cleanup in its existing confirmed workflow.
 - Update status and docs with each tested milestone. Commit locally. Publishing, creating release tags and external transfers require specific authorization.

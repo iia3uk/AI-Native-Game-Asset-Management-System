@@ -4,6 +4,8 @@
 
 The optional embedding search combines catalog matches with semantic similarity from a local or external OpenAI-compatible model. Indexing starts on request for a selected library. [Provider setup](docs/USER_GUIDE.md#optional-embedding-search).
 
+The library compares local previews, groups normalized geometry matches and identifies byte-identical files. [Similarity and duplicate search](docs/USER_GUIDE.md#find-duplicate-and-similar-assets).
+
 [Русский README](README.ru.md) · [User guide](docs/USER_GUIDE.md) · [Development status](docs/STATUS.md)
 
 ![Asset Viewer with the procedural woodland cabin demo](docs/screenshots/demo.png)

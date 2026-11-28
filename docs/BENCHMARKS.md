@@ -15,3 +15,7 @@ All unchanged scans reused every SHA-256. The previous schema recorded 13.29 s f
 ## Embedding comparison
 
 The schema 20 vector store compared all 25,000 files in one synthetic library with 384-dimensional cached vectors. Twenty timed comparisons after five warmups took 152.27 ms at p50 and 268.00 ms at p95 on Windows. This measures SQLite reads and cosine ranking. Provider requests, lexical search and Electron rendering were outside the timed section.
+
+## Visual comparison
+
+The schema 21 similarity store searched an in-memory SQLite library with 25,000 synthetic texture descriptors of 576 bytes each. The initial query used asset ID order and reached 977.09 ms at p95. Reading the candidates in row order and loading file metadata for the ranked results brought the final run to 98.00 ms at p50 and 146.24 ms at p95. Each run timed 20 searches after five warmups with 24,999 candidates per search. Thumbnail generation and rendering the results are outside the measurement.

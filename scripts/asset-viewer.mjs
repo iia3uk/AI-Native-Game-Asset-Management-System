@@ -20,6 +20,7 @@ import { runPackageFolder } from './cli/package-folder.mjs'
 import { runPackageExport } from './cli/package-export.mjs'
 import { assetGroup, assetGroupDocument } from '../core/catalog/relations/asset-group.mjs'
 import { semanticCatalog } from '../core/catalog/embeddings/search.mjs'
+import { queueSimilarity, similarAssets, similarityBatch } from '../core/catalog/similarity/catalog.mjs'
 
 const string = { type: 'string' }
 const flag = { type: 'boolean' }
@@ -54,7 +55,9 @@ const commands = {
   'thumbnail-cache': { args: [], options: { clear: flag, 'dry-run': flag } },
   profiles: { args: [], options: {} },
   profile: { args: ['profile-id'], options: { 'set-json': string, reset: flag } },
-  duplicates: { args: [], options: paging },
+  duplicates: { args: [], options: { ...paging, mode: string, library: string } },
+  similar: { args: ['asset-id'], options: { limit: string, library: string } },
+  'similarity-build': { args: ['library-id'], options: { limit: string, after: string, queue: flag } },
   export: { args: [], options: { library: string } },
   doctor: { args: [], options: {} },
   backup: { args: [], options: { 'dry-run': flag } },
@@ -213,7 +216,27 @@ async function execute(index, paths, command, [input, setting], values) {
     }
     case 'duplicates': {
       const { limit, offset } = page(values)
+      if (values.mode || values.library) return index.similarity.groups({ mode: values.mode,
+        libraryId: values.library, limit, offset })
       return index.duplicates(limit, offset)
+    }
+    case 'similar': {
+      const result = await similarAssets(index, input, { libraryId: values.library, limit: page(values).limit })
+      if (!result) throw new IndexInputError('Asset unavailable.')
+      return result
+    }
+    case 'similarity-build': {
+      const { limit, offset: after } = page({ limit: values.limit ?? String(similarityBatch), offset: values.after })
+      const batch = queueSimilarity(index, { libraryId: input, after, limit })
+      if (values.queue || !batch.queued) return batch
+      const cache = new ThumbnailCache(paths.thumbnails)
+      const results = []
+      for (const id of batch.jobIds) {
+        const job = await waitForJob(index, id, { type: 'thumbnail', cache })
+        results.push({ id, status: job.status, error: job.error })
+      }
+      if (results.some(job => job.status !== 'completed')) process.exitCode = 1
+      return { ...batch, results }
     }
     case 'export': return index.exportMetadata(values.library)
     case 'doctor': return { node: process.version, platform: process.platform, database: paths.database, ...index.integrity() }
@@ -315,7 +338,7 @@ async function main([command, ...args]) {
   const queuesPreview = command === 'preview' && !values.status
   const changesJob = command === 'jobs' && Object.keys(jobActions).filter(action => values[action]).length
   if (changesJob && (!input || changesJob > 1)) throw new IndexInputError('Specify a job ID and one action.')
-  const readOnly = (!['connect', 'scan', 'watch', 'watch-packages', 'embedding-index'].includes(command) &&
+  const readOnly = (!['connect', 'scan', 'watch', 'watch-packages', 'embedding-index', 'similarity-build'].includes(command) &&
     !modifiesProfile && !queuesPreview && !changesJob) ||
     Boolean(values['dry-run'])
   const index = readOnly ? new AssetIndex(paths.database, { readOnly }) : await AssetIndex.open(paths.database)

@@ -49,6 +49,20 @@ Select an indexed file and expand **Состав ассета**. A local OBJ can
 
 Use `asset-viewer related <asset-id> --json` to read the group. The response includes the primary model ID when several model files belong to the same manifest entry. For package files, the recorded import job ID and asset position identify the existing selective export option.
 
+### Find duplicate and similar assets
+
+Open **Индекс → Дубликаты**. **Побайтовые копии** works as soon as the library has been scanned. For **Совпадающая геометрия** or **Одинаковая миниатюра**, select a library and click **Подготовить библиотеку**. The thumbnail worker prepares entries in the background. Stopping the batch leaves its already queued jobs available to finish. Open a group and select a file to inspect it in the catalog.
+
+Open **Похожие ассеты** in a model or texture card to compare it with prepared files of the same media kind. Similarity uses silhouette and color from a fixed-size preview. Geometry can match across position changes, uniform rescaling and face reordering. The render uses a fixed viewpoint and base material colors. Treat matches as a starting point for inspection when textures, UVs, rigs or materials matter. Supported inputs are GLB, glTF, VRM, OBJ and noninterlaced 8-bit RGB, RGBA or grayscale PNG within the worker limits.
+
+```sh
+npm run cli -- similarity-build <library-id> --json
+npm run cli -- duplicates --mode geometry --library <library-id> --json
+npm run cli -- similar <asset-id> --library <library-id> --json
+```
+
+The build command handles one page. When it returns `nextCursor`, use that value as `--after` for the next page. Files that exceed preview limits or fail rendering can remain unprepared. Open the file to view or retry its preview job. Clearing the PNG cache keeps finished fingerprints available for comparison.
+
 ## Import a Unity package
 
 Open **Индекс → Импорт пакетов Unity и Unreal**. In the desktop app, select or drop up to 16 files. Use **Выбрать папку ресурсов…** for direct folder imports. In the browser, enter the full local path and click **Проанализировать**. Expand a package to see its contents, then choose **Обработать и добавить в индекс**. With multiple packages analyzed, **Обработать проанализированные пакеты** queues the remaining packages using settings supported by each format. The jobs list displays progress and offers cancellation or retry where available.

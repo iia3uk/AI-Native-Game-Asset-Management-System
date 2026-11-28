@@ -4,6 +4,7 @@ import { packageOutputRoots } from './schema/package-storage.mjs'
 import { packageCleanup, packageCleanupOutcomes } from './schema/package-cleanup.mjs'
 import { assetIntelligenceSchema } from './schema/asset-intelligence.mjs'
 import { assetVectorsSchema } from './schema/asset-vectors.mjs'
+import { assetSimilaritySchema } from './schema/asset-similarity.mjs'
 import { IntelligenceRecords } from './intelligence/records.mjs'
 
 const initial = `
@@ -198,7 +199,7 @@ const packageImportPause = `
     CHECK (pause_requested IN (0, 1) AND (type = 'package-import' OR pause_requested = 0));
 `
 
-export const schemaVersion = 20
+export const schemaVersion = 21
 
 export function transaction(db, write) {
   db.exec('BEGIN IMMEDIATE')
@@ -245,6 +246,7 @@ export function migrate(db) {
       db.exec(assetVectorsSchema)
       new IntelligenceRecords(db).backfill(db)
     }
+    if (lockedVersion < 21) db.exec(assetSimilaritySchema)
     db.exec('PRAGMA user_version = ' + schemaVersion)
   })
 }

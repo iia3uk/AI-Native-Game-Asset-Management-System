@@ -132,20 +132,21 @@ export class ProcessingWorker {
     const plan = this.index.thumbnailSource(job.assetId)
     if (plan?.key !== job.sourceKey || !await thumbnailCurrent(plan)) throw sourceChanged()
     advance(10)
-    const publish = (cacheFile = () => {}) => {
+    const publish = (cacheFile = () => {}, fingerprint) => {
       signal.throwIfAborted()
       this.index.jobs.completeThumbnail(job.id, this.#id, () => {
         const source = this.index.thumbnailSource(job.assetId)
         if (source?.key !== plan.key) throw sourceChanged()
+        if (fingerprint) this.index.similarity.save(source, fingerprint)
         cacheFile()
       })
     }
-    if (await this.cache.get(plan.key)) return publish()
-    const image = await generateThumbnail(plan, signal)
+    if (this.index.similarity.fresh(plan) && await this.cache.get(plan.key)) return publish()
+    const { image, ...fingerprint } = await generateThumbnail(plan, signal)
     const current = this.index.thumbnailSource(job.assetId)
     if (current?.key !== plan.key || !await thumbnailCurrent(current)) throw sourceChanged()
     advance(85)
-    await this.cache.put(plan.key, image, signal, publish)
+    await this.cache.put(plan.key, image, signal, cacheFile => publish(cacheFile, fingerprint))
   }
 }
 
@@ -173,7 +174,7 @@ async function generateThumbnail(plan, signal) {
       worker.once('exit', () => reject(new Error('Thumbnail renderer exited without an image.')))
       worker.once('message', message => {
         if (message.error) reject(new IndexInputError(message.error))
-        else resolve(message.image)
+        else resolve(message)
       })
     })
   } finally {

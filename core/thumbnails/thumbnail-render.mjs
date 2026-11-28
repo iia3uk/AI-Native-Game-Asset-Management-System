@@ -4,6 +4,7 @@ import { OBJLoader } from 'three/addons/loaders/OBJLoader.js'
 import { dependencyLocation } from '../analysis/asset-analysis.mjs'
 import { readThumbnailSource } from './thumbnail-input.mjs'
 import { renderThumbnail } from './thumbnail-raster.mjs'
+import { renderTexture } from './thumbnail-texture.mjs'
 
 const invalid = () => new Error('Некорректная геометрия glTF.')
 const limit = () => new Error('Модель слишком сложна для миниатюры.')
@@ -152,8 +153,8 @@ async function loadModel(bytes, plan) {
 
 try {
   const source = await readThumbnailSource(workerData.root, workerData)
-  const model = await loadModel(source, workerData)
-  parentPort.postMessage({ image: renderThumbnail(model) })
+  const result = workerData.ext === 'png' ? renderTexture(source) : renderThumbnail(await loadModel(source, workerData))
+  parentPort.postMessage(result)
 } catch (error) {
   const message = /^\p{Script=Cyrillic}/u.test(error.message) ? error.message : 'Не удалось прочитать геометрию модели.'
   parentPort.postMessage({ error: message })

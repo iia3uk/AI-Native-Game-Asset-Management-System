@@ -20,6 +20,7 @@ import { sharedDirectoryAvailable } from '../packages/storage/shared.mjs'
 import { smartQuery } from '../catalog/intelligence/query.mjs'
 import { IntelligenceRecords } from './intelligence/records.mjs'
 import { SemanticVectors } from './intelligence/vectors.mjs'
+import { SimilarityRecords } from './intelligence/similarity.mjs'
 
 const readable = 'a.id, a.library_id AS libraryId, l.name AS library, a.path, a.name, a.ext, a.kind,' +
   ' a.size, a.mtime, a.hash, a.first_seen AS firstSeen, a.missing_since AS missingSince,' +
@@ -91,6 +92,7 @@ export class AssetIndex {
       this.packageStorage = new PackageStorage(this.#db)
       this.qualityProfiles = new QualityProfiles(this.#db)
       this.vectors = new SemanticVectors(this.#db)
+      this.similarity = new SimilarityRecords(this.#db)
     } catch (error) {
       this.#db.close()
       throw error
@@ -453,7 +455,7 @@ export class AssetIndex {
     if (!asset || (libraryIds !== undefined && !libraryIds.includes(asset.libraryId))) return null
     const scope = this.libraryStorage(asset.libraryId)
     if (scope && !sharedDirectoryAvailable(scope)) return null
-    const dependencies = asset.ext === 'obj' ? [] : this.#db.prepare(`
+    const dependencies = ['obj', 'png'].includes(asset.ext) ? [] : this.#db.prepare(`
       SELECT d.location, d.path AS reference, b.path, b.size, b.hash, b.mtime, b.ctime
       FROM asset_dependencies d LEFT JOIN assets b ON b.library_id = ? AND b.path_key = d.path_key AND b.missing_since IS NULL
       WHERE d.asset_id = ? AND d.role = 'buffer' AND d.location <> 'embedded' ORDER BY d.ordinal`).all(asset.libraryId, id)

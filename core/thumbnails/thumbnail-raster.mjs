@@ -1,6 +1,8 @@
 import { Box3, Matrix4, Vector3 } from 'three'
 import { encodePngScanlines } from '../files/png.mjs'
 import { thumbnailSize as size } from './thumbnail-input.mjs'
+import { visualFingerprint } from '../catalog/similarity/visual.mjs'
+import { geometryFingerprint } from '../catalog/similarity/geometry.mjs'
 
 const faceLimit = 75_000
 const rasterLimit = 30_000_000
@@ -46,6 +48,7 @@ export function renderThumbnail(scene) {
   const stride = size * 3 + 1
   const pixels = Buffer.alloc(stride * size)
   const depth = new Float64Array(size ** 2).fill(-Infinity)
+  const alpha = new Uint8Array(size ** 2)
   let budget = rasterLimit
   let painted = false
 
@@ -88,11 +91,13 @@ export function renderThumbnail(scene) {
         const offset = y * size + x
         if (z <= depth[offset]) continue
         depth[offset] = z
+        alpha[offset] = 255
         pixels.set(rgb, y * stride + x * 3 + 1)
         painted = true
       }
     }
   }
   if (!painted) throw new Error('Грани модели не видны с ракурса миниатюры.')
-  return encodePngScanlines(size, size, pixels)
+  return { image: encodePngScanlines(size, size, pixels), geometryHash: geometryFingerprint(meshes),
+    ...visualFingerprint(pixels, alpha, size) }
 }

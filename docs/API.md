@@ -22,6 +22,10 @@ The server binds to IPv4 loopback. Browser writes require the current origin and
 | POST | `/api/index/semantic/build` | `libraryId`, optional `limit` (1–64), and `allowRemote: true` for an external provider. Returns `written`, provider status and updated coverage |
 | POST | `/api/index/semantic/search` | `q`, `libraryId`, optional `kind` and `limit` (1–100), and `allowRemote: true` for external calls. Returns a result page and `semantic` status including fallback or comparison details |
 | GET | `/api/index/duplicates` | `limit`, `offset`. Hash groups among available files in connected libraries |
+| GET | `/api/index/similarity` | Optional `library`. Returns counts of eligible files, indexed fingerprints and active thumbnail jobs |
+| POST | `/api/index/similarity/build` | `libraryId`, optional `after` and `limit` (1–64). Enqueues thumbnail jobs and returns `queued`, `jobIds`, `skipped`, `nextCursor` and `waiting` |
+| GET | `/api/index/similarity/groups` | `mode` (`bytes`, `geometry` or `visual`), optional `library`, `limit` and `offset`. Returns `groups` and `nextOffset` |
+| GET | `/api/index/similarity/members` | Group `key` and `kind`, plus the same `mode` and library filter. Returns paged `assets` |
 | GET | `/api/index/assets/:id` | Returns `asset`, the latest 100 `versions` and `analysis`. Optional `profile` adds a `validation` report |
 | POST | `/api/index/assets/:id` | Partial update of `category`, `tags`, `note`, `review` or `license` |
 | POST | `/api/index/assets/:id/open` | Returns the legacy viewer folder session, group and file identity |
@@ -30,6 +34,7 @@ The server binds to IPv4 loopback. Browser writes require the current origin and
 | GET | `/api/index/assets/:id/thumbnail` | Thumbnail status, active or recent job when applicable, or PNG URL and byte size when available |
 | POST | `/api/index/assets/:id/thumbnail` | Empty object. Queues generation if applicable. Returns 202 with the new or active job, or 200 with the current thumbnail status |
 | GET | `/api/index/assets/:id/thumbnail-image?v=<key>` | Returns a cached PNG when the key still matches the current source and the geometry buffers |
+| GET | `/api/index/assets/:id/similar` | Optional `library` and `limit`. Returns fingerprint status and ranked matches of the same media kind with `sameGeometry`, `samePreview` and distance |
 | GET | `/api/index/thumbnail-cache` | Returns `entries`, `bytes` and the configured byte `limit` |
 | POST | `/api/index/thumbnail-cache/clear` | Empty object. Removes generated thumbnails and returns cache usage |
 | GET | `/api/index/quality-profiles` | Returns the six saved or default profiles and the supported field definitions |

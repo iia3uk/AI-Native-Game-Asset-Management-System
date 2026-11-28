@@ -9,10 +9,10 @@ const labels = {
   missing: '',
   stale: 'Файл или геометрический буфер изменился. Обновите индекс.',
   unavailable: 'Исходный файл или геометрический буфер недоступен.',
-  limited: 'Модель превышает допустимый размер для миниатюры.',
+  limited: 'Файл превышает допустимый размер для миниатюры.',
 }
 
-export function mountIndexThumbnail({ json, post }) {
+export function mountIndexThumbnail({ json, post, onAvailable }) {
   const panel = $('')
   const image = $('-image')
   const generate = $('-generate')
@@ -62,7 +62,7 @@ export function mountIndexThumbnail({ json, post }) {
 
   async function refresh(write) {
     clearTimeout(timer)
-    if (!asset || asset.kind !== 'model') return
+    if (!asset || !['model', 'image'].includes(asset.kind)) return
     const request = ++sequence
     if (write) generate.disabled = cancel.disabled = true
     try {
@@ -71,6 +71,7 @@ export function mountIndexThumbnail({ json, post }) {
       const preview = await json(path())
       if (request !== sequence) return
       const wasActive = active(current?.status)
+      if (preview.status === 'available' && current?.status !== 'available') onAvailable?.()
       show(preview)
       if (cache.open && wasActive && !active(preview.status)) void refreshCache()
     } catch (error) {

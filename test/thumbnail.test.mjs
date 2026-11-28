@@ -94,10 +94,14 @@ test('HTTP renders a GLB, OBJ and external-buffer glTF, and rejects stale output
     assert.equal(usage.entries, 3)
     assert.ok(usage.bytes > 0 && usage.bytes <= usage.limit)
     const changed = binary([[0, 0, 0], [2, 0, 0], [1.9, 2, 1]])
+    const similar = async () => (await (await server.request(endpoint('triangle.gltf').replace(/thumbnail$/, 'similar'))).json()).status
+    assert.equal(await similar(), 'ready')
     await writeFile(binPath, changed)
+    assert.equal(await similar(), 'stale')
     assert.equal((await (await server.request(endpoint('triangle.gltf'))).json()).status, 'stale')
     assert.equal((await server.request(original.preview.url)).status, 404)
     assert.equal((await scan()).status, 200)
+    assert.equal(await similar(), 'unindexed')
     const updated = await render('triangle.gltf')
     assert.notEqual(updated.preview.url, original.preview.url)
     assert.notDeepEqual(updated.image, original.image)
@@ -177,7 +181,7 @@ test('schema 5 scan records survive migration and a queued thumbnail resumes aft
   index = await AssetIndex.open(database)
   let queued
   try {
-    assert.equal(index.integrity().schemaVersion, 20)
+    assert.equal(index.integrity().schemaVersion, 21)
     assert.equal(index.jobs.get(scan.id).createdAt, scan.createdAt)
     assert.equal(index.asset(model.id).note, 'Keep reviewed model')
     queued = index.jobs.enqueueThumbnail(index.thumbnailSource(model.id))

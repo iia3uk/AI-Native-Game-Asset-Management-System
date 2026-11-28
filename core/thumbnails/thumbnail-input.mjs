@@ -2,16 +2,16 @@ import { createHash } from 'node:crypto'
 import { open } from 'node:fs/promises'
 import { checkedPath, fileInfo, sameFile } from '../files/asset-files.mjs'
 
-const thumbnailVersion = 1
+const thumbnailVersion = 2
 export const thumbnailSize = 160
 const maxSourceBytes = 32 * 1024 ** 2
 const maxObjBytes = 4 * 1024 ** 2
 const maxBuffers = 16
-const formats = new Set(['glb', 'vrm', 'gltf', 'obj'])
+export const thumbnailFormats = new Set(['glb', 'vrm', 'gltf', 'obj', 'png'])
 const changedMessage = 'Исходный файл или буфер изменился. Обновите индекс.'
 
 export function thumbnailPlan(asset, dependencies) {
-  if (!formats.has(asset.ext)) return { status: 'unsupported' }
+  if (!thumbnailFormats.has(asset.ext)) return { status: 'unsupported' }
   if (asset.missingSince || !asset.hash) return { status: 'unavailable' }
   if (dependencies.some(file => file.location !== 'local' || !file.hash)) return { status: 'unavailable' }
   if (dependencies.length > maxBuffers || asset.size > (asset.ext === 'obj' ? maxObjBytes : maxSourceBytes) ||
