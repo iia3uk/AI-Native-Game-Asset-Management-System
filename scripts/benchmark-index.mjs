@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { performance } from 'node:perf_hooks'
@@ -11,7 +11,8 @@ if (sizes.some(size => !Number.isInteger(size) || size < 1 || size > 50000)) {
 }
 const directory = await mkdtemp(join(tmpdir(), 'asset-viewer-benchmark-'))
 try {
-  const index = await AssetIndex.open(join(directory, 'index.sqlite'))
+  const database = join(directory, 'index.sqlite')
+  const index = await AssetIndex.open(database)
   try {
     for (const [run, size] of sizes.entries()) {
       const library = join(directory, 'library-' + run)
@@ -27,8 +28,25 @@ try {
       const first = await index.scan(id)
       const rescanning = performance.now()
       const second = await index.scan(id)
+      const unchangedScanMs = Math.round(performance.now() - rescanning)
+      const measure = query => {
+        const samples = []
+        for (let iteration = 0; iteration < 100; iteration++) {
+          const asset = (iteration * 131) % size
+          const before = performance.now()
+          const found = index.search({ ...query(asset), libraryId: id, limit: 25 })
+          samples.push(performance.now() - before)
+          if (!found.assets.some(row => row.name === 'bench-' + asset + '.obj')) throw new Error('Search missed the benchmark model.')
+        }
+        samples.sort((left, right) => left - right)
+        return { p50: Number(samples[49].toFixed(3)), p95: Number(samples[94].toFixed(3)) }
+      }
+      const textSearchMs = measure(asset => ({ q: 'bench-' + asset + '.obj' }))
+      const smartSearchMs = measure(asset => ({ q: 'найди модель bench ' + asset, mode: 'smart' }))
+      const [databaseFile, journal] = await Promise.all([stat(database), stat(database + '-wal')])
       console.log(JSON.stringify({ files: size, firstScanMs: Math.round(rescanning - started),
-        unchangedScanMs: Math.round(performance.now() - rescanning), hashed: first.hashed, reused: second.reused }))
+        unchangedScanMs, textSearchMs, smartSearchMs, databaseBytes: databaseFile.size, walBytes: journal.size,
+        hashed: first.hashed, reused: second.reused }))
     }
   } finally { await index.close() }
 } finally { await rm(directory, { recursive: true, force: true }) }

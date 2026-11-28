@@ -2,6 +2,8 @@ import { packageWatch, packageWatchByFormat, packageWatchIoStore, packageWatchSe
 import { folderRunsSchema } from './schema/folder-runs.mjs'
 import { packageOutputRoots } from './schema/package-storage.mjs'
 import { packageCleanup, packageCleanupOutcomes } from './schema/package-cleanup.mjs'
+import { assetIntelligenceSchema } from './schema/asset-intelligence.mjs'
+import { IntelligenceRecords } from './intelligence/records.mjs'
 
 const initial = `
   CREATE TABLE libraries (
@@ -195,7 +197,7 @@ const packageImportPause = `
     CHECK (pause_requested IN (0, 1) AND (type = 'package-import' OR pause_requested = 0));
 `
 
-export const schemaVersion = 18
+export const schemaVersion = 19
 
 export function transaction(db, write) {
   db.exec('BEGIN IMMEDIATE')
@@ -234,6 +236,10 @@ export function migrate(db) {
     if (lockedVersion < 16) db.exec(packageWatchIoStore)
     if (lockedVersion < 17) db.exec(packageCleanup)
     if (lockedVersion < 18) db.exec(packageCleanupOutcomes)
+    if (lockedVersion < 19) {
+      db.exec(assetIntelligenceSchema)
+      new IntelligenceRecords(db).backfill(db)
+    }
     db.exec('PRAGMA user_version = ' + schemaVersion)
   })
 }

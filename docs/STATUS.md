@@ -1,6 +1,12 @@
 # Development status
 
-The current development version is `0.1.0`. Stabilization uses published `main` at `2a6b1b9` as its reference. Development is local on `develop/asset-core`.
+The current development version is `0.1.0`. Product and Beta development starts from published `main` at `6c8c97f` on the local `develop/product-beta` branch.
+
+## Catalog
+
+- Schema 19 classifies indexed models, textures, materials, animations and audio during scans. Titles and paths suggest tags and verified technical metrics provide facts. English and Russian descriptions, generated tags and user metadata are stored separately.
+- The indexed library, CLI and read-only MCP share an offline ranked search mode. It maps English and Russian terms to catalog concepts and applies numeric triangle budgets to analyzed geometry. Migration backfills existing files from saved metadata and analysis. AI providers and embeddings are upcoming product milestones.
+- Windows verified the catalog on up to 25,000 synthetic files. The selective smart search p95 was 9.53 ms and all unchanged scans reused their hashes. [Benchmark method and results](BENCHMARKS.md).
 
 ## Active stabilization
 

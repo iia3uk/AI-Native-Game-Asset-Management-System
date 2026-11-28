@@ -2,6 +2,14 @@
 
 The sections describe planned increments. See [STATUS.md](STATUS.md) for shipped work.
 
+## Product and Beta priorities
+
+1. Keep source protection, queue recovery and independent decoder CI as release gates.
+2. Build the logical catalog on verified dependencies. Extend offline classification and search with an opt-in provider for semantic similarity and preview analysis.
+3. Develop the library workspace, collections, automation rules and processing queue controls.
+4. Add game project profiles and resource recommendations. Expand the local CLI and scoped MCP operations.
+5. Validate the complete Windows install, portable workflow, performance and documentation for the first public Beta.
+
 ## Stabilization priorities
 
 1. Protect active projects and retain native originals throughout import and export. Expose recovery details from the operation journal and establish the conditions for a separate archive-backed cleanup action.

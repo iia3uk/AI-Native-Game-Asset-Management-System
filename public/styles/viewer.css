@@ -182,7 +182,11 @@ textarea { resize: vertical; min-height: 60px; padding: 7px 8px; font-size: 13px
 .index-header { justify-content: space-between; margin-bottom: 10px; }
 .index-header h2, .index-toolbar p { margin: 0; }
 .index-query, .index-fields { display: grid; gap: 8px 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.index-query { grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr)); }
 .index-query-text { grid-column: 1 / -1; }
+.index-classification { margin-block: 8px; color: var(--muted); }
+.index-classification p { margin: 0 0 6px; }
+.index-classification ul { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; padding: 0; list-style: none; }
 .index-toolbar { margin-top: 8px; }
 .index-toolbar #index-count { margin-inline-start: auto; }
 .index-results { display: grid; gap: 4px; max-height: 260px; padding: 0; margin: 8px 0 0; overflow: auto; list-style: none; }

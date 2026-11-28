@@ -194,6 +194,7 @@ export function indexRoutes({ database, thumbnailDirectory, importDirectory, ign
       if (method === 'GET' && resource === 'search' && !id) {
         return json(response, 200, index.search({
           q: params.get('q') ?? '', libraryId: params.get('library'), kind: params.get('kind'),
+          mode: params.get('mode') ?? undefined,
           limit: Number(params.get('limit') ?? 50), offset: Number(params.get('offset') ?? 0),
         }))
       }

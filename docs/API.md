@@ -17,7 +17,7 @@ The server binds to IPv4 loopback. Browser writes require the current origin and
 | POST | `/api/index/jobs/:id/resume` | Queues a paused package import with the same job ID and settings. Returns 202. Returns 409 while its worker is still stopping or if the job cannot be resumed |
 | POST | `/api/index/jobs/:id/retry` | Queues a failed, cancelled or interrupted job with fewer than three started attempts |
 | POST | `/api/index/libraries/:id/disconnect` | Empty object. Hides the library and retains its records |
-| GET | `/api/index/search` | `q`, `library`, `kind`, `limit` (1–100), `offset`. Returns `assets` and `nextOffset` |
+| GET | `/api/index/search` | `q`, `library`, `kind`, `mode` (`text` by default or `smart`), `limit` (1–100), `offset`. Returns `assets`, including generated `classification` data, and `nextOffset` |
 | GET | `/api/index/duplicates` | `limit`, `offset`. Hash groups among available files in connected libraries |
 | GET | `/api/index/assets/:id` | Returns `asset`, the latest 100 `versions` and `analysis`. Optional `profile` adds a `validation` report |
 | POST | `/api/index/assets/:id` | Partial update of `category`, `tags`, `note`, `review` or `license` |

@@ -1,0 +1,13 @@
+# Catalog benchmark
+
+Run `npm run benchmark -- 1000 10000 25000` to create and scan three synthetic libraries. Each contains small OBJ files with unique names and content. The script times and checks 100 queries per search mode and reports scan time, SHA-256 reuse and the SQLite and WAL file sizes. Library sizes in the output refer to the selected library. The database grows across the three runs.
+
+## Windows baseline and product milestone
+
+Measured on Windows with Node.js 24.18.0 on November 28, 2026. Each latency pair is p50 and p95 in milliseconds. These measurements exercise the SQLite catalog and exclude Electron rendering time and real asset conversion.
+
+- 1,000 assets. Initial scan 1.51 s, unchanged scan 0.17 s. Text search 0.31 and 0.40 ms. Smart search 0.21 and 0.27 ms.
+- 10,000 assets. Initial scan 16.49 s, unchanged scan 1.97 s. Text search 1.83 and 2.53 ms. Smart search 1.13 and 1.38 ms.
+- 25,000 assets. Initial scan 43.68 s, unchanged scan 5.23 s. Text search 5.39 and 7.22 ms. Smart search 2.49 and 9.53 ms.
+
+All unchanged scans reused every SHA-256. The previous schema recorded 13.29 s for the initial 10,000-file scan and 1.39 s for the unchanged scan on the same fixture. The new schema adds derived profile and search writes to the initial scan. Repeat runs are needed to quantify filesystem variance and the effect on unchanged scans. The latency samples cover selective searches for one known file and leave broad catalog queries and real library conversions for separate measurements.

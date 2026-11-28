@@ -1,0 +1,29 @@
+import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
+import { test } from 'node:test'
+import { promisify } from 'node:util'
+import { testDirectory } from '../server-fixture.mjs'
+
+const execute = promisify(execFile)
+const release = resolve(process.env.ASSET_VIEWER_TEST_PACKAGED_DIR || 'release/win-unpacked')
+const executable = join(release, 'Asset Viewer.exe')
+const cli = join(release, 'resources', 'app.asar', 'scripts', 'asset-viewer.mjs')
+
+test('the packaged app classifies an indexed file and searches offline in Russian', { timeout: 30_000 }, async t => {
+  const root = await testDirectory(t)
+  const library = join(root, 'library')
+  await mkdir(library)
+  const source = join(library, 'StylizedPine.obj')
+  const geometry = 'v 0 0 0\nv 0 1 0\nv 1 0 0\nf 1 2 3\n'
+  await writeFile(source, geometry)
+  const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1', ASSET_VIEWER_DATA_DIR: join(root, 'data') }
+  const query = async (...args) => JSON.parse((await execute(executable, [cli, ...args, '--json'], { env, windowsHide: true })).stdout)
+  const { id } = await query('connect', library)
+  await query('scan', id)
+  const { assets } = await query('search', 'найди стилизованные сосны до 1 треугольника', '--smart', '--library', id)
+  assert.deepEqual(assets.map(asset => asset.name), ['StylizedPine.obj'])
+  assert.ok(assets[0].classification.tags.some(tag => tag.id === 'lowpoly' && tag.source === 'analysis'))
+  assert.equal(await readFile(source, 'utf8'), geometry)
+})

@@ -29,7 +29,7 @@ const commands = {
   scan: { args: ['library-id'], options: { 'dry-run': flag } },
   watch: { args: ['library-id', 'on|off'], options: {} },
   'watch-packages': { args: ['library-id', 'on|off'], options: { format: string } },
-  search: { args: ['query?'], options: { ...paging, library: string, kind: string, hash: string } },
+  search: { args: ['query?'], options: { ...paging, library: string, kind: string, hash: string, smart: flag } },
   inspect: { args: ['asset-id'], options: { profile: string } },
   preview: { args: ['asset-id'], options: { 'dry-run': flag, queue: flag, status: flag } },
   jobs: { args: ['job-id?'], options: { ...paging, library: string, type: string,
@@ -152,7 +152,8 @@ async function execute(index, paths, command, [input, setting], values) {
       }
       return { dryRun: true, files, bytes }
     }
-    case 'search': return index.search({ q: input, kind: values.kind, libraryId: values.library, hash: values.hash, ...page(values) })
+    case 'search': return index.search({ q: input, mode: values.smart ? 'smart' : 'text', kind: values.kind,
+      libraryId: values.library, hash: values.hash, ...page(values) })
     case 'profiles': return index.qualityProfiles.list()
     case 'profile': {
       const profile = index.qualityProfiles.get(input)

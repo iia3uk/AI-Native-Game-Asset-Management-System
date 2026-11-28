@@ -279,6 +279,10 @@
           <option value="image">Текстуры</option><option value="other">Другие файлы</option>
         </select>
       </div>
+      <div>
+        <label for="index-search-mode">Режим поиска</label>
+        <select id="index-search-mode"><option value="text">По тексту</option><option value="smart">По смыслу</option></select>
+      </div>
       <div class="index-query-text">
         <label for="index-search">Имя, путь, формат или метаданные</label>
         <div class="folder-path-row">
@@ -341,6 +345,7 @@
       </div>
       <label for="index-note">Заметка</label>
       <textarea id="index-note" name="note" rows="2" maxlength="1200"></textarea>
+      <div id="index-classification" class="index-classification" aria-label="Автоматическая классификация" hidden></div>
       <details id="index-analysis" class="index-analysis">
         <summary>Технический анализ</summary>
         <p id="index-analysis-status" class="notice"></p>

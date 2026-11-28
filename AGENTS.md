@@ -7,4 +7,6 @@
 - Organize core code by responsibility. Keep archive handling, engine-specific adapters, conversion, index and UI components in their own directories as they are added.
 - Treat the selected library root as a read-only asset boundary. Use application directories for generated data.
 - Keep runtime databases, secrets, machine-local configuration and private assets out of Git.
+- Prioritize the indexed library, offline search, automation and the Windows Beta workflow. Reopen decoder work for regressions, security fixes and product blockers.
+- Keep generated catalog data separate from manual metadata. Identify measured facts and filename-based inferences. Use opt-in provider calls and explicit asset-sharing authorization.
 - Update status and docs with each tested milestone. Commit locally. Publishing, creating release tags and external transfers require specific authorization.

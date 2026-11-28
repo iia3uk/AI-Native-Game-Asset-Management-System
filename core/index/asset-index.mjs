@@ -17,6 +17,8 @@ import { watchUnityBinarySource } from '../packages/unity/bundle/watch-source.mj
 import { FolderRuns } from '../packages/folder-processing/state.mjs'
 import { PackageStorage } from '../packages/storage/registry.mjs'
 import { sharedDirectoryAvailable } from '../packages/storage/shared.mjs'
+import { smartQuery } from '../catalog/intelligence/query.mjs'
+import { IntelligenceRecords } from './intelligence/records.mjs'
 
 const readable = 'a.id, a.library_id AS libraryId, l.name AS library, a.path, a.name, a.ext, a.kind,' +
   ' a.size, a.mtime, a.hash, a.first_seen AS firstSeen, a.missing_since AS missingSince,' +
@@ -29,7 +31,9 @@ const timestamp = () => new Date().toISOString()
 const folded = value => value.normalize('NFKC').toLowerCase()
 const content = (path, metadata = {}) =>
   folded([path, metadata.category, ...JSON.parse(metadata.tags ?? '[]'), metadata.note, metadata.license].join('\n'))
-const shape = asset => asset && { ...asset, tags: JSON.parse(asset.tags) }
+const indexedCatalog = 'FROM assets a JOIN libraries l ON a.library_id = l.id LEFT JOIN asset_intelligence i ON i.rowid = a.rowid'
+const shape = asset => asset && { ...asset, tags: JSON.parse(asset.tags),
+  ...(asset.classification && { classification: JSON.parse(asset.classification) }) }
 
 export { IndexInputError } from './index-errors.mjs'
 
@@ -60,6 +64,7 @@ function allowedLibraries(condition, args, libraryIds) {
 
 export class AssetIndex {
   #db
+  #intelligence
   #scans = new Map()
 
   static async open(path) {
@@ -78,6 +83,7 @@ export class AssetIndex {
       } else {
         this.#db.exec('PRAGMA journal_mode=WAL;')
         migrate(this.#db)
+        this.#intelligence = new IntelligenceRecords(this.#db)
       }
       this.jobs = new ProcessingJobs(this.#db)
       this.folderRuns = new FolderRuns(this.#db)
@@ -354,6 +360,7 @@ export class AssetIndex {
             item.dimensions ? JSON.stringify(item.dimensions) : null)
         }
       }
+      if (!before || before.path !== file.path || file.analysis) this.#intelligence.refresh(assetId)
     }
     for (const file of unmatched) if (!file.moved) {
       markMissing.run(now, file.id)
@@ -361,8 +368,9 @@ export class AssetIndex {
     }
   }
 
-  search({ q = '', libraryId, libraryIds, kind, hash, limit = 50, offset = 0 } = {}) {
-    const query = folded(stringField(q, 200))
+  search({ q = '', libraryId, libraryIds, kind, hash, mode = 'text', limit = 50, offset = 0 } = {}) {
+    const query = stringField(q, 200)
+    if (mode !== 'text' && mode !== 'smart') throw new IndexInputError('Неизвестный режим поиска.')
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100 || !Number.isSafeInteger(offset) || offset < 0) {
       throw new IndexInputError('Некорректная страница результатов.')
     }
@@ -384,19 +392,36 @@ export class AssetIndex {
       condition.push('a.hash = ?')
       args.push(hash)
     }
-    const terms = query.split(/\s+/).filter(Boolean)
-    const indexed = terms.filter(term => [...term].length >= 3)
-    if (indexed.length) {
-      condition.push('a.rowid IN (SELECT rowid FROM asset_search WHERE asset_search MATCH ?)')
-      args.push(indexed.map(term => '"' + term.replaceAll('"', '""') + '"').join(' AND '))
-    }
-    for (const term of terms.filter(term => [...term].length < 3)) {
-      condition.push('instr(a.search_text, ?) > 0')
-      args.push(term)
+    let source = indexedCatalog
+    let relevance = ''
+    if (query && mode === 'smart') {
+      const { match, triangles } = smartQuery(query)
+      if (!match && triangles === null) return { assets: [], nextOffset: null }
+      if (match) {
+        source += ' JOIN asset_intelligence_search ON asset_intelligence_search.rowid = a.rowid'
+        condition.push('asset_intelligence_search MATCH ?')
+        args.push(match)
+        relevance = 'bm25(asset_intelligence_search, 5, 1, 4, 3), '
+      }
+      if (triangles !== null) {
+        condition.push('i.triangles BETWEEN 1 AND ?')
+        args.push(triangles)
+      }
+    } else if (query) {
+      const terms = folded(query).split(/\s+/)
+      const indexed = terms.filter(term => [...term].length >= 3)
+      if (indexed.length) {
+        condition.push('a.rowid IN (SELECT rowid FROM asset_search WHERE asset_search MATCH ?)')
+        args.push(indexed.map(term => '"' + term.replaceAll('"', '""') + '"').join(' AND '))
+      }
+      for (const term of terms.filter(term => [...term].length < 3)) {
+        condition.push('instr(a.search_text, ?) > 0')
+        args.push(term)
+      }
     }
     const found = this.#db.prepare(`
-      SELECT ${readable} FROM assets a JOIN libraries l ON a.library_id = l.id
-      WHERE ${condition.join(' AND ')} ORDER BY a.name COLLATE NOCASE, a.id LIMIT ? OFFSET ?
+      SELECT ${readable}, i.profile AS classification ${source}
+      WHERE ${condition.join(' AND ')} ORDER BY ${relevance}a.name COLLATE NOCASE, a.id LIMIT ? OFFSET ?
     `).all(...args, limit + 1, offset)
     return { assets: found.slice(0, limit).map(shape), nextOffset: found.length > limit ? offset + limit : null }
   }
@@ -404,7 +429,7 @@ export class AssetIndex {
   asset(id) {
     validateId(id)
     return shape(this.#db.prepare(`
-      SELECT ${readable}, l.root, l.generation FROM assets a JOIN libraries l ON a.library_id = l.id
+      SELECT ${readable}, l.root, l.generation, i.profile AS classification ${indexedCatalog}
       WHERE a.id = ? AND l.enabled = 1
     `).get(id))
   }
@@ -506,6 +531,7 @@ export class AssetIndex {
       record.license = stringField(record.license, 300)
       this.#db.prepare('UPDATE assets SET category = ?, tags = ?, note = ?, review = ?, license = ?, search_text = ? WHERE id = ?')
         .run(record.category, record.tags, record.note, record.review, record.license, content(record.path, record), id)
+      this.#intelligence.refresh(id)
       return this.asset(id)
     })
   }

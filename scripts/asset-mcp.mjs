@@ -21,8 +21,10 @@ function result(value) {
 }
 
 function summary(asset) {
-  const { id, libraryId, name, path, ext, kind, size, hash, category, missingSince } = asset
-  return { id, libraryId, name, path, ext, kind, size, hash, category, missingSince }
+  const { id, libraryId, name, path, ext, kind, size, hash, category, missingSince, classification } = asset
+  return { id, libraryId, name, path, ext, kind, size, hash, category, missingSince,
+    ...(classification && { classification: { type: classification.type,
+      tags: classification.tags.map(({ id, source }) => ({ id, source })) } }) }
 }
 
 export async function startMcp(database, env = process.env) {
@@ -57,7 +59,8 @@ export async function startMcp(database, env = process.env) {
   })
   tool('list_assets', 'List available indexed files with pagination and optional filters.', options,
     args => page(index.search({ ...args, libraryIds })))
-  tool('search_assets', 'Search indexed paths, names, format and user metadata.', { ...options, q: z.string().min(1).max(200) },
+  tool('search_assets', 'Search indexed names and metadata. Smart mode recognizes English and Russian asset terms and triangle limits.',
+    { ...options, q: z.string().min(1).max(200), mode: z.enum(['text', 'smart']).optional() },
     args => page(index.search({ ...args, libraryIds })))
   tool('get_asset', 'Inspect an asset by its stable ID.', { id: uuid }, ({ id }) => summary(find(id)))
   tool('get_asset_metadata', 'Read the saved metadata for an asset by its stable ID.', { id: uuid }, ({ id }) => {

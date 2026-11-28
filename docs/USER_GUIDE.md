@@ -10,6 +10,12 @@ Use **Локальные папки** to open an existing folder without creatin
 
 Open **Индекс**, choose or enter the absolute folder path, then click **Подключить и сканировать**. Filter by library and file type. Search accepts substrings in paths, names, formats, categories, tags, notes and license text.
 
+Select **По смыслу** to use offline catalog search. For example, try `стилизованные сосны до 5000 треугольников`, `footstep audio` or `карты нормалей грибов`. Search understands supported English and Russian catalog terms. A triangle budget requires a saved measurement. The file card shows a generated description and the evidence behind the tags. **По тексту** remains available for literal names and paths.
+
+```sh
+npm run cli -- search "find low poly trees up to 5000 triangles" --smart --json
+```
+
 Select a result to edit its metadata or click **Открыть во вьювере**. Use **Пересканировать** when a library changes. Disconnected libraries disappear from results. Reconnecting the same root restores its records. Originals remain in place.
 
 Scans keep running if you close the index dialog. Open it and select the library to see progress or the last result. Use **Отменить сканирование** while a job is active. Use **Повторить задание** after a failure or interruption. Queued jobs persist across restarts.

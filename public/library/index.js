@@ -2,6 +2,7 @@ import { mountQualityProfile } from './quality-profile.js'
 import { mountIndexThumbnail } from './index-thumbnail.js'
 import { mountPackageImporter } from '../package-importer/index.js'
 import { mountPackageWatch } from './package-watch.js'
+import { renderClassification } from './classification.js'
 
 const $ = id => document.getElementById('index-' + id)
 const number = new Intl.NumberFormat('ru')
@@ -87,6 +88,7 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
   const results = $('results')
   const status = $('status')
   const query = $('search')
+  const searchMode = $('search-mode')
   const selection = $('library')
   let libraries = []
   let asset
@@ -128,7 +130,7 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
     $('connect').querySelector('button:not([type])').disabled = busy
     $('pick').disabled = busy
     $('query').querySelector('button').disabled = busy
-    selection.disabled = $('kind').disabled = busy
+    selection.disabled = $('kind').disabled = searchMode.disabled = busy
     for (const id of ['rescan', 'watch', 'disconnect']) $(id).disabled = busy || !selection.value
     $('watch').setAttribute('aria-pressed', String(watching()))
     packageWatch.update(selectedLibrary(), busy)
@@ -172,6 +174,7 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
     details.hidden = !record
     quality.visible(Boolean(record))
     thumbnail.select(record)
+    renderClassification($('classification'), record?.classification)
     if (!record) return
     $('name').textContent = record.name
     const info = $('file-info')
@@ -187,7 +190,8 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
   }
 
   async function search(from = 0, { preserveAsset = false } = {}) {
-    const params = new URLSearchParams({ q: query.value, library: selection.value, kind: $('kind').value, offset: from })
+    const params = new URLSearchParams({ q: query.value, library: selection.value, kind: $('kind').value,
+      mode: searchMode.value, offset: from })
     const page = await json('/api/index/search?' + params)
     offset = from
     nextOffset = page.nextOffset
@@ -207,7 +211,8 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
       button.className = 'control'
       button.dataset.id = item.id
       button.textContent = item.name
-      path.textContent = item.library + ' / ' + item.path
+      const type = searchMode.value === 'smart' && item.classification?.label.ru
+      path.textContent = [type, item.library + ' / ' + item.path].filter(Boolean).join(' · ')
       button.append(path)
       entry.append(button)
       results.append(entry)
@@ -263,7 +268,8 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
           const automatic = job.trigger === 'watch'
           await search(automatic ? offset : 0, { preserveAsset: automatic })
           if (automatic && asset) {
-            const { analysis, validation } = await json(quality.assetUrl(asset.id))
+            const { asset: refreshed, analysis, validation } = await json(quality.assetUrl(asset.id))
+            renderClassification($('classification'), refreshed.classification)
             renderAnalysis(analysis, { keepOpen: true })
             quality.show(validation)
             void thumbnail.refresh()
@@ -316,6 +322,13 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
     })
   })
   $('query').addEventListener('submit', event => { event.preventDefault(); void run(() => search()) })
+  searchMode.addEventListener('change', () => {
+    const smart = searchMode.value === 'smart'
+    query.placeholder = smart ? 'Например, сосны до 5000 треугольников' : ''
+    document.querySelector('label[for="index-search"]').textContent = smart
+      ? 'Опиши нужный ассет' : 'Имя, путь, формат или метаданные'
+    void run(() => search())
+  })
   selection.addEventListener('change', () => void run(async () => { await refreshLibraries(); await search(); await refreshJob() }))
   $('kind').addEventListener('change', () => void run(() => search()))
   $('rescan').addEventListener('click', () => void run(() => scan(selection.value)))

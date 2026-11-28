@@ -109,11 +109,36 @@ void launchSmoke().then(async ({ window, origin }) => {
   await waitFor("document.querySelector('#index-count').textContent.includes('10 файлов')")
   await waitFor("document.querySelector('#index-job-status').textContent.includes('Добавлено: 10')")
   await waitFor("document.querySelector('#index-results').textContent.includes('woodland-cabin.glb')")
+  await webContents.executeJavaScript(`{
+    document.querySelector('#index-search').value = 'Нужны модели домов до 252 треугольников'
+    const mode = document.querySelector('#index-search-mode')
+    mode.value = 'smart'
+    mode.dispatchEvent(new Event('change'))
+  }`)
+  await waitFor("document.querySelector('#index-results').getAttribute('aria-busy') === 'false' && document.querySelector('#index-results button')?.textContent.includes('woodland-cabin.glb')")
   await webContents.executeJavaScript(`
     Array.from(document.querySelectorAll('#index-results button'))
       .find(button => button.textContent.startsWith('woodland-cabin.glb')).click()
   `)
   await waitFor("!document.querySelector('#index-metadata').hidden && !document.querySelector('#index-watch').disabled")
+  await waitFor("document.querySelector('#index-classification').textContent.includes('Архитектура') && document.querySelector('#index-classification').textContent.includes('252 треуг.')")
+  const catalogScreenshot = process.env.ASSET_VIEWER_SMOKE_CATALOG_SCREENSHOT
+  if (catalogScreenshot) {
+    await mkdir(dirname(catalogScreenshot), { recursive: true })
+    await webContents.executeJavaScript('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
+    await writeFile(catalogScreenshot, (await webContents.capturePage(undefined, { stayHidden: true })).toPNG())
+  }
+  await webContents.executeJavaScript(`{
+    document.querySelector('#index-search').value = ''
+    const mode = document.querySelector('#index-search-mode')
+    mode.value = 'text'
+    mode.dispatchEvent(new Event('change'))
+  }`)
+  await waitFor("document.querySelector('#index-results').getAttribute('aria-busy') === 'false'")
+  await webContents.executeJavaScript(`
+    Array.from(document.querySelectorAll('#index-results button'))
+      .find(button => button.textContent.startsWith('woodland-cabin.glb')).click()
+  `)
   await waitFor("!document.querySelector('#index-thumbnail').hidden && !document.querySelector('#index-thumbnail-generate').hidden")
   await webContents.executeJavaScript("document.querySelector('#index-thumbnail-generate').click()")
   await waitFor("document.querySelector('#index-thumbnail-image').naturalWidth === 160 && !document.querySelector('#index-thumbnail-image').hidden")
