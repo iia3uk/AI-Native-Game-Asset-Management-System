@@ -1,0 +1,64 @@
+import { renderEngineInventory } from '../shared/engine-inventory.js'
+import { mountDiagnostics } from './diagnostics.js'
+import { mountProviderSettings } from './providers.js'
+import { strings } from './strings.js'
+
+export function mountSystemSettings({ json, post }) {
+  const $ = name => document.getElementById('system-' + name)
+  const dialog = $('dialog')
+  const locale = $('language')
+  const language = () => locale.value
+  const text = () => strings[language()]
+  const providers = mountProviderSettings($('providers'), { json, post, text })
+  const diagnostics = mountDiagnostics($('diagnostics'), { json, post, text, language })
+  const buttons = [...dialog.querySelectorAll('[data-pane]')]
+  const reloadEngines = $('refresh-engines')
+  let inventory
+  let pane = 'providers'
+
+  function renderEngines() {
+    if (inventory) renderEngineInventory($('engine-list'), inventory, { missing: text().missingEngine, unknown: text().unknownEngine })
+  }
+  async function loadEngines() {
+    if (reloadEngines.disabled) return
+    reloadEngines.disabled = true
+    $('engine-status').textContent = text().loading
+    try {
+      inventory = await json('/api/index/engines')
+      $('engine-status').textContent = ''
+      renderEngines()
+    } catch (error) {
+      $('engine-status').textContent = error.message
+    } finally {
+      reloadEngines.disabled = false
+    }
+  }
+  const views = { providers, diagnostics, engines: { load: loadEngines, translate: renderEngines } }
+
+  function translate() {
+    dialog.lang = language()
+    for (const node of dialog.querySelectorAll('[data-label]')) node.textContent = text()[node.dataset.label]
+    for (const { translate } of Object.values(views)) translate()
+  }
+
+  function show(name) {
+    pane = name
+    for (const button of buttons) {
+      const active = button.dataset.pane === pane
+      button.setAttribute('aria-pressed', String(active))
+      $(button.dataset.pane).hidden = !active
+    }
+    if (pane !== 'providers') views[pane].load()
+  }
+
+  $('mode').addEventListener('click', () => {
+    dialog.showModal()
+    show(pane)
+    if (pane === 'providers') void providers.load()
+  })
+  $('close').addEventListener('click', () => dialog.close())
+  for (const button of buttons) button.addEventListener('click', () => show(button.dataset.pane))
+  reloadEngines.addEventListener('click', () => void loadEngines())
+  locale.addEventListener('change', translate)
+  void translate()
+}

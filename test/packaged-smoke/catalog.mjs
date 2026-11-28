@@ -82,6 +82,15 @@ test('the packaged app classifies an indexed file and searches offline in Russia
   try {
     const { jobs } = await (await server.request('/api/index/queue?type=thumbnail&state=finished')).json()
     assert.deepEqual(new Set(jobs.map(job => job.assetName)), new Set(['StylizedPine.obj', 'ShiftedPine.obj']))
+    const status = await (await server.request('/api/index/diagnostics')).json()
+    assert.deepEqual(status.decoders, { unity: 'found', unreal: 'found' })
+    const check = await (await server.post('/api/index/diagnostics/check', {})).json()
+    assert.equal(check.state, 'ok')
+    const original = await (await server.request('/api/index/settings')).json()
+    const saved = await server.post('/api/index/settings', { revision: original.revision,
+      providers: { vision: { url: 'http://127.0.0.1:34/v1', model: 'packaged-test-model' } } })
+    assert.equal(saved.status, 200)
+    assert.equal((await saved.json()).providers.vision.saved.model, 'packaged-test-model')
   } finally {
     await server.close()
   }

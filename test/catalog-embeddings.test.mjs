@@ -134,10 +134,11 @@ test('hybrid HTTP and CLI search use a real HTTP adapter, keep request data scop
       const revised = semanticCatalog(index, embeddingProvider({ ...fixture.env, ASSET_VIEWER_EMBEDDING_REVISION: '2' }))
       assert.equal(revised.status(libraryId).coverage.indexed, 0)
       let externalCalls = 0
-      const external = semanticCatalog(index, { ...provider, remote: true, embed: (...args) => {
+      const externalProvider = { ...provider, remote: true, embed: (...args) => {
         externalCalls++
         return provider.embed(...args)
-      } })
+      } }
+      const external = semanticCatalog(index, externalProvider)
       await assert.rejects(external.search({ libraryId, q, allowRemote: 'true' }), /Подтвердите/)
       await assert.rejects(external.build({ libraryId, allowRemote: false }), /Подтвердите/)
       assert.equal(externalCalls, 0)
@@ -154,6 +155,11 @@ test('hybrid HTTP and CLI search use a real HTTP adapter, keep request data scop
       assert.equal((await external.build({ libraryId, allowRemote: true })).written, 1)
       assert.equal((await external.search({ libraryId, q, allowRemote: true })).semantic.used, true)
       assert.equal(externalCalls, 2)
+      const browser = semanticCatalog(index, externalProvider, { bindConfirmation: true })
+      const { confirmation } = browser.status(libraryId)
+      await assert.rejects(browser.search({ libraryId, q, allowRemote: true }), /Подтвердите/)
+      assert.equal((await browser.search({ libraryId, q, allowRemote: true, confirmation })).semantic.used, true)
+      assert.equal(externalCalls, 3)
     } finally { await index.close() }
   } finally { await app.close() }
 })

@@ -34,8 +34,12 @@ The server binds to IPv4 loopback. Browser writes require the current origin and
 | GET / POST | `/api/index/projects/:id/members?collection=<id>` | Page collection members, or atomically update up to 100 IDs with `assetIds` and `action` (`add` or `remove`) |
 | GET | `/api/index/projects/:id/export-plan?collection=<id>` | Read-only plan with budget checks, dependency evidence and optional managed package reference. Accepts `offset` and `limit` (1–20) |
 | GET | `/api/index/semantic` | Provider status and batch size. Optional `library` adds coverage for that library |
-| POST | `/api/index/semantic/build` | `libraryId`, optional `limit` (1–64), and `allowRemote: true` for an external provider. Returns `written`, provider status and updated coverage |
-| POST | `/api/index/semantic/search` | `q`, `libraryId`, optional `kind` and `limit` (1–100), and `allowRemote: true` for external calls. Returns a result page and `semantic` status including fallback or comparison details |
+| POST | `/api/index/semantic/build` | `libraryId`, optional `limit` (1–64), and for an external provider `allowRemote: true` plus the `confirmation` from status for the same library. Returns `written`, provider status and updated coverage |
+| POST | `/api/index/semantic/search` | `q`, `libraryId`, optional `kind` and `limit` (1–100). External calls require `allowRemote: true` and the current `confirmation`. Returns a result page and `semantic` status |
+| GET / POST | `/api/index/settings` | Read saved and effective AI provider settings, or save `{revision, providers}`. Keys `embedding` and `vision` accept `{url, model, revision?}` or `null` |
+| GET | `/api/index/diagnostics` | Reports local runtime, profile locations, database file status, disk/cache usage and decoder discovery |
+| POST | `/api/index/diagnostics/check` | Checks the current database in a read-only worker and returns its state and schema versions when available |
+| POST | `/api/index/diagnostics/backup` | Creates an online SQLite backup in the profile and returns its path |
 | GET | `/api/index/duplicates` | `limit`, `offset`. Hash groups among available files in connected libraries |
 | GET | `/api/index/similarity` | Optional `library`. Returns counts of eligible files, indexed fingerprints and active thumbnail jobs |
 | POST | `/api/index/similarity/build` | `libraryId`, optional `after` and `limit` (1–64). Enqueues thumbnail jobs and returns `queued`, `jobIds`, `skipped`, `nextCursor` and `waiting` |

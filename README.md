@@ -8,13 +8,15 @@ An optional visual provider can describe a verified model or texture thumbnail, 
 
 The processing queue tracks scans, package imports and thumbnail jobs in one place. It supports live status, filters and job controls. [Processing queue](docs/USER_GUIDE.md#monitor-the-processing-queue).
 
+Settings manage AI provider endpoints. Diagnostics checks the profile and SQLite index, creates backups and lists detected editors and decoder executables. [Settings and diagnostics](docs/USER_GUIDE.md#check-the-profile-and-engine-tools).
+
 The library compares local previews, groups normalized geometry matches and identifies byte-identical files. [Similarity and duplicate search](docs/USER_GUIDE.md#find-duplicate-and-similar-assets).
 
 Library automation can run after file changes or on an interval. It scans and classifies assets, imports selected package formats into managed storage, prepares previews and reports duplicate groups. [Automation setup](docs/USER_GUIDE.md#automate-a-library).
 
 Game projects save design briefs and technical budgets, find matching assets in selected libraries and curate collections with export plans. [Project workflow](docs/USER_GUIDE.md#plan-a-game-project).
 
-[Русский README](README.ru.md) · [User guide](docs/USER_GUIDE.md) · [Development status](docs/STATUS.md)
+[Русский README](README.ru.md) · [User guide](docs/USER_GUIDE.md) · [Format matrix](docs/SUPPORTED_FORMATS.md) · [Release notes](docs/RELEASE_NOTES.md) · [Development status](docs/STATUS.md)
 
 ![Asset Viewer with the procedural woodland cabin demo](docs/screenshots/demo.png)
 

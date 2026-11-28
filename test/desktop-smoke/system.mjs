@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { dirname } from 'node:path'
+
+export async function verifySystemSettings(webContents, waitFor, screenshot) {
+  await webContents.executeJavaScript("document.querySelector('#system-mode').click()")
+  await waitFor("document.querySelector('#system-providers [data-effective]').textContent.trim()")
+  const field = 'document.querySelector("#system-providers [data-provider=embedding]")'
+  if (!await webContents.executeJavaScript(field + '.disabled')) {
+    await webContents.executeJavaScript(`{
+      const provider = ${field}
+      provider.querySelector('[type=checkbox]').click()
+      provider.querySelector('[data-config=url]').value = 'http://127.0.0.1:34/v1'
+      provider.querySelector('[data-config=model]').value = 'smoke-profile-model'
+      document.querySelector('#system-providers').requestSubmit()
+    }`)
+    await waitFor(field + '.querySelector("[data-effective]").textContent.includes("smoke-profile-model")')
+    await webContents.executeJavaScript(`
+      document.querySelector('#system-close').click()
+      document.querySelector('#system-mode').click()
+    `)
+    await waitFor(field + '.querySelector("[data-config=model]").value === "smoke-profile-model" && !' + field + '.disabled')
+  }
+  await webContents.executeJavaScript(`{
+    const language = document.querySelector('#system-language')
+    language.value = 'en'
+    language.dispatchEvent(new Event('change'))
+    document.querySelector('#system-dialog [data-pane=diagnostics]').click()
+  }`)
+  await waitFor("!document.querySelector('#system-diagnostics [data-label=checkIndex]').disabled")
+  await webContents.executeJavaScript("document.querySelector('#system-diagnostics [data-label=checkIndex]').click()")
+  await waitFor("document.querySelector('#system-diagnostics [data-result]').textContent.includes('Check passed')")
+  assert.match(await webContents.executeJavaScript("document.querySelector('#system-diagnostics dl').textContent"), /SQLite index.*Unity decoder.*Unreal decoder/)
+  if (screenshot) {
+    await mkdir(dirname(screenshot), { recursive: true })
+    await webContents.executeJavaScript('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
+    await writeFile(screenshot, (await webContents.capturePage(undefined, { stayHidden: true })).toPNG())
+  }
+  await webContents.executeJavaScript("document.querySelector('#system-diagnostics [data-label=backup]').click()")
+  await waitFor("document.querySelector('#system-diagnostics [data-result]').textContent.includes('Backup saved')")
+  await webContents.executeJavaScript("document.querySelector('#system-dialog [data-pane=engines]').click()")
+  await waitFor("document.querySelectorAll('#system-engine-list li').length >= 3")
+  await webContents.executeJavaScript("document.querySelector('#system-close').click()")
+  console.log('Desktop settings: opened diagnostics, checked and backed up the index, and displayed engine inventory.')
+}

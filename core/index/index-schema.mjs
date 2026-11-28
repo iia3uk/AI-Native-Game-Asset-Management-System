@@ -8,6 +8,7 @@ import { assetSimilaritySchema } from './schema/asset-similarity.mjs'
 import { automationSchema } from './schema/automation.mjs'
 import { gameProjectsSchema } from './schema/game-projects.mjs'
 import { previewIntelligenceSchema } from './schema/preview-intelligence.mjs'
+import { applicationSettingsSchema } from './schema/application-settings.mjs'
 import { IntelligenceRecords } from './intelligence/records.mjs'
 
 const initial = `
@@ -202,7 +203,7 @@ const packageImportPause = `
     CHECK (pause_requested IN (0, 1) AND (type = 'package-import' OR pause_requested = 0));
 `
 
-export const schemaVersion = 24
+export const schemaVersion = 25
 
 export function transaction(db, write) {
   db.exec('BEGIN IMMEDIATE')
@@ -260,6 +261,7 @@ export function migrate(db) {
       }
       db.exec(previewIntelligenceSchema)
     }
+    if (lockedVersion < 25) db.exec(applicationSettingsSchema)
     db.exec('PRAGMA user_version = ' + schemaVersion)
   })
 }

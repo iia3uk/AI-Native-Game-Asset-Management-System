@@ -10,6 +10,7 @@ import { verifyLocalAudio } from './local-audio.mjs'
 import { verifyEmbeddings } from './embeddings.mjs'
 import { verifyVision, verifyVisionAfterClear } from './vision.mjs'
 import { verifyProcessingQueue } from './processing-queue.mjs'
+import { verifySystemSettings } from './system.mjs'
 import { verifySimilarity } from './similarity.mjs'
 import { verifyAutomation } from './automation.mjs'
 import { verifyGameProjects } from './projects.mjs'
@@ -254,6 +255,7 @@ void launchSmoke().then(async ({ window, origin }) => {
   await webContents.executeJavaScript("document.querySelector('#index-preview').click()")
   await waitFor("!document.querySelector('#index-dialog').open && document.querySelector('#model-stats').textContent.includes('1 треугольник')")
   await verifyProcessingQueue(webContents, waitFor, process.env.ASSET_VIEWER_SMOKE_QUEUE_SCREENSHOT)
+  await verifySystemSettings(webContents, waitFor, process.env.ASSET_VIEWER_SMOKE_SYSTEM_SCREENSHOT)
   await verifyPackageFolder(webContents, waitFor, join(process.env.ASSET_VIEWER_DATA_DIR, 'incoming-packages'))
   await verifyUnityFolder(webContents, waitFor, join(process.env.ASSET_VIEWER_DATA_DIR, 'unity-folder-fixture'))
   await verifyUnrealLoose(webContents, waitFor, join(process.env.ASSET_VIEWER_DATA_DIR, 'unreal-loose-fixture'))

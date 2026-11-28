@@ -1,12 +1,11 @@
 import { visionCatalog } from '../catalog/vision/catalog.mjs'
-import { visionProvider, VisionProviderError } from '../catalog/vision/provider.mjs'
+import { VisionProviderError } from '../catalog/vision/provider.mjs'
 
 export function visionRoutes(cache, { json, body, signal }) {
-  const provider = visionProvider()
   let active
 
   async function handle(index, request, response, id, params) {
-    const vision = visionCatalog(index, cache, provider)
+    const vision = visionCatalog(index, cache)
     const send = result => json(response, result ? 200 : 404, result ?? { error: 'Ассет недоступен.' })
     if (request.method === 'GET') return send(await vision.status(id, { language: params.get('language') ?? undefined }))
     if (active) return json(response, 409, { error: 'Дождитесь завершения текущего AI-анализа.' })

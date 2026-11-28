@@ -16,7 +16,7 @@ The Windows build validates that the package includes the thumbnail worker, Thre
 
 The default installer targets the current user. A desktop shortcut is created, and uninstall preserves application data. The installer and portable app share the same platform-specific data paths. There is no separate portable database beside the executable. Unsigned binaries may trigger Windows SmartScreen. For owner-controlled builds, Electron Builder accepts `CSC_LINK` and `CSC_KEY_PASSWORD`.
 
-Pushing an intentional version tag matching `package.json` runs checks and prepares a draft GitHub Release. The owner reviews the artifact hashes and publishes the draft. Updating installed apps is manual.
+Pushing an intentional version tag matching `package.json` runs checks and prepares a draft GitHub Release with [release notes](RELEASE_NOTES.md). The owner reviews the artifact hashes and publishes the draft. Updating installed apps is manual.
 
 ## Build the Unreal Pak worker from source
 
@@ -29,6 +29,8 @@ The packaged worker includes the CUE4Parse license and upstream notice, the pinn
 ```sh
 node --test test/packaged-smoke/unreal-pak.mjs test/packaged-smoke/unreal-iostore.mjs
 ```
+
+To run the full Windows package smoke suite after building, use `node --test test/packaged-smoke/*.mjs`. It also exercises the bundled catalog, queue, settings and SQLite diagnostics.
 
 ## Build the Unity AssetBundle worker from source
 

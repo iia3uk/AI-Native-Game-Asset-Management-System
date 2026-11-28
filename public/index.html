@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/styles/viewer.css">
   <link rel="stylesheet" href="/projects/projects.css">
   <link rel="stylesheet" href="/processing-queue/queue.css">
+  <link rel="stylesheet" href="/system/system.css">
   <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
   <script type="module" src="/app.js"></script>
 </head>
@@ -26,6 +27,7 @@
       <button id="queue-mode" class="tab-button" aria-haspopup="dialog">Очередь</button>
       <button id="package-process-folder-quick" type="button" class="tab-button" aria-haspopup="dialog" hidden>Импорт UE / Unity…</button>
       <button id="demo-mode" class="tab-button" aria-pressed="false">Демобиблиотека</button>
+      <button id="system-mode" class="tab-button" aria-haspopup="dialog">Настройки</button>
     </nav>
     <div id="library-stats" class="top-stats" aria-live="polite">Проверка каталога…</div>
   </header>
@@ -617,6 +619,68 @@
       <span id="queue-page"></span>
       <button id="queue-next" class="control" type="button" disabled data-label="next">Дальше</button>
     </div>
+  </dialog>
+  <dialog id="system-dialog" class="folder-dialog system-dialog" aria-labelledby="system-title">
+    <div class="index-header">
+      <h2 id="system-title" data-label="title">Настройки</h2>
+      <button id="system-close" class="control" type="button" data-label="close">Закрыть</button>
+    </div>
+    <div class="index-toolbar">
+      <button class="control" type="button" data-pane="providers" data-label="providers" aria-controls="system-providers" aria-pressed="true">AI-провайдеры</button>
+      <button class="control" type="button" data-pane="diagnostics" data-label="diagnostics" aria-controls="system-diagnostics" aria-pressed="false">Диагностика</button>
+      <button class="control" type="button" data-pane="engines" data-label="engines" aria-controls="system-engines" aria-pressed="false">Инструменты движков</button>
+      <div class="system-language">
+        <label for="system-language" data-label="language">Язык</label>
+        <select id="system-language"><option value="ru">Русский</option><option value="en">English</option></select>
+      </div>
+    </div>
+    <form id="system-providers">
+      <p class="notice" data-label="providerHelp"></p>
+      <div class="system-provider-list">
+        <fieldset data-provider="embedding" disabled>
+          <legend data-label="embedding">Семантический поиск</legend>
+          <label class="provider-toggle"><input type="checkbox"><span data-label="enabled">Подключить</span></label>
+          <p class="notice" data-effective></p>
+          <div class="system-provider-inputs" data-configuration hidden>
+            <label><span data-label="url">Адрес API</span><input type="url" data-config="url" maxlength="2048" required spellcheck="false"></label>
+            <label><span data-label="model">Модель</span><input data-config="model" maxlength="160" required spellcheck="false"></label>
+            <label><span data-label="revision">Ревизия модели</span><input data-config="revision" maxlength="160" spellcheck="false"></label>
+          </div>
+        </fieldset>
+        <fieldset data-provider="vision" disabled>
+          <legend data-label="vision">Анализ миниатюр</legend>
+          <label class="provider-toggle"><input type="checkbox"><span data-label="enabled">Подключить</span></label>
+          <p class="notice" data-effective></p>
+          <div class="system-provider-inputs" data-configuration hidden>
+            <label><span data-label="url">Адрес API</span><input type="url" data-config="url" maxlength="2048" required spellcheck="false"></label>
+            <label><span data-label="model">Модель</span><input data-config="model" maxlength="160" required spellcheck="false"></label>
+            <label><span data-label="revision">Ревизия модели</span><input data-config="revision" maxlength="160" spellcheck="false"></label>
+          </div>
+        </fieldset>
+      </div>
+      <div class="index-toolbar">
+        <button class="control primary-control" type="submit" data-label="save" disabled>Сохранить</button>
+        <button class="control" type="button" data-action="reload" data-label="refresh">Обновить</button>
+      </div>
+      <p class="notice" role="status"></p>
+    </form>
+    <section id="system-diagnostics" hidden>
+      <div class="index-toolbar">
+        <button class="control" type="button" data-label="refresh">Обновить</button>
+        <button class="control" type="button" data-label="checkIndex" disabled>Проверить индекс</button>
+        <button class="control" type="button" data-label="backup" disabled>Создать резервную копию</button>
+      </div>
+      <p class="notice" role="status"></p>
+      <p class="notice" data-result aria-live="polite"></p>
+      <dl></dl>
+    </section>
+    <section id="system-engines" hidden>
+      <div class="index-toolbar">
+        <button id="system-refresh-engines" class="control" type="button" data-label="refresh">Обновить</button>
+      </div>
+      <p id="system-engine-status" class="notice" role="status"></p>
+      <ul id="system-engine-list"></ul>
+    </section>
   </dialog>
 </body>
 </html>

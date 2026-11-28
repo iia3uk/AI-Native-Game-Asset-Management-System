@@ -24,6 +24,8 @@ import { SimilarityRecords } from './intelligence/similarity.mjs'
 import { AutomationCatalog } from '../processing/automation/catalog.mjs'
 import { GameProjectCatalog } from '../catalog/projects/catalog.mjs'
 import { PreviewReports } from './intelligence/preview-reports.mjs'
+import { ApplicationSettings } from '../config/application-settings.mjs'
+import { indexIntegrity } from './integrity.mjs'
 
 const readable = 'a.id, a.library_id AS libraryId, l.name AS library, a.path, a.name, a.ext, a.kind,' +
   ' a.size, a.mtime, a.hash, a.first_seen AS firstSeen, a.missing_since AS missingSince,' +
@@ -99,6 +101,7 @@ export class AssetIndex {
       this.automations = new AutomationCatalog(this.#db, this)
       this.projects = new GameProjectCatalog(this.#db)
       this.previewReports = new PreviewReports(this.#db, this)
+      this.settings = new ApplicationSettings(this.#db)
     } catch (error) {
       this.#db.close()
       throw error
@@ -610,9 +613,7 @@ export class AssetIndex {
   }
 
   integrity() {
-    const rows = this.#db.prepare('PRAGMA quick_check').all()
-    const ok = rows.length === 1 && rows[0].quick_check === 'ok' && !this.#db.prepare('PRAGMA foreign_key_check').get()
-    return { ok, schemaVersion, checks: rows.map(row => row.quick_check) }
+    return { ...indexIntegrity(this.#db), schemaVersion }
   }
 
   async backup(directory) {

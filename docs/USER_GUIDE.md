@@ -22,7 +22,7 @@ Scans keep running if you close the index dialog. Open it and select the library
 
 ### Optional embedding search
 
-To use a configured text-embedding model, set these variables before launching Asset Viewer from the same environment. The endpoint should implement the OpenAI-compatible embeddings API.
+Open **Настройки → AI-провайдеры → Семантический поиск** to set the base API URL, model and optional model revision for an installed OpenAI-compatible embedding provider. Save the settings to apply them immediately. For a provider that requires credentials, configure its full launch environment.
 
 ```powershell
 $env:ASSET_VIEWER_EMBEDDING_URL = 'http://127.0.0.1:11434/v1'
@@ -45,7 +45,7 @@ Repeat `embedding-index` for additional batches. For an external provider add `-
 
 ### Optional AI preview analysis
 
-Start an existing vision model that accepts images and JSON output through the Chat Completions endpoint. Set its URL and model before starting Asset Viewer. Use HTTPS for external endpoints and set `ASSET_VIEWER_VISION_API_KEY` in the launch environment if authentication is required. [Chat Completions API](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create).
+Start an existing vision model that accepts images and JSON output through the Chat Completions endpoint. Set its URL and model in **Настройки → AI-провайдеры → Анализ миниатюр**. Use HTTPS for external endpoints. For authentication configure the model and URL in the launch environment along with `ASSET_VIEWER_VISION_API_KEY`. [Chat Completions API](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create).
 
 ```powershell
 $env:ASSET_VIEWER_VISION_URL = 'http://127.0.0.1:11434/v1'
@@ -63,6 +63,14 @@ npm run cli -- vision <asset-id> --language en --json
 ```
 
 For a confirmed external CLI request add `--allow-remote`. Add `--refresh` to run the configured provider again even when its saved report is current.
+
+Provider settings saved in the profile apply to the desktop, server and CLI using that profile. When a provider is configured in the launch environment, its form displays the effective model and host and leaves the saved profile settings available for a future launch. Keep keys in the launch environment.
+
+### Check the profile and engine tools
+
+Open **Настройки → Диагностика** to see the data and log directories, available disk space, thumbnail cache and detection status for both decoder executables. **Проверить индекс** checks the SQLite format and integrity, including when the normal catalog cannot open. **Создать резервную копию** copies the current index to a new file in the profile's `backups` directory. Library files stay in their original folders.
+
+Use **Инструменты движков** in the same dialog to list detected Unity Editor, Unreal Editor and Blender installations and their paths. The inventory discovers installations without starting an editor. Switch **Язык** to English to translate these panels.
 
 ### Inspect the parts of an asset
 

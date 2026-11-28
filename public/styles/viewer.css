@@ -253,6 +253,8 @@ textarea { resize: vertical; min-height: 60px; padding: 7px 8px; font-size: 13px
   .inspection { padding-inline: 16px; }
   .topbar { gap: 25px; }
   .brand { min-width: 220px; }
+  .topnav { flex-wrap: wrap; column-gap: 12px; }
+  .tab-button { min-height: 32px; }
   .orbit-hint { display: none; }
 }
 @media (max-width: 850px) {

@@ -49,9 +49,9 @@ const folders = new Map()
 const indexedFolders = new Map()
 let demoRequest
 const paths = dataPaths()
-const indexed = indexRoutes({ database: paths.database, thumbnailDirectory: paths.thumbnails,
+const indexed = indexRoutes({ paths,
   desktop: Boolean(desktopToken),
-  importDirectory: paths.imports, ignoredWatchPaths: [paths.cache, paths.backups, paths.imports], json, body, allowsWrite,
+  ignoredWatchPaths: [paths.cache, paths.backups, paths.imports], json, body, allowsWrite,
   exportProtectedRoots: [paths.data, paths.cache, paths.config, library],
   openFolder: openIndexedFolder, invalidateFolder: invalidateIndexedFolder })
 

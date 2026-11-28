@@ -1,5 +1,5 @@
 const reasonText = {
-  disabled: 'Подключите провайдера embeddings в настройках запуска.',
+  disabled: 'Подключите провайдера embeddings в настройках приложения.',
   invalid: 'Проверьте настройки провайдера embeddings.',
   empty: 'Сначала проиндексируйте ассеты для поиска.',
   filtered: 'В текущих фильтрах нет ассетов с embeddings.',
@@ -66,7 +66,8 @@ export function mountSemanticSearch({ panel, button, status, json, post, library
       let remaining = current.coverage.total - current.coverage.indexed
       while (!stopped && remaining > 0 && current.coverage.indexed < current.coverage.total) {
         current = await json('/api/index/semantic/build', post({
-          libraryId: id, allowRemote: current.provider.remote, limit: Math.min(remaining, current.batchSize),
+          libraryId: id, allowRemote: current.provider.remote, confirmation: current.confirmation,
+          limit: Math.min(remaining, current.batchSize),
         }))
         if (selected() && id === library()) {
           info = current
@@ -98,10 +99,10 @@ export function mountSemanticSearch({ panel, button, status, json, post, library
       if (building) throw new Error('Остановите индексацию или дождитесь её завершения.')
       if (!input.libraryId) throw new Error('Выберите библиотеку для поиска с embeddings.')
       if (!input.q.trim()) throw new Error('Введите запрос для поиска.')
-      const { provider, coverage } = await json('/api/index/semantic?' + new URLSearchParams({ library: input.libraryId }))
+      const { provider, coverage, confirmation } = await json('/api/index/semantic?' + new URLSearchParams({ library: input.libraryId }))
       const allowRemote = Boolean(provider.remote && coverage?.indexed)
       if (allowRemote && !consent(provider, 'текст запроса')) return null
-      const page = await json('/api/index/semantic/search', post({ ...input, allowRemote }))
+      const page = await json('/api/index/semantic/search', post({ ...input, allowRemote, confirmation }))
       info = { provider: page.semantic.provider, coverage: page.semantic.coverage, batchSize: page.semantic.batchSize }
       const { used, reason, incompatible, truncated } = page.semantic
       paint(used ? [

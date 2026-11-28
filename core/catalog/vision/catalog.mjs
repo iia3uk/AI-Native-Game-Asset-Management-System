@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto'
 import { IndexConflictError, IndexInputError } from '../../index/index-errors.mjs'
 import { thumbnailCurrent } from '../../thumbnails/thumbnail-input.mjs'
-import { visionProvider } from './provider.mjs'
 
 function reportView(row) {
   if (!row) return null
@@ -26,7 +25,7 @@ export async function savedPreviewReport(index, id, { language = 'ru', libraryId
   return { status: status === 'ready' ? (row ? 'ready' : 'missing') : status, language, report: reportView(row) }
 }
 
-export function visionCatalog(index, cache, provider = visionProvider()) {
+export function visionCatalog(index, cache, provider = index.settings.provider('vision')) {
   const providerStatus = provider.status ?? { state: provider.state }
   const confirmation = (plan, digest, language) => createHash('sha256').update(
     JSON.stringify([plan.id, plan.key, digest, provider.key, language])).digest('hex')

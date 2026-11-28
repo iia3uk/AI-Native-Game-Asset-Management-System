@@ -14,6 +14,7 @@ import { ensurePreview } from './preview/loaders/prepare.js'
 import { json, post } from './shared/http.js'
 import { mountIndex } from './library/index.js'
 import { mountProcessingQueue } from './processing-queue/index.js'
+import { mountSystemSettings } from './system/index.js'
 import { mountProjects } from './projects/workspace.js'
 
 const $ = id => document.getElementById(id)
@@ -614,6 +615,7 @@ const indexed = mountIndex({ json, post,
 })
 mountProjects({ json, post, openAsset: indexed.inspect, openPreview: openIndexedPreview })
 mountProcessingQueue({ json, post, openAsset: indexed.inspect })
+mountSystemSettings({ json, post })
 ui['add-folder'].addEventListener('click', showFolderDialog)
 ui['remove-folder'].addEventListener('click', () => {
   if (!state.folder) return

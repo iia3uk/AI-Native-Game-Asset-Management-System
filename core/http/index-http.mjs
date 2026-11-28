@@ -22,9 +22,11 @@ import { AutomationCoordinator } from '../processing/automation/coordinator.mjs'
 import { automationRoute } from './automation-routes.mjs'
 import { projectRoute } from './project-routes.mjs'
 import { visionRoutes } from './vision-routes.mjs'
+import { diagnosticsRoutes } from './diagnostics-routes.mjs'
 
-export function indexRoutes({ database, thumbnailDirectory, importDirectory, ignoredWatchPaths = [], exportProtectedRoots = [],
+export function indexRoutes({ paths, ignoredWatchPaths = [], exportProtectedRoots = [],
   json, body, allowsWrite, openFolder, invalidateFolder, desktop = false }) {
+  const { database, thumbnails: thumbnailDirectory, imports: importDirectory } = paths
   let pendingIndex
   let worker
   let thumbnails
@@ -36,6 +38,7 @@ export function indexRoutes({ database, thumbnailDirectory, importDirectory, ign
   const shutdown = new AbortController()
   const semantic = semanticRoutes({ json, body, signal: shutdown.signal })
   const vision = visionRoutes(cache, { json, body, signal: shutdown.signal })
+  const diagnostics = diagnosticsRoutes(paths, cache, { json, signal: shutdown.signal })
   const packages = packageRoutes({ json, body, shutdown: shutdown.signal, ignoredPaths: ignoredWatchPaths,
     wake: () => importer?.wake() })
   let currentInventory
@@ -80,6 +83,7 @@ export function indexRoutes({ database, thumbnailDirectory, importDirectory, ign
     if (method === 'POST' && !allowsWrite(request)) return json(response, 403, { error: 'Недопустимый источник запроса' })
 
     if (shutdown.signal.aborted) return json(response, 503, { error: 'Сервер завершает работу.' })
+    if (resource === 'diagnostics' && !action) return diagnostics.handle(request, response, id)
     if (method === 'GET' && resource === 'engines' && !id && !action) {
       currentInventory ??= engineInventory().finally(() => { currentInventory = null })
       return json(response, 200, await currentInventory)
@@ -95,6 +99,9 @@ export function indexRoutes({ database, thumbnailDirectory, importDirectory, ign
     }
     try {
       if (packageAction) return await packages(index, request, response, packageAction)
+      if (resource === 'settings' && !id && !action) {
+        return json(response, 200, method === 'GET' ? index.settings.get() : index.settings.save(await body(request).catch(() => null)))
+      }
       if (resource === 'semantic' && !action) return await semantic.handle(index, request, response, id, params.get('library'))
       if (resource === 'projects') return await projectRoute(index, request, response, id, action, params, { json, body, importDirectory })
       if (resource === 'automation') {
@@ -294,6 +301,7 @@ export function indexRoutes({ database, thumbnailDirectory, importDirectory, ign
       automation?.stop()
       await semantic.stop()
       await vision.stop()
+      await diagnostics.stop()
       await folderWorker?.stop()
       await watcher?.stop()
       await importer?.stop()

@@ -28,6 +28,16 @@ The current development version is `0.1.0`. Product and Beta development starts 
 
 ## Active stabilization
 
+- Schema 25 adds saved AI endpoint and model preferences for the desktop, server and CLI. The system workspace also reports decoder and engine discovery, profile and cache status, and SQLite integrity. It creates online index backups through the existing backup routine. The diagnostics routes remain available for empty, damaged and incompatible indexes.
+
+## Beta packaging
+
+- The local Windows x64 setup and portable executables were built with the bundled Unity and Unreal decoders. Both SHA-256 values were verified separately. The build is unsigned.
+- The Portable EXE and the application extracted from the NSIS payload each opened the 3D demo, indexed a local fixture and passed the SQLite check in a fresh application profile. Both tests set the child process search path to Windows system executables. The NSIS executable, application archive and decoder files matched the unpacked build by SHA-256.
+- The Windows installer flow on a clean Windows system remains pending. The [format matrix](SUPPORTED_FORMATS.md) and [Beta release notes](RELEASE_NOTES.md) describe supported inputs and limits.
+
+## Decoder stabilization
+
 - Unity decoder revision 23 restores stock Built-in Standard and Standard Specular detail maps. A Unity 6000.3.10f1 bundle verifies alpha-masked color and whiteout normals, an independent color layer on UV1, the normal-only transform, disabled detail slots and fallback for incompatible UVs. The report identifies the Linear project color-space assumption. Electron verified the indexed GLB and its diagnostics.
 
 - Unity decoder revision 22 bakes stock HDRP Lit packed detail maps. A Unity 6000.3.10f1 and HDRP 17.3 fixture verifies blue-channel coverage, color, tangent-space normal slopes, roughness, alpha remapping, secondary UVs for standalone detail and a fallback for incompatible UV sets. Native maps and binding reports remain independently exportable.

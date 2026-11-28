@@ -1,12 +1,11 @@
 import { semanticCatalog } from '../catalog/embeddings/search.mjs'
-import { embeddingProvider, EmbeddingProviderError } from '../catalog/embeddings/provider.mjs'
+import { EmbeddingProviderError } from '../catalog/embeddings/provider.mjs'
 
 export function semanticRoutes({ json, body, signal }) {
-  const provider = embeddingProvider()
   let active
 
   async function handle(index, request, response, operation, libraryId) {
-    const semantic = semanticCatalog(index, provider)
+    const semantic = semanticCatalog(index, undefined, { bindConfirmation: true })
     if (request.method === 'GET' && !operation) return json(response, 200, semantic.status(libraryId))
     if (request.method !== 'POST' || !['build', 'search'].includes(operation)) return json(response, 404, {})
     if (active) return json(response, 409, { error: 'Дождитесь завершения текущего запроса embeddings.' })

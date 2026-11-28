@@ -1,0 +1,26 @@
+# Asset Viewer 0.1.0 Beta
+
+## Catalog and search
+
+- Connect local asset folders and browse generated models, textures, materials, animations and audio in the indexed catalog. Automatic classification adds bilingual descriptions and tags.
+- Use ranked offline search, numeric triangle limits and optional OpenAI-compatible embeddings. Find byte-identical files, matching geometry and visually similar previews.
+- Inspect related materials, textures, skeletons, animation clips, LODs and collision files from indexed references and import reports.
+- Run optional visual analysis on a verified thumbnail. Each external request requires confirmation.
+
+## Import and daily workflow
+
+- Process supported Unity and Unreal packages with bundled self-contained decoders. The importer records recovered files, missing dependencies and partial conversion results. Selective export copies known dependencies with the selected asset.
+- Schedule library workflows or run them after changes. The shared processing queue tracks scans, imports and preview jobs, including paused and interrupted work.
+- Save engine and platform budgets in game projects, shortlist local matches and plan exports from named collections.
+- Configure AI providers, check the SQLite index, back it up and discover local editors and decoders from **Settings**.
+
+## Windows distribution
+
+- The Windows x64 setup and portable executable include Electron, their own Node.js runtime and both independent decoders.
+- Supported engine-free imports run without installing Unity, Unreal Editor or the .NET SDK. Blender and the engine editors are optional for their respective conversion paths.
+- The installer uses the current Windows account. App data stays in the profile when the app is uninstalled. [Build and installation details](BUILD.md).
+- Verify both artifacts against `SHA256SUMS.txt`. See the [format matrix](SUPPORTED_FORMATS.md) before processing an unfamiliar package.
+
+## Coverage
+
+The deterministic catalog operates offline. Embeddings and visual analysis use providers configured by the operator. The included demonstration library is sufficient to try 3D preview, index search and technical inspection. For deployment and feature verification status, see [Development status](STATUS.md).

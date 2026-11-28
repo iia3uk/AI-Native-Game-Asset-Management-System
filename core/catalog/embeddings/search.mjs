@@ -1,17 +1,20 @@
+import { createHash } from 'node:crypto'
 import { IndexInputError } from '../../index/index-errors.mjs'
 import { smartQuery } from '../intelligence/query.mjs'
 import { embeddingDocument } from './document.mjs'
-import { embeddingBatch, embeddingProvider, EmbeddingProviderError } from './provider.mjs'
+import { embeddingBatch, EmbeddingProviderError } from './provider.mjs'
 
-export function semanticCatalog(index, provider = embeddingProvider()) {
+export function semanticCatalog(index, provider = index.settings.provider('embedding'), { bindConfirmation = false } = {}) {
   function library(id) {
     if (typeof id !== 'string' || !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/.test(id) ||
         !index.vectors.hasLibrary(id)) throw new IndexInputError('Выберите подключённую библиотеку для семантического поиска.')
     return id
   }
 
-  function authorize(flag) {
-    if (provider.remote && flag !== true) {
+  const confirmation = libraryId => createHash('sha256').update(JSON.stringify([provider.key, libraryId])).digest('hex')
+
+  function authorize(flag, token, libraryId) {
+    if (provider.remote && (flag !== true || (bindConfirmation && token !== confirmation(libraryId)))) {
       throw new IndexInputError('Подтвердите отправку данных внешнему провайдеру embeddings.')
     }
   }
@@ -21,16 +24,17 @@ export function semanticCatalog(index, provider = embeddingProvider()) {
       provider: provider.status ?? { state: provider.state },
       coverage: libraryId && provider.key ? index.vectors.coverage(library(libraryId), provider.key) : null,
       batchSize: embeddingBatch,
+      ...(provider.remote && bindConfirmation && libraryId && { confirmation: confirmation(libraryId) }),
     }
   }
 
-  async function build({ libraryId, limit = embeddingBatch, allowRemote } = {}, { signal } = {}) {
+  async function build({ libraryId, limit = embeddingBatch, allowRemote, confirmation: token } = {}, { signal } = {}) {
     library(libraryId)
     if (!provider.key) throw new IndexInputError('Настройте провайдера embeddings.')
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > embeddingBatch) {
       throw new IndexInputError('Размер пачки должен быть от 1 до ' + embeddingBatch + '.')
     }
-    authorize(allowRemote)
+    authorize(allowRemote, token, libraryId)
     const documents = index.vectors.pending(libraryId, provider.key, limit)
     if (!documents.length) return { written: 0, ...status(libraryId) }
     const texts = documents.map(({ name, profile, key }) => {
@@ -47,7 +51,7 @@ export function semanticCatalog(index, provider = embeddingProvider()) {
     return { written, ...status(libraryId) }
   }
 
-  async function search({ q, libraryId, kind, limit = 50, allowRemote } = {}, { signal } = {}) {
+  async function search({ q, libraryId, kind, limit = 50, allowRemote, confirmation: token } = {}, { signal } = {}) {
     library(libraryId)
     if (typeof q !== 'string' || !q.trim()) throw new IndexInputError('Введите запрос для семантического поиска.')
     const lexicalSearch = (size = limit) => index.search({ q, kind, libraryId, limit: size, mode: 'smart' })
@@ -56,7 +60,7 @@ export function semanticCatalog(index, provider = embeddingProvider()) {
     const offline = (reason, diagnostics = {}) => ({ ...page, semantic: { ...info, used: false, reason, ...diagnostics } })
     if (!provider.key) return offline(provider.state)
     if (!info.coverage.indexed) return offline('empty')
-    authorize(allowRemote)
+    authorize(allowRemote, token, libraryId)
     let query
     try {
       const result = await provider.embed([q.trim()], { signal })
