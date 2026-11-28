@@ -10,6 +10,7 @@
 
 ## Import and daily workflow
 
+- Drop folders or packages from the file manager and review the selected paths before running a scan or import.
 - Process supported Unity and Unreal packages with bundled self-contained decoders. The importer records recovered files, missing dependencies and partial conversion results. Selective export copies known dependencies with the selected asset.
 - Schedule library workflows or run them after changes. Filter package imports by format, folder and size, and choose the conversion and preview actions. The shared processing queue tracks scans, imports and preview jobs, including paused and interrupted work.
 - Save engine and platform budgets in game projects, shortlist local matches and plan exports from named collections.

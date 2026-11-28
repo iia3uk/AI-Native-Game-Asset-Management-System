@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fixtureModel, unityEntries, writeUnityFixture } from '../fixtures/unitypackage.mjs'
+import { dragPaths } from './desktop-drop.mjs'
 
 export async function verifyPackageFolder(webContents, waitFor, root) {
   const nested = join(root, 'nested')
@@ -13,11 +14,12 @@ export async function verifyPackageFolder(webContents, waitFor, root) {
   await webContents.executeJavaScript(`{
     document.querySelector('#index-mode').click()
     document.querySelector('#package-importer').open = true
-    const form = document.querySelector('#package-folder-form')
-    form.closest('details').open = true
-    document.querySelector('#package-folder-path').value = ${JSON.stringify(root)}
-    form.requestSubmit()
+    document.querySelector('#package-folder-form').closest('details').open = true
   }`)
+  await dragPaths(webContents, [root], '#package-folder-path', 'package-search')
+  assert.equal(await webContents.executeJavaScript("document.querySelector('#package-folder-path').value"), root)
+  assert.equal(await webContents.executeJavaScript("document.querySelector('#package-folder-results').childElementCount"), 0)
+  await webContents.executeJavaScript("document.querySelector('#package-folder-form').requestSubmit()")
   await waitFor("document.querySelector('#package-folder-page').textContent === '1–16 из 17'")
   await webContents.executeJavaScript("document.querySelector('#package-folder-next').click()")
   await waitFor("document.querySelector('#package-folder-page').textContent === '17–17 из 17'")

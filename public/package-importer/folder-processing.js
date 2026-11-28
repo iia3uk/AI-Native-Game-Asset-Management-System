@@ -41,6 +41,7 @@ export function mountFolderProcessing({ get, bridge, json, post, importOptions, 
   let submission = 0
   let timer
   let lastUpdate
+  let draft = false
   section.hidden = quick.hidden = false
 
   function updateControls(next = run) {
@@ -52,7 +53,8 @@ export function mountFolderProcessing({ get, bridge, json, post, importOptions, 
   }
 
   function display(next) {
-    if (next && next.id !== run?.id) {
+    if (next && next.id !== run?.id && (!draft || isActive(next))) {
+      draft = false
       source.value = next.source
       destination.value = next.destination ?? ''
       shared.checked = next.shared
@@ -118,15 +120,18 @@ export function mountFolderProcessing({ get, bridge, json, post, importOptions, 
     } finally { polling = false }
   }
 
+  function setFolder(input, folder) {
+    draft = true
+    if (input === destination) shared.checked = true
+    input.value = folder
+    input.dispatchEvent(new Event('input'))
+  }
+
   for (const [button, input] of [[sourcePick, source], [destinationPick, destination]]) {
     button.addEventListener('click', () => void runLocked(async () => {
       try {
         const folder = await bridge.chooseFolder()
-        if (folder) {
-          if (input === destination) shared.checked = true
-          input.value = folder
-          input.dispatchEvent(new Event('input'))
-        }
+        if (folder) setFolder(input, folder)
       } catch (error) { setStatus(error.message) }
     }))
   }
@@ -151,6 +156,18 @@ export function mountFolderProcessing({ get, bridge, json, post, importOptions, 
     if (!index.open) quickOptions.hidden = true
   })
 
+  function prepareQuick(path) {
+    draft = true
+    source.value = path
+    destination.value = run?.shared ? run.destination : ''
+    shared.checked = Boolean(destination.value)
+    quickOptions.hidden = false
+    output.textContent = ''
+    setStatus('')
+    openFolderPanel()
+    updateControls()
+  }
+
   quick.addEventListener('click', () => void runLocked(async () => {
     if (isActive(run)) return showProgress()
     quick.disabled = true
@@ -158,13 +175,7 @@ export function mountFolderProcessing({ get, bridge, json, post, importOptions, 
       const path = await bridge.chooseFolder()
       if (isActive(run)) return showProgress()
       if (!path) return
-      source.value = path
-      destination.value = run?.shared ? run.destination : ''
-      shared.checked = Boolean(destination.value)
-      quickOptions.hidden = false
-      output.textContent = ''
-      setStatus('')
-      openFolderPanel()
+      prepareQuick(path)
     } catch (error) {
       openFolderPanel()
       setStatus(error.message)
@@ -199,6 +210,7 @@ export function mountFolderProcessing({ get, bridge, json, post, importOptions, 
       finally {
         submitting = false
         if (started) {
+          draft = false
           if (quickSetup && index.open) showProgress()
           quickOptions.hidden = true
           display(started)
@@ -216,4 +228,15 @@ export function mountFolderProcessing({ get, bridge, json, post, importOptions, 
     })
   }
   void poll()
+  return {
+    stage(path, target) {
+      if (submitting || busy || isActive(run)) return false
+      if (target === 'quick') prepareQuick(path)
+      else {
+        setFolder(target === 'destination' ? destination : source, path)
+        openFolderPanel()
+      }
+      return true
+    },
+  }
 }

@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="/library/batch/batch.css">
   <link rel="stylesheet" href="/library/relations/relations.css">
   <link rel="stylesheet" href="/assistant/assistant.css">
+  <link rel="stylesheet" href="/desktop-drop/drop.css">
   <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
   <script type="module" src="/app.js"></script>
 </head>
@@ -26,18 +27,18 @@
     <nav class="topnav" aria-label="Разделы приложения">
       <button id="overview-mode" class="tab-button" aria-haspopup="dialog">Обзор</button>
       <button id="fab-mode" class="tab-button" aria-pressed="true">Fab</button>
-      <button id="open-folder" class="tab-button" aria-pressed="false">Локальные папки</button>
-      <button id="index-mode" class="tab-button" aria-haspopup="dialog">Индекс</button>
+      <button id="open-folder" class="tab-button" aria-pressed="false" data-drop-target="local">Локальные папки</button>
+      <button id="index-mode" class="tab-button" aria-haspopup="dialog" data-drop-target="library">Индекс</button>
       <button id="projects-mode" class="tab-button" aria-haspopup="dialog">Проекты</button>
       <button id="assistant-mode" class="tab-button" aria-haspopup="dialog">Помощник</button>
       <button id="queue-mode" class="tab-button" aria-haspopup="dialog">Очередь</button>
-      <button id="package-process-folder-quick" type="button" class="tab-button" aria-haspopup="dialog" hidden>Импорт UE / Unity…</button>
+      <button id="package-process-folder-quick" type="button" class="tab-button" aria-haspopup="dialog" data-drop-target="quick" hidden>Импорт UE / Unity…</button>
       <button id="demo-mode" class="tab-button" aria-pressed="false">Демобиблиотека</button>
       <button id="system-mode" class="tab-button" aria-haspopup="dialog">Настройки</button>
     </nav>
     <div id="library-stats" class="top-stats" aria-live="polite">Проверка каталога…</div>
   </header>
-  <main class="workspace">
+  <main class="workspace" data-drop-target="catalog">
     <aside class="library" aria-label="Наборы">
       <div class="library-tools">
         <h1 id="library-title">Наборы</h1>
@@ -161,14 +162,17 @@
       </details>
     </aside>
   </main>
-  <dialog id="folder-dialog" class="folder-dialog" aria-labelledby="folder-heading">
+  <p id="desktop-drop-feedback" class="desktop-drop-feedback" role="status" hidden></p>
+  <dialog id="folder-dialog" class="folder-dialog" aria-labelledby="folder-heading" data-drop-target="local">
     <form id="folder-form">
       <h2 id="folder-heading">Открыть папку ассетов</h2>
+      <p class="desktop-drop-feedback" role="status" data-drop-feedback hidden></p>
       <label for="folder-path">Путь к папке</label>
       <div class="folder-path-row">
         <input id="folder-path" type="text" spellcheck="false" autocomplete="off" required>
         <button id="folder-pick" type="button" class="control">Обзор…</button>
       </div>
+      <p class="notice desktop-drop-hint" data-drop-hint hidden>Сюда можно перетащить папку из Проводника.</p>
       <div id="folder-browser" class="folder-browser" aria-label="Вложенные папки" hidden></div>
       <label for="folder-category">Категория моделей в папке</label>
       <div class="select-wrap"><select id="folder-category"></select></div>
@@ -322,20 +326,22 @@
       </section>
     </div>
   </dialog>
-  <dialog id="index-dialog" class="folder-dialog index-dialog" aria-labelledby="index-heading">
+  <dialog id="index-dialog" class="folder-dialog index-dialog" aria-labelledby="index-heading" data-drop-target="catalog">
     <header class="index-header">
       <h2 id="index-heading">Индекс ассетов</h2>
       <button id="index-close" type="button" class="control">Закрыть</button>
     </header>
-    <form id="index-connect">
+    <p class="desktop-drop-feedback" role="status" data-drop-feedback hidden></p>
+    <form id="index-connect" data-drop-target="library">
       <label for="index-root">Полный путь к новой библиотеке</label>
       <div class="folder-path-row">
         <input id="index-root" required maxlength="4096" autocomplete="off" spellcheck="false">
         <button id="index-pick" type="button" class="control" hidden>Обзор…</button>
         <button class="control primary-control">Подключить и сканировать</button>
       </div>
+      <p class="notice desktop-drop-hint" data-drop-hint hidden>Перетащите папку из Проводника, чтобы заполнить путь.</p>
     </form>
-    <details id="package-source-cleanup" class="index-analysis" hidden>
+    <details id="package-source-cleanup" class="index-analysis" data-drop-target="source" hidden>
       <summary>Обработка папки UE / Unity</summary>
       <form id="package-process-folder-form">
         <p id="package-process-quick-options" class="notice" hidden>Автоматический режим · FBX и GLB</p>
@@ -345,10 +351,11 @@
           <button id="package-process-source-pick" type="button" class="control">Обзор…</button>
         </div>
         <label for="package-process-destination">Общая папка для результатов (необязательно)</label>
-        <div class="folder-path-row">
+        <div class="folder-path-row" data-drop-target="destination">
           <input id="package-process-destination" maxlength="4096" autocomplete="off" spellcheck="false">
           <button id="package-process-destination-pick" type="button" class="control">Обзор…</button>
         </div>
+        <p class="notice desktop-drop-hint" data-drop-hint hidden>Папки можно перетащить в поля источника и назначения.</p>
         <label><input id="package-process-shared" type="checkbox" disabled> Хранить файлы библиотеки в общей папке</label>
         <div class="index-toolbar">
           <button id="package-process-cleanup" class="control primary-control">Обработать папку</button>
@@ -365,7 +372,7 @@
       <p id="package-cleanup-history-status" class="notice" role="status"></p>
       <ul id="package-cleanup-history-operations" class="index-results"></ul>
     </details>
-    <details id="package-importer" class="index-analysis">
+    <details id="package-importer" class="index-analysis" data-drop-target="packages">
       <summary>Импорт пакетов Unity и Unreal</summary>
       <form id="package-form">
         <label for="package-path">Полный путь к файлу или папке ресурсов</label>
@@ -376,9 +383,14 @@
           <button class="control">Проанализировать</button>
         </div>
         <input id="package-files" type="file" multiple hidden>
+        <p class="notice desktop-drop-hint" data-drop-hint hidden>Перетащите сюда пакеты Unity и Unreal, ресурсы или папку проекта.</p>
+        <div id="package-drop-review" class="desktop-drop-review" hidden>
+          <p id="package-drop-count" class="notice" role="status"></p>
+          <ul id="package-drop-list" aria-label="Выбранные пути"></ul>
+          <button id="package-drop-clear" type="button" class="control">Снять выделение</button>
+        </div>
       </form>
-      <p id="package-drop" class="notice" hidden>Перетащите файл пакета Unity или Unreal, ресурс Unreal или .uproject.</p>
-      <details class="index-analysis">
+      <details class="index-analysis" data-drop-target="package-search">
         <summary>Найти пакеты в папке</summary>
         <form id="package-folder-form">
           <label for="package-folder-path">Полный путь к папке</label>

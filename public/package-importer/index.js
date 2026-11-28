@@ -9,11 +9,12 @@ import { requestPackageCleanup } from './cleanup.js'
 import { mountCleanupHistory } from './cleanup-history.js'
 import { packageArchiveControls } from './archive.js'
 import { mountFolderProcessing } from './folder-processing.js'
+import { dropLimit } from '../desktop-drop/selection.js'
 
 const $ = name => document.getElementById('package-' + name)
 const jobsRoute = '/api/index/jobs'
 const packagesRoute = '/api/index/packages'
-const batchSize = 16
+const batchSize = dropLimit
 const selectionKey = ({ root, path }) => JSON.stringify([root, path])
 const selectionLabel = ({ root, path }) => root ? path : path.replace(/[\\/]+$/, '').split(/[\\/]/).at(-1)
 const active = job => ['pending', 'running'].includes(job.status)
@@ -51,6 +52,8 @@ export function mountPackageImporter({ dialog, json, post, openIndex, openLibrar
   const cleanupStatus = $('cleanup-status')
   const pathInput = $('path')
   const fileInput = $('files')
+  const dropList = $('drop-list')
+  const dropReview = $('drop-review')
   const startAll = $('start-all')
   const queuedPlans = new Map()
   const bridge = window.assetViewerDesktop
@@ -59,6 +62,7 @@ export function mountPackageImporter({ dialog, json, post, openIndex, openLibrar
   let refreshVersion = 0
   let jobRows = new Map()
   let busy = false
+  let dropped = []
 
   const visible = () => dialog.open && section.open
   function showError(error) {
@@ -358,9 +362,8 @@ export function mountPackageImporter({ dialog, json, post, openIndex, openLibrar
   async function inspect(targets) {
     if (busy) return
     busy = true
-    plans.replaceChildren()
-    queuedPlans.clear()
-    startAll.hidden = true
+    clearDrop()
+    clearPlans()
     const unique = [...new Map(targets.filter(target => target.path).map(target => [selectionKey(target), target])).values()]
     const batch = unique.slice(0, batchSize)
     try {
@@ -380,9 +383,29 @@ export function mountPackageImporter({ dialog, json, post, openIndex, openLibrar
     }
   }
 
+  function clearPlans() {
+    plans.replaceChildren()
+    queuedPlans.clear()
+    startAll.hidden = true
+  }
+
+  function clearDrop() {
+    dropped = []
+    dropReview.hidden = true
+    $('drop-count').textContent = ''
+    dropList.replaceChildren()
+  }
+
   $('form').addEventListener('submit', event => {
     event.preventDefault()
-    if (pathInput.value.trim()) void inspect([{ path: pathInput.value.trim() }])
+    if (dropped.length) void inspect(dropped)
+    else if (pathInput.value.trim()) void inspect([{ path: pathInput.value.trim() }])
+  })
+  pathInput.addEventListener('input', clearDrop)
+  $('drop-clear').addEventListener('click', () => {
+    clearDrop()
+    pathInput.value = ''
+    pathInput.focus()
   })
   if (bridge?.chooseFolder) {
     const pickProject = $('pick-project')
@@ -398,7 +421,7 @@ export function mountPackageImporter({ dialog, json, post, openIndex, openLibrar
       } catch (error) { showError(error) }
     })
   }
-  mountFolderProcessing({ get: $, bridge, json, post, importOptions, refresh, openIndex, refreshCleanupHistory,
+  const processing = mountFolderProcessing({ get: $, bridge, json, post, importOptions, refresh, openIndex, refreshCleanupHistory,
     async runLocked(action) {
       if (busy) return
       busy = true
@@ -411,19 +434,33 @@ export function mountPackageImporter({ dialog, json, post, openIndex, openLibrar
   })
   if (bridge?.selectedFilePath) {
     const select = files => void inspect(Array.from(files, file => ({ path: bridge.selectedFilePath(file) })))
-    $('drop').hidden = $('pick').hidden = false
+    $('pick').hidden = false
     $('pick').addEventListener('click', () => fileInput.click())
     fileInput.addEventListener('change', () => { select(fileInput.files); fileInput.value = '' })
-    section.addEventListener('dragover', event => {
-      if (event.dataTransfer.types.includes('Files')) event.preventDefault()
-    })
-    section.addEventListener('drop', event => {
-      if (!event.dataTransfer.files.length) return
-      event.preventDefault()
-      select(event.dataTransfer.files)
-    })
   }
-  mountPackageFolder({ $, scan: path => json(packagesRoute + '/folder', post({ path, structured: true })), inspect,
+  const folder = mountPackageFolder({ $, scan: path => json(packagesRoute + '/folder', post({ path, structured: true })), inspect,
     chooseFolder: bridge?.chooseFolder, batchSize })
-  return { refresh }
+  return {
+    refresh,
+    stage(paths) {
+      if (busy) return false
+      clearPlans()
+      dropped = [...new Set(paths)].map(path => ({ path }))
+      pathInput.value = dropped.length === 1 ? dropped[0].path : ''
+      dropList.replaceChildren(...dropped.map(({ path }) => element('li', path)))
+      dropReview.hidden = false
+      $('drop-count').textContent = 'К анализу · ' + dropped.length
+      section.open = true
+      status.textContent = ''
+      return true
+    },
+    stageSearch(path) {
+      if (busy || !folder.stage(path)) return false
+      section.open = true
+      return true
+    },
+    stageProcessing(path, target) {
+      return !busy && processing?.stage(path, target)
+    },
+  }
 }

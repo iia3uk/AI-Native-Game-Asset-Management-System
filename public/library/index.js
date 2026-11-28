@@ -474,6 +474,24 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
   }))
   return {
     open: openIndex,
+    stageLibrary(path) {
+      if (busy) return false
+      if (!dialog.open) void openIndex({ section: 'connect' })
+      $('root').value = path
+      $('root').focus()
+      return true
+    },
+    stagePackages(paths) {
+      if (!packages.stage(paths)) return false
+      if (!dialog.open) void openIndex({ section: 'importer' })
+      return true
+    },
+    stagePackageSearch(path) {
+      if (!packages.stageSearch(path)) return false
+      if (!dialog.open) void openIndex({ section: 'importer' })
+      return true
+    },
+    stageFolderProcessing: packages.stageProcessing,
     async inspect(id) {
       await openIndex()
       await selectIndexed(id)

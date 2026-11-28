@@ -89,4 +89,16 @@ export function mountPackageFolder({ $, scan, inspect, chooseFolder, batchSize }
     const targets = Array.from(list.querySelectorAll('input:checked'), input => ({ root: report.root, path: input.value }))
     void inspect(targets)
   })
+  return {
+    stage(path) {
+      if (busy || pick.disabled) return false
+      input.value = path
+      input.closest('details').open = true
+      report = null
+      offset = 0
+      render()
+      status.textContent = ''
+      return true
+    },
+  }
 }

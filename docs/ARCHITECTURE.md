@@ -15,6 +15,8 @@ The catalog's Audio tab lists playable WAV and Ogg files in the active pack. Aud
 
 Asset roots are user-selected, canonical directories. Discovery skips child symlinks and junctions. File paths stay relative to their root until opened. Application paths are resolved by `core/config/data-paths.mjs`.
 
+`public/desktop-drop/` routes native file drags to the index, local folder viewer and package importer using Electron's existing File bridge. The destination form stages the path or selection before the normal submit action. The browser keeps its path and folder controls.
+
 Game projects and collections are stored in SQLite independently of source directories. Schema 23 records project revisions, scoped library IDs and collection member IDs. The recommendation module reuses the catalog vocabulary, FTS5 documents and quality checks and evaluates a shortlist of up to 300 indexed candidates. It weights explicit query evidence ahead of background terms from the saved brief, applies size and measured triangle filters in SQLite and checks other budgets against saved analysis. Export planning uses the existing asset group resolver and returns a paged manifest with relative paths, dependencies and managed package references.
 
 The shortlist planner in `core/catalog/assistant/` applies the shared recommender to up to six tasks. It keeps six matches per task, includes the applicable budget and reports which tasks have matches. The bilingual workspace in `public/assistant/` deduplicates selection by asset ID and saves through the project collection route. CLI and MCP call the same planner.

@@ -12,6 +12,8 @@ Open **Обзор** to check the catalog size, connected libraries, processing q
 
 Open **Индекс**, choose or enter the absolute folder path, then click **Подключить и сканировать**. Filter by library and file type. Search accepts substrings in paths, names, formats, categories, tags, notes and license text.
 
+In the desktop app, drag one folder onto the main workspace or the **Индекс** tab to fill the index path. Drop a folder onto **Локальные папки** to open the separate folder preview form. Check the path and submit the form when ready.
+
 Select **По смыслу** to use offline catalog search. For example, try `стилизованные сосны до 5000 треугольников`, `footstep audio` or `карты нормалей грибов`. Search understands supported English and Russian catalog terms. A triangle budget requires a saved measurement. The file card shows a generated description and the evidence behind the tags. **По тексту** remains available for literal names and paths.
 
 ```sh
@@ -155,9 +157,11 @@ npm run cli -- project-export-plan <project-id> <collection-id> --json
 
 ## Import a Unity package
 
-Open **Индекс → Импорт пакетов Unity и Unreal**. In the desktop app, select or drop up to 16 files. Use **Выбрать папку ресурсов…** for direct folder imports. In the browser, enter the full local path and click **Проанализировать**. Expand a package to see its contents, then choose **Обработать и добавить в индекс**. With multiple packages analyzed, **Обработать проанализированные пакеты** queues the remaining packages using settings supported by each format. The jobs list displays progress and offers cancellation or retry where available.
+Open **Индекс → Импорт пакетов Unity и Unreal**. In the desktop app, drop up to 16 files onto the main workspace or importer. Review the list of paths, then click **Проанализировать**. Use **Выбрать файлы…** to choose packages with the system picker, or **Выбрать папку ресурсов…** to inspect a project folder. In the browser, enter the full local path and click **Проанализировать**. Expand a package to see its contents, then choose **Обработать и добавить в индекс**. With multiple packages analyzed, **Обработать проанализированные пакеты** queues the remaining packages using settings supported by each format. The jobs list displays progress and offers cancellation or retry where available.
 
 For one-time folder import, expand **Найти пакеты в папке** and choose the directory or enter its absolute path. Search checks nested files by header or trailer, including renamed archives. It also recognizes Unity projects, local UPM packages, Unreal projects and folders of loose Unreal assets. A GZIP file is a Unity Package candidate until analysis checks its archive contents. Select entries and click **Проанализировать выбранные**, then queue the analyzed packages. Each page contains up to 16 entries. Queue a page before analyzing the next one. Use a smaller subfolder if the search reaches its limit of 500 candidates or 20,000 directory entries.
+
+You can also drop a folder onto the **Импорт UE / Unity…** toolbar button or into the source and destination fields of the folder processing form. Review both fields before starting the run.
 
 ```sh
 npm run cli -- package-folder "/absolute/path/incoming" --json

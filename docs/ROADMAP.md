@@ -6,7 +6,7 @@ The sections describe planned increments. See [STATUS.md](STATUS.md) for shipped
 
 1. Keep source protection, queue recovery and independent decoder CI as release gates.
 2. Extend the assistant from task coverage and collection saves to reviewing saved visual suggestions for selected files.
-3. Add drag-and-drop to the library workspace. Extend workflows with asset metadata conditions and reusable presets. Extend localization across the remaining workspaces.
+3. Extend workflows with asset metadata conditions and reusable presets. Extend localization across the remaining workspaces.
 4. Extend the game project workspace with engine-specific export preparation and controlled agent operations.
 5. Validate the complete Windows install, portable workflow, performance and documentation for the first public Beta.
 

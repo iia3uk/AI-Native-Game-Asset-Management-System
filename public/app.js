@@ -18,6 +18,7 @@ import { mountSystemSettings } from './system/index.js'
 import { mountProjects } from './projects/workspace.js'
 import { mountDashboard } from './dashboard/index.js'
 import { mountAssistant } from './assistant/index.js'
+import { mountDesktopDrop } from './desktop-drop/controller.js'
 
 const $ = id => document.getElementById(id)
 const ui = Object.fromEntries([
@@ -614,6 +615,23 @@ async function openIndexedPreview({ folder: info, groupId, fileId }) {
 const indexed = mountIndex({ json, post,
   currentFolder: () => state.folder?.demo ? null : state.folder?.root,
   openPreview: openIndexedPreview,
+})
+mountDesktopDrop(window.assetViewerDesktop, {
+  library: ([path]) => indexed.stageLibrary(path),
+  local: ([path]) => {
+    if (openingFolder) return false
+    if (!ui['folder-dialog'].open) showFolderDialog()
+    ui['folder-path'].value = path
+    ui['folder-browser'].hidden = true
+    ui['folder-status'].textContent = ''
+    ui['folder-path'].focus()
+    return true
+  },
+  packages: indexed.stagePackages,
+  'package-search': ([path]) => indexed.stagePackageSearch(path),
+  source: ([path]) => indexed.stageFolderProcessing(path, 'source'),
+  destination: ([path]) => indexed.stageFolderProcessing(path, 'destination'),
+  quick: ([path]) => indexed.stageFolderProcessing(path, 'quick'),
 })
 const projects = mountProjects({ json, post, openAsset: indexed.inspect, openPreview: openIndexedPreview })
 const assistant = mountAssistant({ json, post, openIndex: indexed.open, openAsset: indexed.inspect,

@@ -18,6 +18,7 @@ import { verifyGameProjects } from './projects.mjs'
 import { verifyBatchAssets } from './batch-assets.mjs'
 import { verifyDependencyGraph } from './relations.mjs'
 import { verifyAssistant, verifyEmptyAssistant } from './assistant.mjs'
+import { verifyLibraryDrop, verifyPackageDrop } from './desktop-drop.mjs'
 import { verifyUnrealLocalMaterials } from './unreal-local-materials.mjs'
 import { verifyPackageExport } from './package-export.mjs'
 import { verifyPackageCleanup } from './package-cleanup.mjs'
@@ -116,12 +117,7 @@ void launchSmoke().then(async ({ window, origin }) => {
   await verifyUnityPreview(webContents, join(process.env.ASSET_VIEWER_DATA_DIR, 'unity-preview-fixture'))
   const fixtures = join(process.env.ASSET_VIEWER_DATA_DIR, 'smoke-fixtures')
   await generateFixtures(fixtures, { includeErrors: true })
-  await webContents.executeJavaScript("document.querySelector('#index-mode').click()")
-  await waitFor("document.querySelector('#index-dialog').open && !document.querySelector('#index-connect button:not([type])').disabled")
-  await webContents.executeJavaScript(`
-    document.querySelector('#index-root').value = ${JSON.stringify(fixtures)}
-    document.querySelector('#index-connect').requestSubmit()
-  `)
+  await verifyLibraryDrop(webContents, waitFor, fixtures)
   await waitFor("document.querySelector('#index-count').textContent.includes('10 файлов')")
   await waitFor("document.querySelector('#index-job-status').textContent.includes('Добавлено: 10')")
   await waitFor("document.querySelector('#index-results').textContent.includes('woodland-cabin.glb')")
@@ -211,12 +207,7 @@ void launchSmoke().then(async ({ window, origin }) => {
   const packagePath = await writeUnityFixture(join(process.env.ASSET_VIEWER_DATA_DIR, 'Smoke.unitypackage'),
     unityFixtureEntries(unityEntries('7'.repeat(32), 'Assets/Imported/smoke-cabin.glb', cabin)))
   assert.equal(await webContents.executeJavaScript("window.assetViewerDesktop.selectedFilePath(new File(['mock'], 'fake.unitypackage'))"), '')
-  await webContents.executeJavaScript(`{
-    document.querySelector('#package-importer').open = true
-    document.querySelector('#package-path').value = ${JSON.stringify(packagePath)}
-    document.querySelector('#package-form').requestSubmit()
-  }`)
-  await waitFor("document.querySelector('#package-plans summary')?.textContent.includes('Smoke.unitypackage · 7')")
+  await verifyPackageDrop(webContents, waitFor, packagePath, process.env.ASSET_VIEWER_SMOKE_DROP_SCREENSHOT)
   await webContents.executeJavaScript("document.querySelector('#package-engines').click()")
   await waitFor("document.querySelector('#package-engine-list').textContent.includes('Unreal Editor') && !document.querySelector('#package-engines').disabled")
   assert.equal(await webContents.executeJavaScript("document.querySelector('#package-editor-version-control').hidden"), true)

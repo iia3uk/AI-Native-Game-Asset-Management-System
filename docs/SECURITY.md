@@ -4,6 +4,8 @@ The HTTP listener binds to IPv4 loopback, accepts only its active port with `127
 
 Library roots are explicit selections. Paths to child files are checked against the canonical root; symlinks and junctions under it are skipped. Fab metadata and Unity text reads are bounded. Source assets remain read-only. The legacy Fab selection document is an intentional metadata write through atomic replacement.
 
+Desktop drag-and-drop accepts up to 16 native File objects and reads their paths through Electron's File bridge. Text and URLs provide no paths for this workflow. Drops populate the existing forms. Submitting those forms uses their existing path validation.
+
 The technical analyzer only reads files discovered under the chosen root and applies byte limits to headers and source text. Metadata lookup joins dependency paths against the same library's index. Absolute paths, traversal outside the library and external URIs are recorded by status. Remote URLs, absolute references and data URI payloads are omitted from the report.
 
 Catalog classification reads file names, relative paths, saved user metadata and technical summaries from SQLite. The classifier and smart search run locally. Smart search passes normalized terms and numeric limits to SQLite through bound parameters. The index and read-only MCP continue to enforce their library filters.
