@@ -134,3 +134,16 @@ test('the packaged Unity decoder keeps HDRP detail roughness on its authored UV 
   const standalone = document.materials.find(material => material.name === 'HdrpDetailStandalone')
   assert.equal(standalone.pbrMetallicRoughness.metallicRoughnessTexture.texCoord, 1)
 })
+
+test('the packaged Unity decoder bakes Standard detail color and normals', { timeout: 30_000 }, async t => {
+  const { query, bundle } = await packagedUnity(t, 'standard-detail.bundle')
+  const result = await query('unity-bundle', bundle)
+  assert.equal(result.status, 'completed')
+  const manifest = JSON.parse(await readFile(join(result.output, 'manifest.json'), 'utf8'))
+  const mesh = manifest.assets.find(asset => asset.name === 'StandardDetailMesh')
+  assert.ok(mesh.materialChannels.includes('detailColor'))
+  assert.ok(mesh.materialChannels.includes('detailNormal'))
+  const { document } = glb(await readFile(join(result.output, mesh.artifact.path)))
+  const standalone = document.materials.find(material => material.name === 'StandardDetailStandalone')
+  assert.equal(standalone.pbrMetallicRoughness.baseColorTexture.texCoord, 1)
+})

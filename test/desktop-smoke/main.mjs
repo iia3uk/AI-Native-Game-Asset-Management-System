@@ -25,6 +25,7 @@ import { verifyUnityHdrp } from './unity-hdrp.mjs'
 import { verifyUnityUnlit } from './unity-unlit.mjs'
 import { verifyUnityUrpDetail } from './unity-urp-detail.mjs'
 import { verifyUnityHdrpDetail } from './unity-hdrp-detail.mjs'
+import { verifyUnityStandardDetail } from './unity-standard-detail.mjs'
 import { verifyUnrealLoose } from './unreal-loose.mjs'
 import { verifyUnrealIoStore } from './unreal-iostore.mjs'
 import { verifyUnrealPak } from './unreal-pak.mjs'
@@ -211,6 +212,7 @@ void launchSmoke().then(async ({ window, origin }) => {
   const unlit = process.env.ASSET_VIEWER_SMOKE_UNLIT
   const details = process.env.ASSET_VIEWER_SMOKE_URP_DETAIL
   const hdrpDetails = process.env.ASSET_VIEWER_SMOKE_HDRP_DETAIL
+  const standardDetails = process.env.ASSET_VIEWER_SMOKE_STANDARD_DETAIL
   const bundleSkin = process.env.ASSET_VIEWER_SMOKE_BUNDLE_SKIN
   const sprites = process.env.ASSET_VIEWER_SMOKE_SPRITES
   const atlas = process.env.ASSET_VIEWER_SMOKE_ATLAS
@@ -242,6 +244,7 @@ void launchSmoke().then(async ({ window, origin }) => {
   if (unlit) await verifyUnityUnlit(webContents, waitFor, unlit)
   if (details) await verifyUnityUrpDetail(webContents, waitFor, details)
   if (hdrpDetails) await verifyUnityHdrpDetail(webContents, waitFor, hdrpDetails)
+  if (standardDetails) await verifyUnityStandardDetail(webContents, waitFor, standardDetails)
   if (bundleSkin) await verifyUnityBundle(webContents, waitFor, bundleSkin, { skin: true })
   if (sprites) await verifyUnitySprites(webContents, waitFor, sprites)
   if (atlas) await verifyUnitySprites(webContents, waitFor, atlas, { atlas: true })
@@ -266,6 +269,7 @@ void launchSmoke().then(async ({ window, origin }) => {
   if (unlit) console.log('Indexed Unity Unlit kept the same GPU sample with the light off and on.')
   if (details) console.log('Three.js opened indexed URP Lit with baked detail color and normals.')
   if (hdrpDetails) console.log('Three.js opened indexed HDRP Lit with baked detail maps and secondary UVs.')
+  if (standardDetails) console.log('Three.js opened indexed Standard and Standard Specular with baked detail maps.')
   if (bundleSkin) console.log('UnityFS skeletal geometry linked across archives and opened with its materials in the indexed GLB preview.')
   if (sprites) console.log('UnityFS sprite inspection, queued import, dependency reporting and indexed PNG preview passed.')
   if (atlas) console.log('UnityFS SpriteAtlas inspection, queued import and indexed PNG preview passed.')

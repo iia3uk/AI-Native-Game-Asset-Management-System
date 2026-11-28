@@ -126,6 +126,8 @@ URP Lit detail color and normals can be baked into the matching GLB maps. Detail
 
 HDRP Lit Detail Maps can also bake color, normals and roughness. The blue channel of the Mask Map controls coverage. An independent detail color or roughness layer can use a secondary UV channel. The report identifies combinations where a primary texture and detail layer require different UV sets, and normal layers without a supported UV0 basis. [Unity HDRP Lit detail inputs](https://raw.githubusercontent.com/Unity-Technologies/Graphics/6000.3/staging/Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Lit/LitDataIndividualLayer.hlsl).
 
+Stock Built-in Standard and Standard Specular bake the active detail color and normal maps using alpha coverage. An independent detail color layer can retain UV1. Layers with incompatible UVs keep the primary maps and show a diagnostic in the import report. The color bake uses Unity's Linear rendering formula and reports that assumption. The original detail maps and bindings are available for selective export. [Unity 6000.3.10f1 Built-in shader sources](https://download.unity3d.com/download_unity/e35f0c77bd8e/builtin_shaders-6000.3.10f1.zip).
+
 ## Import a standalone binary Unity file
 
 Select a binary `.asset` or `.assets` file in the same importer, or find it with **Найти пакеты в папке**. The decoder reads little-endian formats 22 and 23. With embedded type trees, supported static meshes become GLB with optional FBX. Supported RGBA32, DXT1 and DXT5 textures become PNG and 16-bit PCM AudioClips become WAV. Files with the type trees removed can export those textures and audio from verified Windows Player builds from Unity 6000.3.10f1 and 6000.6.0f1. Missing schemas and unsupported objects appear in the report.

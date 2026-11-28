@@ -58,7 +58,7 @@ internal sealed class MaterialReader(Func<AssetTypeValueField, ObjectReference?>
                     "_OcclusionStrength" or "_BumpScale" or "_SmoothnessTextureChannel" or "_SrcBlend" or "_DstBlend" or "_ZWrite" or
                     "_WorkflowMode" or "_Smoothness" or "_Surface" or "_Blend" or "_AlphaClip" or "_Cull" or "_SrcBlendAlpha" or "_DstBlendAlpha" or
                     "_BlendModePreserveSpecular" or "_AlphaToMask" or "_DetailAlbedoMapScale" or "_DetailNormalMapScale" or
-                    "_SpecularHighlights" or "_SmoothnessSource") && !HdrpMaterialProperties.IsNumber(name)) continue;
+                    "_SpecularHighlights" or "_SmoothnessSource" or "_UVSec") && !HdrpMaterialProperties.IsNumber(name)) continue;
                 var value = array == "m_Ints.Array" ? pair["second"].AsInt : pair["second"].AsFloat;
                 if (!float.IsFinite(value) || !numbers.TryAdd(name, value))
                     throw new BundleException("unity-bundle-material-layout");

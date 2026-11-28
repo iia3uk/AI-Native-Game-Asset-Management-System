@@ -15,6 +15,7 @@ Unity 6000.3.10f1 generated these bundles from the synthetic geometry, textures 
 - `hdrp-unlit.bundle` SHA-256 `b594eeef1d1a60077ff954df11eddd0a3618eed9cc18fa944c5e7d0085992359`
 - `urp-detail.bundle` SHA-256 `729241cdc055292885ed9cb0761d3938a7575475f75c15375c65f300bd584d9f`
 - `hdrp-detail.bundle` SHA-256 `923277d52eadb58142b9ceddcbc3b86cdf90d06364620c9378b1ac1c10c345ad`
+- `standard-detail.bundle` SHA-256 `d07477260d6380c842f95ab4baeea2a273812cc9cd50763dab8752c341dc0448`
 
 Run `buildLargeTextureFixture` with the same Editor to regenerate the small LZ4-compressed bundle containing synthetic streamed 4096 × 4096 linear RGBA32 and 8192 × 8192 sRGB BC1 textures. The authored quadrant colors and alpha values support orientation and channel checks.
 
@@ -33,5 +34,7 @@ Run `buildBuiltinUnlitFixture`, `buildUrpUnlitFixture` or `buildHdrpUnlitFixture
 Run `buildUrpDetailFixture` with URP 17.3.0. The fixture authors scaled detail color and normals under a texture alpha mask, repeated stripes with an offset, incompatible non-periodic tiling, a normal-only detail transform and a bilinear sRGB detail map.
 
 Run `buildHdrpDetailFixture` with HDRP 17.3.0. The fixture includes a linked packed detail map with blue mask coverage, a material with incompatible primary and detail UV sets, and a standalone detail map on UV1 with uniform metallic and smoothness inputs.
+
+Run `buildStandardDetailFixture` for Built-in Standard and Standard Specular. The five submeshes cover masked color and scaled tangent normals, a standalone color layer on UV1, incompatible UV sets, an independent detail normal transform and an inactive detail keyword.
 
 These are engine-generated test outputs. The CI job decodes them without starting Unity. The optional native Editor test still generates fresh inputs.

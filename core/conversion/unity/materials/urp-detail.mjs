@@ -29,9 +29,9 @@ export async function prepareUrpDetail(material, active, { load, slots, add, iss
       if (!source || (!base && slots.has('_BaseMap'))) return null
       const primary = detailLayer(base, issues, signal)
       if (base && !primary) return null
-      const variant = [authoredScale, tint.slice(0, 3), stripAlpha]
-      return bake('baseColor', 'detailColor', primary, source, variant,
-        (grid, detail) => detailColorPixels(grid, primary, detail, mask, authoredScale, tint, stripAlpha, issues, signal))
+      const options = { scale: authoredScale, tint: tint.slice(0, 3), stripAlpha }
+      return bake('baseColor', 'detailColor', primary, source, options,
+        (grid, detail) => detailColorPixels(grid, primary, detail, mask, options, issues, signal))
     },
     async normalMap(base, scale, required) {
       if (required && !base) return null
@@ -39,7 +39,7 @@ export async function prepareUrpDetail(material, active, { load, slots, add, iss
       const primary = detailLayer(base, issues, signal)
       if (!source || (base && !primary)) return null
       return bake('normal', 'detailNormal', primary, source, [scale, normalScale],
-        (grid, detail) => detailNormalPixels(grid, primary, detail, mask, scale, normalScale, signal))
+        (grid, detail) => detailNormalPixels(grid, primary, detail, mask, { baseScale: scale, detailScale: normalScale }, signal))
     },
   }
 

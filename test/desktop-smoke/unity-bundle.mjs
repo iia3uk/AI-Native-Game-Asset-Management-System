@@ -2,11 +2,11 @@ import { basename } from 'node:path'
 
 export async function verifyUnityBundle(webContents, waitFor, fixture,
   { standalone = false, materials = false, linked = false, pbr = false, skin = false, largeTexture = false,
-    specular = false, urp = false, simpleLit = false, hdrp = false, unlit = false, details = false, hdrpDetails = false } = {}) {
-  const name = largeTexture ? 'Bc1_8K' : hdrpDetails ? 'HdrpDetailMesh' : details ? 'UrpDetailMesh' : unlit ? 'UrpUnlitMesh' :
+    specular = false, urp = false, simpleLit = false, hdrp = false, unlit = false, details = false, hdrpDetails = false, expected } = {}) {
+  const name = expected?.name ?? (largeTexture ? 'Bc1_8K' : hdrpDetails ? 'HdrpDetailMesh' : details ? 'UrpDetailMesh' : unlit ? 'UrpUnlitMesh' :
     hdrp ? 'HdrpLitMesh' : simpleLit ? 'SimpleLitMesh' :
     urp ? 'UrpLitMesh' : specular ? 'SpecularMesh' :
-    skin ? 'SkinnedBody' : pbr ? 'PbrMesh' : linked ? 'LinkedMesh' : materials ? 'Painted' : 'Triangle'
+    skin ? 'SkinnedBody' : pbr ? 'PbrMesh' : linked ? 'LinkedMesh' : materials ? 'Painted' : 'Triangle')
   const preview = largeTexture ? 'Texture-' + name + '.png' : 'Mesh-' + name + '.glb'
   await webContents.executeJavaScript(`
     if (!document.querySelector('#index-dialog').open) document.querySelector('#index-mode').click()
@@ -33,7 +33,9 @@ export async function verifyUnityBundle(webContents, waitFor, fixture,
     Array.from(bundle.querySelectorAll('button')).find(button => button.textContent === 'Показать файлы').click()
   }`)
   await waitFor(`(${row})?.textContent.includes('${preview}')`)
-  if (materials) {
+  if (expected) {
+    await waitFor(`${JSON.stringify(expected.report)}.every(text => (${row})?.textContent.includes(text))`)
+  } else if (materials) {
     await waitFor(`(${row})?.textContent.includes('Материалы восстановлены в GLB') &&
       (${row})?.textContent.includes('Разные префабы назначают этому мешу разные материалы') &&
       (${row})?.textContent.includes('Material-Front.json')`)
@@ -90,10 +92,10 @@ export async function verifyUnityBundle(webContents, waitFor, fixture,
       document.querySelector('#stage-label').textContent.includes('Предпросмотр 1024 × 1024')`)
     return
   }
-  const triangles = details ? '5 треугольников' : (hdrp || unlit ? 4 : simpleLit || hdrpDetails ? 3 : 2) + ' треугольника'
+  const triangles = expected?.triangles ?? (details ? '5 треугольников' : (hdrp || unlit ? 4 : simpleLit || hdrpDetails ? 3 : 2) + ' треугольника')
   await waitFor(`!document.querySelector('#index-dialog').open && document.querySelector('#model-stats').textContent.includes('${triangles}')`)
   if (materials) await waitFor("document.querySelector('#color-source').textContent.includes('с текстурой 2')")
-  if (linked || pbr || skin || urp || simpleLit || hdrp || unlit || details || hdrpDetails) {
+  if (linked || pbr || skin || urp || simpleLit || hdrp || unlit || details || hdrpDetails || expected) {
     await waitFor("document.querySelector('#color-source').textContent.includes('с текстурой')")
   }
   if (skin) await verifySkinClips(webContents, waitFor)

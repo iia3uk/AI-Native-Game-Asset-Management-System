@@ -4,7 +4,8 @@ import { metalRoughness, occlusionRed, tangentNormal, withoutAlpha } from './sta
 import { smoothnessFromAlbedo, standardSlotActive, unit } from './standard-slots.mjs'
 import { urpLitSettings, urpSlotActive } from './urp-lit.mjs'
 import { simpleLitSettings, simpleLitSlotActive } from './urp-simple-lit.mjs'
-import { detailSlots, urpDetailActive } from './detail-slots.mjs'
+import { detailSlots, standardDetailActive, urpDetailActive } from './detail-slots.mjs'
+import { prepareStandardDetail } from './standard-detail.mjs'
 import { prepareUrpDetail } from './urp-detail.mjs'
 
 const decodedGreen = new Set(['rgba32', 'dxt1', 'dxt5', 'bc5', 'bc7'])
@@ -29,8 +30,9 @@ export async function litPreview(source, primitive, surface, context) {
   const smoothAlbedo = simple?.smoothAlbedo ?? active.has(smoothnessFromAlbedo)
   const specular = urp?.specular ?? material.profile === 'standard-specular'
   const supportedSlots = new Set([baseProperty, ...commonSlots, specular ? '_SpecGlossMap' : '_MetallicGlossMap'])
-  const supportsDetail = material.profile === 'urp-lit'
-  if (supportsDetail) detailSlots.forEach(slot => supportedSlots.add(slot))
+  const prepareDetail = simple ? null : urp ? prepareUrpDetail : prepareStandardDetail
+  const detailActive = urp ? urpDetailActive(active) : standardDetailActive(active)
+  if (prepareDetail) detailSlots.forEach(slot => supportedSlots.add(slot))
   const color = ((urp ? urp.color : material.color) ?? [1, 1, 1, 1]).map(unit)
   const smoothness = urp?.smoothness ?? unit(material.numbers._Glossiness ?? .5)
   const slotActive = simple ? simpleLitSlotActive : urp ? urpSlotActive : standardSlotActive
@@ -48,11 +50,12 @@ export async function litPreview(source, primitive, surface, context) {
     issues.add('material-keywords')
   }
   if (material.textures.some(slot => !supportedSlots.has(slot.property) && slotActive(slot.property, active)) ||
-      [...active].some(keyword => unsupportedKeywords.has(keyword)) || (!supportsDetail && urpDetailActive(active))) {
+      [...active].some(keyword => unsupportedKeywords.has(keyword)) || (!prepareDetail && detailActive) ||
+      (!urp && active.has('_DETAIL_SCALED') && !detailActive)) {
     issues.add('unsupported-material-feature')
   }
 
-  const detail = supportsDetail && urpDetailActive(active) && await prepareUrpDetail(material, active,
+  const detail = prepareDetail && detailActive && await prepareDetail(material, active,
     { load, slots, add: addTexture, issues, channels, transform, signal })
   const base = await load(baseProperty, 'srgb', null, smoothAlbedo)
   const strip = !simple && surface.alphaMode !== 'OPAQUE' && smoothAlbedo
@@ -108,7 +111,8 @@ export async function litPreview(source, primitive, surface, context) {
   if (active.has('_NORMALMAP') || detail?.normal) {
     if (primitive.attributes?.TANGENT === undefined || primitive.attributes?.NORMAL === undefined) issues.add('normal-tangent-missing')
     else {
-      const requiredPrimary = active.has('_NORMALMAP') && (!detail?.normal || slots.has('_BumpMap'))
+      const detailNormal = prepareDetail && detailActive && slots.has('_DetailNormalMap')
+      const requiredPrimary = active.has('_NORMALMAP') && (!detailNormal || slots.has('_BumpMap'))
       const normal = requiredPrimary && await load('_BumpMap', 'linear', packedNormal, true, true)
       const scale = simple ? 1 : material.numbers._BumpScale ?? 1
       const detailedNormal = detail?.normal && await detail.normalMap(normal, scale, requiredPrimary)

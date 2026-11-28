@@ -28,6 +28,8 @@ const issues = {
   'detail-filtering-approximation': 'Линейная фильтрация детализации приближена при запекании',
   'detail-color-clamped': 'Яркость запечённой детализации ограничена диапазоном GLB',
   'detail-normal-basis-unsupported': 'Нормали детализации используют неподдерживаемую основу UV',
+  'detail-color-space-assumed-linear': 'Цвет детализации Standard запечён в предположении линейного режима Unity',
+  'detail-normal-keyword-inactive': 'Карта нормалей детализации сохранена, ключевое слово Unity для нормалей отключено',
   'inactive-smoothness-source': 'Источник гладкости из настроек не активирован в шейдере',
   'material-keywords': 'Вариант шейдера не подтверждён',
   'unsupported-material-feature': 'Часть свойств шейдера не восстановлена',

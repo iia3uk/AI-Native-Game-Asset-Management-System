@@ -5,7 +5,7 @@ const numericProperties = ['_Mode', '_Cutoff', '_Metallic', '_Glossiness', '_Glo
   '_OcclusionStrength', '_BumpScale', '_SmoothnessTextureChannel', '_SrcBlend', '_DstBlend', '_ZWrite',
   '_WorkflowMode', '_Smoothness', '_Surface', '_Blend', '_AlphaClip', '_Cull', '_SrcBlendAlpha', '_DstBlendAlpha',
   '_BlendModePreserveSpecular', '_AlphaToMask', '_DetailAlbedoMapScale', '_DetailNormalMapScale', '_SpecularHighlights',
-  '_SmoothnessSource', '_MaterialID', '_MetallicRemapMin', '_MetallicRemapMax', '_AORemapMin', '_AORemapMax',
+  '_SmoothnessSource', '_UVSec', '_MaterialID', '_MetallicRemapMin', '_MetallicRemapMax', '_AORemapMin', '_AORemapMax',
   '_SmoothnessRemapMin', '_SmoothnessRemapMax', '_AlphaRemapMin', '_AlphaRemapMax',
   '_SurfaceType', '_BlendMode', '_AlphaSrcBlend', '_AlphaDstBlend', '_CullMode', '_CullModeForward',
   '_AlphaCutoffEnable', '_AlphaCutoff', '_DoubleSidedEnable', '_DoubleSidedNormalMode',

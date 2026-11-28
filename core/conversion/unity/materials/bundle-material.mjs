@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { fileInfo } from '../../../files/asset-files.mjs'
 import { bundleIdentity } from '../bundle-names.mjs'
 import { standardSlotActive, standardSlotRoles } from './standard-slots.mjs'
+import { standardDetailUv } from './detail-slots.mjs'
 import { bundleSurface } from './bundle-surface.mjs'
 import { urpSlotActive, urpSlotRoles } from './urp-lit.mjs'
 import { simpleLitSlotActive, simpleLitSlotRoles } from './urp-simple-lit.mjs'
@@ -32,6 +33,7 @@ export async function saveBundleMaterial(asset, stage, store, decoder, objects, 
   const simple = profile === 'urp-simple-lit'
   const urp = simple || profile === 'urp-lit'
   const hdrp = profile === 'hdrp-lit'
+  const standard = profile === 'standard' || profile === 'standard-specular'
   const unlit = unlitProfile(profile)
   const surface = bundleSurface(asset.material)
   const slotActive = hdrp ? hdrpSlotActive : simple ? simpleLitSlotActive : urp ? urpSlotActive : standardSlotActive
@@ -44,6 +46,9 @@ export async function saveBundleMaterial(asset, stage, store, decoder, objects, 
     const enabled = unlit || profile && keywords && (roles.length || (urp || hdrp) && !activeSlot) ? activeSlot : null
     let texCoord = null
     if (enabled && (unlit || urp)) texCoord = 0
+    if (enabled && standard) {
+      texCoord = ['_DetailAlbedoMap', '_DetailNormalMap'].includes(binding.property) ? standardDetailUv(asset.material) : 0
+    }
     if (enabled && hdrp) {
       texCoord = binding.property === '_DetailMap' ? hdrpDetailUv(asset.material, active) :
         hdrpUv(asset.material, active, binding.property === '_EmissiveColorMap')

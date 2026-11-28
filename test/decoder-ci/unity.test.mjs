@@ -13,6 +13,7 @@ import { locateUnrealDecoder } from '../../core/engines/unreal/decoder/run.mjs'
 import { startServer, testDirectory } from '../server-fixture.mjs'
 import { readTexture, sampleTexture } from '../unity-bundle/png.mjs'
 import { verifySpecularBundle } from '../unity-bundle/specular.mjs'
+import { verifyStandardDetail } from '../unity-bundle/standard-detail.mjs'
 import { verifyUrpBundle } from '../unity-bundle/urp-lit.mjs'
 import { verifySimpleLitBundle } from '../unity-bundle/simple-lit.mjs'
 import { verifyHdrpBundle } from '../unity-bundle/hdrp-lit.mjs'
@@ -35,6 +36,13 @@ test('Unity preserves Standard Specular maps, blend state and original material 
   const source = join(root, 'specular.bundle')
   await copyFile(fixture('specular.bundle'), source)
   await verifySpecularBundle(root, source, queryAt(join(root, 'data')))
+})
+
+test('Unity bakes stock Standard detail color and whiteout normals and retains the original bindings', async t => {
+  const root = await testDirectory(t)
+  const source = join(root, 'standard-detail.bundle')
+  await copyFile(fixture('standard-detail.bundle'), source)
+  await verifyStandardDetail(root, source, queryAt(join(root, 'data')))
 })
 
 test('Unity restores URP Lit metallic, specular, cutout and alpha materials from an authored bundle', async t => {

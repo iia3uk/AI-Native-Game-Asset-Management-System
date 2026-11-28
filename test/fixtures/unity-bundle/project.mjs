@@ -22,6 +22,11 @@ export function buildSpecularFixture(root, editor) {
     'AssetViewerSpecularFixture.Build', 'specular.bundle')
 }
 
+export function buildStandardDetailFixture(root, editor) {
+  return buildFixture(root, editor, ['BuildMaterials.cs', 'BuildPbrMaterials.cs', 'BuildStandardDetail.cs'],
+    'AssetViewerStandardDetailFixture.Build', 'standard-detail.bundle')
+}
+
 export function buildUrpFixture(root, editor) {
   return buildFixture(root, editor, ['BuildMaterials.cs', 'BuildPbrMaterials.cs', 'BuildUrpMaterials.cs'],
     'AssetViewerUrpFixture.Build', 'urp-lit.bundle', { 'com.unity.render-pipelines.universal': '17.3.0' }, 240_000)
