@@ -1,4 +1,5 @@
 import { unityMaterialDetails } from './unity-materials.js'
+import { recoveryLabel } from './recovery.js'
 
 const artifactStatus = {
   ready: 'Оригинал', converted: 'Сконвертирован', extracted: 'Извлечён',
@@ -359,6 +360,8 @@ export function appendManifest({ details, record, json, element, button, assetSt
         const name = assetLabel(asset)
         const ordinal = offset + index
         const row = element('li', name + ' · ' + (assetStatus[asset.status] ?? asset.status))
+        const recovery = recoveryLabel(page.recovery?.[index])
+        if (recovery) row.append(element('p', recovery))
         if (asset.sourceRetired) row.append(element('p', 'Служебная копия исходника удалена.'))
         const issues = [...new Set([asset.issue, ...(asset.issues ?? [])])].filter(issue => /^(unity|unreal)-/.test(issue))
         if (issues.length) row.append(element('p', issues.map(describeIssue).join(' · ')))

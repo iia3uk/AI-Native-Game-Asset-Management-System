@@ -2,6 +2,7 @@ import { realpath } from 'node:fs/promises'
 import { checkedPath, readBoundedText } from '../files/asset-files.mjs'
 import { IndexInputError } from '../index/index-errors.mjs'
 import { availablePackageAssets } from './cleanup/retired.mjs'
+import { packageRecovery } from './fidelity/recovery.mjs'
 import { sharedDirectoryAvailable } from './storage/shared.mjs'
 import { isUnrealArchive } from './unreal/containers.mjs'
 
@@ -35,7 +36,14 @@ export async function packageManifestPage(importDirectory, job, offset, limit) {
   }
   const result = await readPackageResult(importDirectory, job)
   if (!result) return null
-  const assets = await availablePackageAssets(result.directory, result.assets)
-  return { assets: assets.slice(offset, offset + limit), total: assets.length,
+  const [assets, dependencies] = await Promise.all([
+    availablePackageAssets(result.directory, result.assets),
+    readPackageDocument(result.directory, 'dependencies'),
+  ])
+  const manifest = result.manifest.data
+  const format = job.result.report?.packageFormat ?? manifest.source.format
+  const recover = packageRecovery({ assets, archive: result.archive, format, manifest }, dependencies)
+  const page = assets.slice(offset, offset + limit)
+  return { assets: page, recovery: page.map(recover), total: assets.length,
     nextOffset: offset + limit < assets.length ? offset + limit : null }
 }

@@ -3,7 +3,7 @@ import { open } from 'node:fs/promises'
 import { checkedPath } from './asset-files.mjs'
 import { sameSource } from './hash.mjs'
 
-export async function readVerifiedFile(root, file, { temporary, capture = 0, signal, changed }) {
+export async function readVerifiedFile(root, file, { temporary, capture = 0, signal, changed, sync = false }) {
   signal?.throwIfAborted()
   if (!await checkedPath(root, file.path)) throw changed()
   const input = await open(file.path, 'r')
@@ -26,6 +26,7 @@ export async function readVerifiedFile(root, file, { temporary, capture = 0, sig
           while (offset < chunk.length) offset += (await output.write(chunk, offset, chunk.length - offset)).bytesWritten
         }
       }
+      if (output && sync) await output.sync()
     } finally {
       await output?.close()
     }

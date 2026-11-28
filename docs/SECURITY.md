@@ -42,7 +42,9 @@ The Unity skin reader follows class-checked references in mounted object tables.
 
 The Unity animation reader validates the clip layout, owner references, track counts and finite transform values. It limits a clip to 600 seconds, 256 tracks, 4,096 keys per track and 32,768 keys in total. It rejects ambiguous transform paths and unsupported properties or interpolation. The optional FBX bridge verifies the model GLB hash and limits derived cubic samples to 262,144 per model. Its additional input file lives in the disposable Blender workspace.
 
-Unity packages and binary Unity containers stay in place. An exact archive backup requires its own verification flow. Unity project and UPM sources are protected.
+Unity packages and binary Unity containers stay in place. The separate archive action copies the native input set recorded by the import. Unity project and UPM sources are protected.
+
+Archive publication checks the source and destination scope and directory identity, rejects colliding names and alias paths, and compares each copied file with the recorded import digest. It verifies the staged folder before publication. UnityFS descriptors are included as checked snapshots when present. Declared bundle dependencies absent from the recorded input set are reported separately. Archive verification compares the receipt with the import's expected fingerprint and checks the stored bytes. This establishes preservation of that input set. Missing or unresolved assets in the original conversion report remain unresolved.
 
 Audio decoding reads a bounded range of the owner's internal `.resource` entry. Inspection reads the bank and sample headers. Export checks their layout, matches the clip metadata, limits each WAV to 32 MiB and checks the remaining worker output budget before allocation. Publication verifies the WAV header, expected size and data chunk length. The browser uses the existing scoped local-file and byte-range routes for playback.
 
@@ -88,7 +90,7 @@ Cooked texture decoding opens fixed files already staged by the same Pak worker.
 
 The BC7 adapter checks the exact compressed size and rejects a reserved block mode before decoding. Its managed decoder runs serially, one four-pixel row of blocks at a time, inside the same worker limits. An invalid texture reports an issue on its own manifest entry while the other assets remain available.
 
-Cooked Pak material reading is limited to staged UE4.27 headers and native `Material` or `MaterialInstanceConstant` exports. It caps header reads at 16 MiB and each material export range at 8 MiB. It allows at most 1,024 material results and 16,384 parameter and streaming rows within a 30-second scan. Native references use verified archive-relative paths, with missing references recorded in the dependency report. The reader does not launch an editor or deserialize shaders. The Pak cleanup preflight requires each member to be published as a usable original file, so skipped payloads or native cooked packages keep the archive in place.
+Cooked Pak material reading is limited to staged UE4.27 headers and native `Material` or `MaterialInstanceConstant` exports. It caps header reads at 16 MiB and each material export range at 8 MiB. It allows at most 1,024 material results and 16,384 parameter and streaming rows within a 30-second scan. Native references use verified archive-relative paths, with missing references recorded in the dependency report. The reader does not launch an editor or deserialize shaders. Pak containers stay outside the recycle plan.
 
 Loose cooked UE4.27 import applies the same material and texture checks to a SHA-256-verified staged copy. The worker sees numbered primary and companion files and gets up to 512 packages, 1 GiB of input and 256 MiB of PNG output. Imported native cooked packages stay outside the recycle plan. A whole import or selective export can still include their verified derivatives and companion data.
 

@@ -296,6 +296,9 @@ test('Unity builds native UnityFS bundles and the independent worker indexes tex
     assert.equal((await waitForJob(server, cached.result.scanJobId)).status, 'completed')
     const page = await (await server.request('/api/index/jobs/' + cached.id + '/manifest')).json()
     assert.deepEqual(page.assets, manifest.assets)
+    assert.deepEqual(page.recovery[page.assets.findIndex(asset => asset.name === 'Albedo')], {
+      processing: 'converted', fidelity: 'unknown-fidelity', original: 'unverified', cleanup: 'eligible-for-archive',
+    })
 
     const fresh = await waitForImport(server, alternate, plan.hash)
     assert.equal(fresh.status, 'completed', fresh.error)

@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
-import { readFile, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { basename, join } from 'node:path'
 import { planPackageCleanup } from '../../core/packages/cleanup/plan.mjs'
+import { originalArchiveContext } from '../../core/packages/archive/source.mjs'
+import { publishOriginalArchive } from '../../core/packages/archive/publish.mjs'
 import { readTexture } from './png.mjs'
 
 export async function verifyBundleAtlas(root, data, query) {
@@ -34,7 +36,14 @@ export async function verifyBundleAtlas(root, data, query) {
   const { job } = await query('package-import', input)
   const cleanup = (source, job) => planPackageCleanup({ imports: join(data, 'imports'), protectedRoots: [data],
     source, job, signal: AbortSignal.timeout(10_000) })
-  assert.deepEqual((await cleanup(input, job)).files.map(file => file.original.path), [input])
+  const removal = await cleanup(input, job)
+  assert.equal(removal.eligibility, 'requires-archive')
+  assert.deepEqual(removal.files, [])
+  const backup = join(root, 'atlas-archive')
+  await mkdir(backup)
+  const context = await originalArchiveContext(join(data, 'imports'), job, input)
+  const archived = await publishOriginalArchive(context, backup, [data], AbortSignal.timeout(10_000))
+  assert.deepEqual(await readFile(join(archived.directory, 'Source', basename(input))), before)
   const ordinal = String(manifest.assets.findIndex(asset => asset.name === 'Button'))
   const plan = await query('package-export', job.id, root, '--asset', ordinal)
   assert.deepEqual([plan.assets, plan.unresolved], [2, 0])

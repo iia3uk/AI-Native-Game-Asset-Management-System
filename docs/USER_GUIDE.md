@@ -39,6 +39,12 @@ Use **Приостановить** in an import job row to hold a queued package
 
 Eligible loose Unreal assets need a separate native copy with the same SHA-256 and verified dependencies and outputs. Cleanup leaves project files, containers such as UnityFS and Pak, and partial imports in place. Older compact options and saved opt-outs no longer authorize movement or removal. Use **Экспортировать в папку** in a package report to export the available native copies. The system controls whether trashed files are recoverable.
 
+For a completed container import, open **Архив исходников → Сохранить архив…** and choose a folder outside the source, projects and library storage. The new `Archive/Source` folder contains the original Unity Package, UnityFS, Unity serialized assets, Pak or IoStore files. IoStore copies include the TOC and all partitions used for the import. Unity copies include the recorded companion files and available checked bundle manifests.
+
+Use **Проверить архив…** in the same job report and select the saved `Archive` folder. It compares `archive.json` and the saved bytes with the original import fingerprint. Verification works after the original container becomes unavailable if the import report is still available. You can reimport from `Archive/Source`. Creating an archive is a separate copy operation. Container sources stay outside the recycle plan.
+
+Under **Показать файлы**, the report distinguishes processing status, recovery limitations, native-copy evidence and cleanup eligibility. A recorded copy describes import evidence. The archive verification action checks current bytes.
+
 Use **Показать в индексе** after the scan completes. Supported originals such as FBX, GLB and PNG retain their original bytes and `Assets/` or `Packages/` paths. The application copies them into its data directory and uses the existing viewer. The report shows unavailable and excluded entries.
 
 **Без Unity** is the default mode. **Авто** and **С Unity Editor** also allow an installed Unity 6000 final or patch release to export supported native objects. Enter a preferred Editor version or leave it blank to use a detected installation. Both modes use the direct pipeline for supported originals. The first Editor run may download the pinned FBX Exporter and its dependencies from the Unity registry. The job keeps the original assets and reports any Editor or per-asset export issue.
@@ -227,7 +233,7 @@ Supported stock versioned UE4.27 cooked static meshes produce an indexed GLB for
 
 Stock versioned UE4.27 `Material` and `MaterialInstanceConstant` packages produce `.material.json` files in `Materials/`. They retain the parent reference, texture, scalar and vector parameters, and available surface settings. The importer follows qualified `/Game/` references within the same project `Content` tree and marks unavailable references in the report. Selective export includes the resolved parent chain, textures and their native companions. Where available, texture bindings show the decoded texture's color space alongside the parameter role. Compiled shader data and material graphs remain in the native files. Reimport a previously processed Pak to use this decoder. [UE4.27 material instances](https://dev.epicgames.com/documentation/unreal-engine/instanced-materials?application_version=4.27).
 
-Pak cleanup is offered when every archive member was recovered as a usable original FBX, GLB, PNG or WAV. Unresolved members or packages with native cooked data keep the archive in place.
+Use **Архив исходников** to retain a verified copy of the Pak container, including entries the decoder does not understand.
 
 ### Unreal IoStore
 

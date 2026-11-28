@@ -4,7 +4,7 @@ The sections describe planned increments. See [STATUS.md](STATUS.md) for shipped
 
 ## Stabilization priorities
 
-1. Protect active projects and retain native originals throughout import and export. Extend cleanup to explicit, independently verified archives and expose recovery details from the operation journal.
+1. Protect active projects and retain native originals throughout import and export. Expose recovery details from the operation journal and establish the conditions for a separate archive-backed cleanup action.
 2. Require self-contained Unity and Unreal worker checks in CI. Keep game-editor integration tests independent from decoder validation.
 3. Require Windows packaging and offline application smoke checks before releases.
 

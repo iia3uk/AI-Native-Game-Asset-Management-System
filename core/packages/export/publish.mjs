@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { createWriteStream } from 'node:fs'
-import { mkdir, mkdtemp, open, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, open, rename, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -13,6 +13,7 @@ import { isUnrealLoose } from '../unreal/loose/source.mjs'
 import { preparePackageExport, verifyExportDestination, verifyExportSpace } from './plan.mjs'
 import { verifyPublishedPackage } from './recover.mjs'
 import { findReusableExport } from './reuse.mjs'
+import { createDirectory, removeDirectory } from './directories.mjs'
 
 async function copyVerified(source, file, target, signal) {
   const changed = () => new IndexConflictError('Не удалось подтвердить SHA-256 файла ' + file.path + '.')
@@ -35,22 +36,6 @@ async function copyVerified(source, file, target, signal) {
   } finally {
     await input.close()
   }
-}
-
-async function createDirectory(prefix) {
-  const path = await mkdtemp(prefix)
-  const { dev, ino } = await stat(path)
-  return { path, dev, ino }
-}
-
-async function removeDirectory(destination, directory) {
-  if (!directory) return
-  // A replaced destination or child must never turn cleanup into deletion of another tree.
-  try {
-    await verifyExportDestination(destination)
-    await verifyExportDestination(directory)
-  } catch { return }
-  await rm(directory.path, { recursive: true, force: true, maxRetries: 3 })
 }
 
 export async function exportPackageResult(importDirectory, protectedRoots, job, input, { preview, signal, jobSource, journal }) {

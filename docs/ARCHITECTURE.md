@@ -171,6 +171,8 @@ Schema 15 adds direct shared storage for new folder runs. `core/packages/storage
 
 `core/packages/cleanup/retired.mjs` accepts historical markers for native copies retired by older versions. Existing indexes and exports retain access to the derivatives and provenance. New imports keep their managed native copies.
 
+`core/packages/archive/` reconstructs the native input set from a completed job and verifies it against the imported SHA-256 fingerprint. Publication writes it to an exclusively created stage, reopens and hashes the staged files, then renames the verified folder into the chosen destination. `desktop/package-archive/` binds save and verification to the trusted renderer and native folder picker. Archive copies have independent provenance in `archive.json`. `core/packages/fidelity/` builds the recovery rows for paginated import reports from manifest evidence and known dependency links.
+
 `npm run desktop` opens an interactive window. `npm run test:desktop` uses the same bootstrap with a hidden window and automatically creates an isolated data directory when no override is set. Set `ASSET_VIEWER_SMOKE_SCREENSHOT` to save a capture of the demo during the test.
 
 `desktop/window/startup.mjs` waits for the viewer script and the first paint before showing the interactive window. Startup timeouts and renderer exits write `desktop-error.log` in the application log directory and show a native error.

@@ -213,6 +213,33 @@ export async function verifyPackageCleanup(webContents, waitFor) {
     assert.equal(prompts.length, 5)
     assert.deepEqual(moved, [first, second])
     assert.ok((await readFile(unitySource)).length)
+    const nativeDestination = join(root, 'Native backup')
+    await mkdir(nativeDestination)
+    const unityRow = "Array.from(document.querySelectorAll('#package-jobs > li')).find(li => li.textContent.includes('Sample.unitypackage'))"
+    await waitFor(`Boolean(${unityRow})`)
+    const clickInUnityRow = label => webContents.executeJavaScript(`{
+      const row = ${unityRow}
+      const action = Array.from(row.querySelectorAll('button')).find(button => button.textContent === ${JSON.stringify(label)})
+      if (action.closest('details')) action.closest('details').open = true
+      action.click()
+    }`)
+    await clickInUnityRow('Показать файлы')
+    await waitFor(`(${unityRow}).textContent.includes('В отчёте есть копия исходника')`)
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [nativeDestination] })
+    await clickInUnityRow('Сохранить архив…')
+    await waitFor(`(${unityRow}).textContent.includes('Архив сохранён и проверен')`)
+    const reservations = await readdir(nativeDestination)
+    assert.equal(reservations.length, 1)
+    const nativeArchive = join(nativeDestination, reservations[0], 'Archive')
+    const nativeCopy = join(nativeArchive, 'Source', basename(unitySource))
+    assert.deepEqual(await readFile(nativeCopy), await readFile(unitySource))
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [nativeArchive] })
+    await clickInUnityRow('Проверить архив…')
+    await waitFor(`(${unityRow}).textContent.includes('Целостность архива подтверждена')`)
+    await writeFile(nativeCopy, 'corrupt data')
+    await clickInUnityRow('Проверить архив…')
+    await waitFor(`(${unityRow}).textContent.includes('Исходник или архив изменился')`)
+    assert.deepEqual(moved, [first, second])
 
     const mixed = join(root, 'Unity and Unreal')
     await mkdir(mixed)

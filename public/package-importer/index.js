@@ -6,6 +6,7 @@ import { appendManifest, assetLabel, cookedMaterialMapLabels, cookedMeshSummary,
 import { mountImportOptions } from './import-options.js'
 import { mountPackageExport } from './export.js'
 import { requestPackageCleanup } from './cleanup.js'
+import { packageArchiveControls } from './archive.js'
 import { mountFolderProcessing } from './folder-processing.js'
 
 const $ = name => document.getElementById('package-' + name)
@@ -231,6 +232,8 @@ export function mountPackageImporter({ dialog, json, post, openIndex, openLibrar
       const exporter = (!scan || !active(scan)) && mountPackageExport({ record, json, post,
         chooseFolder: bridge?.chooseFolder, element, button })
       if (exporter) details.append(exporter.panel)
+      const archiveControls = packageArchiveControls({ bridge, record, element, button })
+      if (archiveControls) details.append(archiveControls)
       if (bridge?.cleanupSource && scan?.status === 'completed' && record.result.report.packageFormat !== 'unreal-iostore') {
         const cleanup = button('Исходники в корзину…', async () => {
           if (busy) return

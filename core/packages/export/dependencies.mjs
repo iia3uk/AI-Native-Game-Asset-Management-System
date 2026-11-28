@@ -7,7 +7,7 @@ const unrealCompanions = /\.(?:(?:m\.)?(?:uexp|ubulk|uptnl)|uasset|umap)$/i
 const unrealKey = path => path?.normalize('NFC').toLowerCase().replace(unrealCompanions, '')
 const objectKey = ref => JSON.stringify([ref?.member, ref?.pathId])
 
-function relationships(assets, document, archive) {
+export function packageRelationships(assets, document, archive) {
   const links = new Map()
   const add = (source, target, info) => {
     if (!source) return
@@ -26,20 +26,22 @@ function relationships(assets, document, archive) {
       }
     }
     const byId = new Map(assets.map(row => [row.id, row]))
-    for (const info of Array.isArray(document.entries) ? document.entries : []) {
+    for (const info of Array.isArray(document?.entries) ? document.entries : []) {
       if (typeof info?.source !== 'string') continue
       const target = info.status === 'resolved' ? byId.get(info.target) : null
       add(byId.get(info.source), target, info)
     }
-  } else if (Array.isArray(document.dependencies)) {
+  } else if (Array.isArray(document?.dependencies)) {
     const byGuid = new Map(assets.map(row => [row.id, row]))
     for (const info of document.dependencies) {
+      if (!info || typeof info.source !== 'string') continue
       const target = ['resolved', 'guid-resolved'].includes(info.status) ? byGuid.get(info.target) : null
       add(byGuid.get(info.source), target, info)
     }
-  } else if (Array.isArray(document.entries)) {
+  } else if (Array.isArray(document?.entries)) {
     const byObject = new Map(assets.map(row => [objectKey(row), row]))
     for (const info of document.entries) {
+      if (!info?.from) continue
       const target = info.status === undefined || info.status === 'resolved' ? byObject.get(objectKey(info.to)) : null
       const status = info.status && info.status !== 'resolved' ? info.status : target?.artifact ? 'resolved' : 'missing'
       add(byObject.get(objectKey(info.from)), target?.artifact ? target : null, { ...info, status })
@@ -68,7 +70,7 @@ async function linkedFiles(directory, row, byOutput, signal) {
 }
 
 export async function selectPackageAssets({ assets, directory, archive }, dependencies, selected, signal) {
-  const links = relationships(assets, dependencies, archive)
+  const links = packageRelationships(assets, dependencies, archive)
   const byOutput = new Map(assets.filter(row => typeof row.output === 'string').map(row => [pathKey(row.output), row]))
   const seen = new Set([selected])
   const records = []
