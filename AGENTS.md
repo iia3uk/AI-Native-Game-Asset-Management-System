@@ -33,3 +33,4 @@
 - Connect game projects for read-only inspection. Require an approved preview for in-project import and keep installed resources in a fresh folder. Use the engine build identity and renderer capabilities to select the material profile.
 - Use the existing local project ranking and budget checks for the assistant. Bound tasks and returned suggestions. Save selections through the existing collection operation.
 - Update status and docs with each tested milestone. Commit locally. Publishing, creating release tags and external transfers require specific authorization.
+- Verify the Windows release through the real Setup lifecycle. Keep the test installation in a dedicated path and verify ownership before uninstalling it.

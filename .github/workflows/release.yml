@@ -44,8 +44,12 @@ jobs:
             release/SHA256SUMS.txt
           if-no-files-found: error
 
-  draft:
+  install:
     needs: package
+    uses: ./.github/workflows/windows-install.yml
+
+  draft:
+    needs: [package, install]
     runs-on: ubuntu-latest
     permissions:
       contents: write

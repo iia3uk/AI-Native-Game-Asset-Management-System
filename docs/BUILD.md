@@ -16,7 +16,19 @@ The Windows build validates that the package includes the thumbnail worker, Thre
 
 The default installer targets the current user. A desktop shortcut is created, and uninstall preserves application data. The installer and portable app share the same platform-specific data paths. There is no separate portable database beside the executable. Unsigned binaries may trigger Windows SmartScreen. For owner-controlled builds, Electron Builder accepts `CSC_LINK` and `CSC_KEY_PASSWORD`.
 
-Pushing an intentional version tag matching `package.json` runs checks and prepares a draft GitHub Release with [release notes](RELEASE_NOTES.md). The owner reviews the artifact hashes and publishes the draft. Updating installed apps is manual.
+Pushing an intentional version tag matching `package.json` runs checks and builds the Windows artifacts. A fresh Windows runner downloads those artifacts and tests the Setup lifecycle. A successful lifecycle test is required before the workflow prepares a draft GitHub Release with [release notes](RELEASE_NOTES.md). The owner reviews the artifact hashes and publishes the draft. Updating installed apps is manual.
+
+## Verify the Windows installation
+
+Run the lifecycle test with the trusted Setup and SHA-256 list produced by this repository:
+
+```powershell
+./test/windows-install/run.ps1
+```
+
+Use a disposable Windows account for the default profile test. The script checks for a prior installation or shortcut and verifies the Setup hash before executing it. On a development account with existing Asset Viewer data and a free installer identity, `-IsolatedProfile` uses a temporary application data folder. The install directory contains a space and lives under the test workspace.
+
+The test launches the installed desktop application, imports UnityFS and Unreal Pak through a saved workflow, verifies both Defold collections and stores a note in the catalog. It runs Setup again over the same version, then uninstalls, reinstalls and launches the app. It checks the same library, note, workflow, resource exports and SQLite state after both operations. The test also checks per-user registration and shortcut cleanup. The app processes run with only Windows system folders on PATH. The runner saves `release/windows-install.json` and `release/windows-install.png`.
 
 ## Build the Unreal Pak worker from source
 

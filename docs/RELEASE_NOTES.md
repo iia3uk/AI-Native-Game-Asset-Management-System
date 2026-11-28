@@ -32,6 +32,7 @@
 - Both decoders include the .NET 10.0.15 security servicing update.
 - Supported engine-free imports run without installing Unity, Unreal Editor or the .NET SDK. Blender and the engine editors are optional for their respective conversion paths.
 - The installer uses the current Windows account. App data stays in the profile when the app is uninstalled. [Build and installation details](BUILD.md).
+- The release workflow verifies installation, in-place reinstall and catalog preservation on a separate Windows runner.
 - Verify both artifacts against `SHA256SUMS.txt`. See the [format matrix](SUPPORTED_FORMATS.md) before processing an unfamiliar package.
 
 ## Coverage
