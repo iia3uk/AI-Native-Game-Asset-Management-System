@@ -17,6 +17,7 @@ import { verifyUrpBundle } from '../unity-bundle/urp-lit.mjs'
 import { verifySimpleLitBundle } from '../unity-bundle/simple-lit.mjs'
 import { verifyHdrpBundle } from '../unity-bundle/hdrp-lit.mjs'
 import { verifyUnlitBundle } from '../unity-bundle/unlit.mjs'
+import { verifyUrpDetail } from '../unity-bundle/urp-detail.mjs'
 
 const cli = fileURLToPath(new URL('../../scripts/asset-viewer.mjs', import.meta.url))
 const fixture = name => new URL('../fixtures/decoder-ci/' + name, import.meta.url)
@@ -40,6 +41,13 @@ test('Unity restores URP Lit metallic, specular, cutout and alpha materials from
   const source = join(root, 'urp-lit.bundle')
   await copyFile(fixture('urp-lit.bundle'), source)
   await verifyUrpBundle(root, source, queryAt(join(root, 'data')))
+})
+
+test('Unity bakes native URP Lit detail color, masks and normals into GLB', async t => {
+  const root = await testDirectory(t)
+  const source = join(root, 'urp-detail.bundle')
+  await copyFile(fixture('urp-detail.bundle'), source)
+  await verifyUrpDetail(root, source, queryAt(join(root, 'data')))
 })
 
 test('Unity maps native URP Simple Lit highlights, both alpha sources and disabled highlights', async t => {

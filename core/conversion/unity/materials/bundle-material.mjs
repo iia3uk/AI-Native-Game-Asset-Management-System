@@ -27,7 +27,7 @@ export function bundleTarget(objects, member, reference, classId) {
 export async function saveBundleMaterial(asset, stage, store, decoder, objects, signal) {
   const { id, label } = bundleIdentity(asset)
   const { profile, shader, shaderName, numbers, color, keywords, inactiveKeywords, emissionColor, specularColor,
-    mainTransform, baseColor, baseTransform, vectors } = asset.material
+    mainTransform, baseColor, baseTransform, detailTransform, vectors } = asset.material
   const active = new Set(keywords)
   const simple = profile === 'urp-simple-lit'
   const urp = simple || profile === 'urp-lit'
@@ -42,16 +42,18 @@ export async function saveBundleMaterial(asset, stage, store, decoder, objects, 
     const roles = unlit ? unlitBindingRoles(asset.material, binding.property, surface) : slotRoles(asset.material, binding.property, active)
     const activeSlot = unlit ? unlitBindingActive(asset.material, binding.property, active) : slotActive(binding.property, active)
     const enabled = unlit || profile && keywords && (roles.length || (urp || hdrp) && !activeSlot) ? activeSlot : null
-    const texCoord = enabled && unlit ? 0 :
+    const texCoord = enabled && (unlit || urp) ? 0 :
       enabled && hdrp ? hdrpUv(asset.material, active, binding.property === '_EmissiveColorMap') : null
     return { ...binding, roles, ...(enabled !== null && { active: enabled }), ...(texCoord !== null && { texCoord }), status, ...(target && {
-      target: { path: target.artifact.path, sha256: target.artifact.sha256, colorSpace: target.textureColorSpace ?? null },
+      target: { path: target.artifact.path, sha256: target.artifact.sha256, colorSpace: target.textureColorSpace ?? null,
+        ...(target.sampler && { sampler: target.sampler }) },
     }) }
   })
   const document = { version: 1, source: { member: asset.member, pathId: asset.pathId }, name: asset.name,
     shader, profile, numbers, color, ...(shaderName && { shaderName }), ...(keywords && { keywords }),
     ...(inactiveKeywords && { inactiveKeywords }), ...(emissionColor && { emissionColor }), ...(specularColor && { specularColor }),
-    ...(surface && { surface }), ...(baseColor && { baseColor }), ...(baseTransform && { baseTransform }), ...(vectors && { vectors }),
+    ...(surface && { surface }), ...(baseColor && { baseColor }), ...(baseTransform && { baseTransform }),
+    ...(detailTransform && { detailTransform }), ...(vectors && { vectors }),
     ...(unlit && { shadingModel: 'unlit' }),
     ...(mainTransform && { mainTransform }), textures }
   const staged = join(stage, id + '.json')

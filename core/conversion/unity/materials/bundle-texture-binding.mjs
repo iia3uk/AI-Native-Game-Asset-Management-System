@@ -21,7 +21,7 @@ export function emissiveFactor(preview, rgb, extensions) {
 
 export function bundleTextureBindings(source, primitive, { output, objects, images, extensions, signal }, issues, channels) {
   const slots = new Map(source.material.textures.map(slot => [slot.property, slot]))
-  async function load(property, colorSpace, formats, pixels, required = false, uv = 0) {
+  async function load(property, colorSpace, formats, pixels, required = false, uv = 0, pixelLimit = Infinity) {
     const slot = slots.get(property)
     if (!slot) {
       if (required) issues.add('texture-reference-missing')
@@ -36,8 +36,13 @@ export function bundleTextureBindings(source, primitive, { output, objects, imag
       issues.add('texture-reference-missing')
       return null
     }
-    if (texture.textureColorSpace !== colorSpace || formats && !formats.has(texture.textureEncoding)) {
+    const colorSpaces = Array.isArray(colorSpace) ? colorSpace : [colorSpace]
+    if (!colorSpaces.includes(texture.textureColorSpace) || formats && !formats.has(texture.textureEncoding)) {
       issues.add('texture-format-unsupported')
+      return null
+    }
+    if (pixels && texture.width * texture.height > pixelLimit) {
+      issues.add('texture-budget')
       return null
     }
     const bytes = await bundleImage(output, texture, signal)

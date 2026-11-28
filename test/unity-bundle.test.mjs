@@ -10,6 +10,7 @@ import { promisify } from 'node:util'
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { urpSurface } from '../core/conversion/unity/materials/urp-surface.mjs'
+import { detailSampler, planDetailGrid, unitTransform } from '../core/conversion/unity/materials/detail-sampling.mjs'
 import { locateBatchBlender } from '../core/engines/blender/batch.mjs'
 import { locateUnityBridge } from '../core/engines/unity/bridge/run.mjs'
 import { bundleOutputBudget } from '../core/engines/unity/bundle/budget.mjs'
@@ -146,7 +147,8 @@ test('UnityFS validates decoder reports and rejects non-bundle sources without t
     inactiveKeywords: ['FORMER_SHADER_KEYWORD'] }
   assert.deepEqual(bundleResult({ ...report, assets: [row, { ...paint, material: specular }] }, false).assets[1].material, specular)
   const urp = { ...material, profile: 'urp-lit', shaderName: 'Universal Render Pipeline/Lit',
-    baseColor: [.25, .5, 1, 1], baseTransform: { scale: [1, 2], offset: [.25, 0] } }
+    baseColor: [.25, .5, 1, 1], baseTransform: { scale: [1, 2], offset: [.25, 0] },
+    detailTransform: { scale: [2, 3], offset: [.25, .5] } }
   assert.deepEqual(bundleResult({ ...report, assets: [row, { ...paint, material: urp }] }, false).assets[1].material, urp)
   const simple = { ...urp, profile: 'urp-simple-lit', shaderName: 'Universal Render Pipeline/Simple Lit',
     numbers: { _SmoothnessSource: 1, _SpecularHighlights: 0 } }
@@ -164,6 +166,7 @@ test('UnityFS validates decoder reports and rejects non-bundle sources without t
     { ...pbr, inactiveKeywords: [42] }, { ...specular, shaderName: 'Custom/Fade' },
     { ...specular, specularColor: [0, 0, 0] }, { ...urp, shaderName: 'Custom/Universal Render Pipeline/Lit' },
     { ...urp, baseTransform: { scale: [1, 2], offset: [0] } },
+    { ...urp, detailTransform: { scale: [1, 2], offset: [0, Infinity] } },
     { ...simple, shaderName: urp.shaderName },
     { ...hdrp, shaderName: 'Custom/HDRP/Lit' }, { ...hdrp, vectors: { _UVMappingMask: [0, 1] } },
     { ...hdrp, vectors: { _Unknown: [0, 0, 0, 0] } },
@@ -196,6 +199,23 @@ test('URP Alpha blending requires matching shader keywords and both saved blend 
   assert.equal(urpSurface({ numbers, keywords: keywords.slice(0, 1) }).issue, 'unsupported-alpha')
   assert.equal(urpSurface({ numbers: { ...numbers, _DstBlendAlpha: 0 }, keywords }).issue, 'unsupported-alpha')
   assert.equal(urpSurface({ numbers: { ...numbers, _Cull: 1 }, keywords }).issue, 'unsupported-cull')
+})
+
+test('detail baking aligns point grids, preserves Unity V offsets and enforces output bounds', () => {
+  const sampler = { filter: 0, wrapU: 0, wrapV: 0, mipmaps: false, anisotropy: 1 }
+  const layer = (width, height, relative = unitTransform) => ({ texture: { width, height, sampler }, relative })
+  const primary = layer(2, 3)
+  const tiled = { ...layer(3, 2, { scale: [1, 2], offset: [0, .5] }),
+    image: { width: 3, height: 2, channels: 1, rowBytes: 4, rows: Buffer.from([0, 10, 10, 10, 0, 200, 200, 200]) } }
+  const issues = new Set()
+  const grid = planDetailGrid([primary, tiled], issues)
+  assert.deepEqual([grid.width, grid.height, issues.size], [6, 12, 0])
+  const sample = detailSampler(tiled, grid)
+  assert.deepEqual([0, 3, 6, 9].map(y => Math.round(sample(0, y, 0) * 255)), [200, 10, 200, 10])
+  assert.equal(planDetailGrid([layer(1024, 1024), layer(1023, 1024)], issues), null)
+  assert.equal(planDetailGrid([layer(4096, 4096)], issues), null)
+  assert.equal(planDetailGrid([primary, layer(2, 2, { scale: [1.5, 1], offset: [0, 0] })], issues), null)
+  assert.deepEqual([...issues], ['texture-budget', 'detail-sampling-unsupported'])
 })
 
 test('Unity output budget reserves disk space and limits high-resolution extraction on low-memory hosts', () => {

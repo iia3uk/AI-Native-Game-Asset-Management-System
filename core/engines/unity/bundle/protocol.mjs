@@ -7,7 +7,7 @@ import { maximumBundleOutput } from './budget.mjs'
 const issuePattern = /^unity-bundle-[a-z0-9-]{1,64}$/
 const versionPattern = /^\d{1,4}\.\d{1,3}\.\d{1,4}[abfp]\d{1,4}$/
 const pathIdPattern = /^-?\d{1,19}$/
-export const bundleDecoderRevision = 20
+export const bundleDecoderRevision = 21
 const maximumDimension = 8192
 const pixelDimension = value => Number.isInteger(value) && value >= 1 && value <= maximumDimension
 const validCount = (value, max) => Number.isSafeInteger(value) && value > 0 && value <= max

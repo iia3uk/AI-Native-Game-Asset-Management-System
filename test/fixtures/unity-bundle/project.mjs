@@ -27,6 +27,11 @@ export function buildUrpFixture(root, editor) {
     'AssetViewerUrpFixture.Build', 'urp-lit.bundle', { 'com.unity.render-pipelines.universal': '17.3.0' }, 240_000)
 }
 
+export function buildUrpDetailFixture(root, editor) {
+  return buildFixture(root, editor, ['BuildMaterials.cs', 'BuildPbrMaterials.cs', 'BuildUrpMaterials.cs', 'BuildUrpDetail.cs'],
+    'AssetViewerUrpDetailFixture.Build', 'urp-detail.bundle', { 'com.unity.render-pipelines.universal': '17.3.0' }, 240_000)
+}
+
 export function buildSimpleLitFixture(root, editor) {
   return buildFixture(root, editor, ['BuildMaterials.cs', 'BuildPbrMaterials.cs', 'BuildUrpMaterials.cs', 'BuildSimpleLitMaterials.cs'],
     'AssetViewerSimpleLitFixture.Build', 'urp-simple-lit.bundle', { 'com.unity.render-pipelines.universal': '17.3.0' }, 240_000)

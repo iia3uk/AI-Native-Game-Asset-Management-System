@@ -16,6 +16,7 @@ const packageIssues = {
   'fbx-double-sided-model': 'Исходное отсечение сторон описано в GLB и отчёте',
   'fbx-secondary-uv-binding': 'Привязки текстур к дополнительным UV-каналам сохранены в GLB',
   'fbx-unlit-shading': 'Режим материала без освещения описан в GLB',
+  'fbx-detail-baked': 'Детализация запечена в карты, исходные слои доступны среди файлов импорта',
   'fbx-specular-model': 'Модель отражений Standard Specular описана в GLB',
   'metadata-guid-invalid': 'Неверный GUID в файле .meta',
   'unity-material-yaml-unrecognized': 'Не удалось разобрать описание материала Unity',

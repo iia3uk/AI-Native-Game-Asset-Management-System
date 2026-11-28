@@ -42,6 +42,8 @@ Standard shader profiles come from a typed Shader object or a verified built-in 
 
 The Unlit profiles require an exact known shader identity from a typed Shader object. HDRP Unlit uses its saved culling state because the shader has no Lit backface-normal keyword. The color-map and remapped-alpha outputs use the same verified image source and pixel budgets as Lit.
 
+URP detail baking reads verified local PNGs and caps each participating image and derivative at 4,194,304 texels. The grid check limits each side to 4096 and requires sampling metadata compatible with the selected transform. The derivatives share the existing model and import image budgets. Rejected layers retain their independent source records and do not enter the generated material.
+
 Standard shader conversion checks the full SHA-256 of each staged PNG, bounds its decode to the validated dimensions and limits repacking to 16 million pixels per model and 64 million per import. Separate smoothness and metallic images must have matching dimensions and sampling parameters before their channels are combined. The Unity FBX adapter handles known Blender image nodes on staged GLB inputs and caps generated image data at eight million pixels per invocation. Source texture references stay inside the package workspace.
 
 The Unity skin reader follows class-checked references in mounted object tables. It bounds ordered joints to 1,024, hierarchy nodes to 2,048, parent depth to 128 and vertex influences to eight. It checks stream bounds, weight offsets, joint indices, finite affine bind matrices and transform validity. Missing and conflicting rig assignments are isolated to their affected meshes.

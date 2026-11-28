@@ -6,6 +6,8 @@ const channels = {
   occlusion: 'затенение',
   normal: 'нормали',
   emissive: 'свечение',
+  detailColor: 'детализация цвета',
+  detailNormal: 'детализация нормалей',
 }
 
 const issues = {
@@ -20,6 +22,10 @@ const issues = {
   'hdrp-backface-normal-approximation': 'Нормали обратной стороны HDRP переданы приближённо',
   'unsupported-uv-mapping': 'Способ проекции текстуры не поддерживается в GLB',
   'unlit-emission-unavailable': 'Отдельная эмиссия HDRP Unlit сохранена в исходных данных',
+  'detail-keywords-unsupported': 'Вариант детализации URP не подтверждён',
+  'detail-sampling-unsupported': 'Карты детализации используют несовместимые UV или параметры выборки',
+  'detail-filtering-approximation': 'Линейная фильтрация детализации приближена при запекании',
+  'detail-color-clamped': 'Яркость запечённой детализации ограничена диапазоном GLB',
   'inactive-smoothness-source': 'Источник гладкости из настроек не активирован в шейдере',
   'material-keywords': 'Вариант шейдера не подтверждён',
   'unsupported-material-feature': 'Часть свойств шейдера не восстановлена',

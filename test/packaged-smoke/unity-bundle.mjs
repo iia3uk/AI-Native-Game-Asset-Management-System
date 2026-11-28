@@ -110,3 +110,15 @@ for (const family of ['Urp', 'Hdrp', 'Builtin']) {
     }
   })
 }
+
+test('the packaged Unity decoder bakes URP Lit detail color and normals', { timeout: 30_000 }, async t => {
+  const { query, bundle } = await packagedUnity(t, 'urp-detail.bundle')
+  const result = await query('unity-bundle', bundle)
+  assert.equal(result.status, 'completed')
+  const manifest = JSON.parse(await readFile(join(result.output, 'manifest.json'), 'utf8'))
+  const mesh = manifest.assets.find(asset => asset.name === 'UrpDetailMesh')
+  assert.ok(mesh.materialChannels.includes('detailColor'))
+  assert.ok(mesh.materialChannels.includes('detailNormal'))
+  const { document } = glb(await readFile(join(result.output, mesh.artifact.path)))
+  assert.equal(document.materials.find(material => material.name === 'UrpDetailScaled').alphaCutoff, .4375)
+})

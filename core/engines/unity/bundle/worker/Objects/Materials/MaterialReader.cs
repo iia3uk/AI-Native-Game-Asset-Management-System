@@ -15,6 +15,7 @@ internal sealed record MaterialSource(ObjectReference? Shader, string? Profile, 
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? InactiveKeywords,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] float[]? BaseColor,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TextureTransform? BaseTransform,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TextureTransform? DetailTransform,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, float[]>? Vectors);
 
 internal sealed class MaterialReader(Func<AssetTypeValueField, ObjectReference?> readReference,
@@ -33,7 +34,7 @@ internal sealed class MaterialReader(Func<AssetTypeValueField, ObjectReference?>
             var slot = pair["second"];
             var reference = readReference(slot["m_Texture"]);
             var property = pair["first"].AsString;
-            var sharedTransform = property is "_MainTex" or "_BaseMap" or "_BaseColorMap" or "_UnlitColorMap";
+            var sharedTransform = property is "_MainTex" or "_BaseMap" or "_BaseColorMap" or "_UnlitColorMap" or "_DetailAlbedoMap";
             if (reference == null && !sharedTransform) continue;
             var scale = Vector(slot["m_Scale"], "x", "y");
             var offset = Vector(slot["m_Offset"], "x", "y");
@@ -127,6 +128,7 @@ internal sealed class MaterialReader(Func<AssetTypeValueField, ObjectReference?>
             profile == "hdrp-lit" ? hdrp.GetValueOrDefault("_SpecularColor") : specular, inactive,
             profile == "hdrp-unlit" ? hdrp.GetValueOrDefault("_UnlitColor") : baseColor,
             transforms.GetValueOrDefault(baseProperty),
+            transforms.GetValueOrDefault("_DetailAlbedoMap"),
             hdrp.Count == 0 ? null : hdrp);
     }
 

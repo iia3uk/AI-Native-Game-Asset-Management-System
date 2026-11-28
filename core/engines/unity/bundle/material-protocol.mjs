@@ -42,7 +42,7 @@ export function materialSource(value) {
       !Array.isArray(value.textures) || value.textures.length > 64 ||
       !value.numbers || typeof value.numbers !== 'object' || Array.isArray(value.numbers) ||
       (value.color !== null && !vector(value.color, 4))) return null
-  const { keywords, inactiveKeywords, emissionColor, mainTransform, shaderName, specularColor, baseColor, baseTransform } = value
+  const { keywords, inactiveKeywords, emissionColor, mainTransform, shaderName, specularColor, baseColor, baseTransform, detailTransform } = value
   if ((keywords !== undefined && !validKeywords(keywords)) ||
       (inactiveKeywords !== undefined && !validKeywords(inactiveKeywords))) return null
   if (shaderName !== undefined && (typeof shaderName !== 'string' || !/^[^\p{Cc}]{1,180}$/u.test(shaderName))) return null
@@ -50,7 +50,7 @@ export function materialSource(value) {
   if (value.profile === 'builtin-unlit' && !builtinUnlit.has(shaderName)) return null
   if (value.profile === 'standard' && shaderName !== undefined && shaderName !== 'Standard') return null
   if ([specularColor, emissionColor, baseColor].some(color => color !== undefined && !vector(color, 4))) return null
-  if ([mainTransform, baseTransform].some(transform => transform !== undefined &&
+  if ([mainTransform, baseTransform, detailTransform].some(transform => transform !== undefined &&
       (!vector(transform?.scale, 2) || !vector(transform?.offset, 2)))) return null
   const shader = reference(value.shader)
   if ((value.shader !== null || value.profile || shaderName) && !shader) return null
@@ -83,6 +83,7 @@ export function materialSource(value) {
     ...(keywords && { keywords }), ...(emissionColor && { emissionColor }), ...(baseColor && { baseColor }),
     ...(baseTransform && { baseTransform: { scale: baseTransform.scale, offset: baseTransform.offset } }),
     ...(mainTransform && { mainTransform: { scale: mainTransform.scale, offset: mainTransform.offset } }),
+    ...(detailTransform && { detailTransform: { scale: detailTransform.scale, offset: detailTransform.offset } }),
     ...(vectors && { vectors }) }
 }
 

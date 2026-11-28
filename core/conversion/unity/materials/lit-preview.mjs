@@ -4,11 +4,13 @@ import { metalRoughness, occlusionRed, tangentNormal, withoutAlpha } from './sta
 import { smoothnessFromAlbedo, standardSlotActive, unit } from './standard-slots.mjs'
 import { urpLitSettings, urpSlotActive } from './urp-lit.mjs'
 import { simpleLitSettings, simpleLitSlotActive } from './urp-simple-lit.mjs'
+import { detailSlots, urpDetailActive } from './detail-slots.mjs'
+import { prepareUrpDetail } from './urp-detail.mjs'
 
 const decodedGreen = new Set(['rgba32', 'dxt1', 'dxt5', 'bc5', 'bc7'])
 const commonSlots = ['_BumpMap', '_EmissionMap', '_OcclusionMap']
-const unsupportedKeywords = new Set(['_PARALLAXMAP', '_DETAIL_MULX2', '_DETAIL_MUL', '_DETAIL_ADD', '_DETAIL_LERP',
-  '_SPECULARHIGHLIGHTS_OFF', '_GLOSSYREFLECTIONS_OFF', '_ENVIRONMENTREFLECTIONS_OFF', '_DETAIL_SCALED',
+const unsupportedKeywords = new Set(['_PARALLAXMAP', '_DETAIL_MUL', '_DETAIL_ADD', '_DETAIL_LERP',
+  '_SPECULARHIGHLIGHTS_OFF', '_GLOSSYREFLECTIONS_OFF', '_ENVIRONMENTREFLECTIONS_OFF',
   '_RECEIVE_SHADOWS_OFF', '_CLEARCOAT', '_CLEARCOATMAP'])
 const defaultGltfF0 = .04
 
@@ -27,6 +29,8 @@ export async function litPreview(source, primitive, surface, context) {
   const smoothAlbedo = simple?.smoothAlbedo ?? active.has(smoothnessFromAlbedo)
   const specular = urp?.specular ?? material.profile === 'standard-specular'
   const supportedSlots = new Set([baseProperty, ...commonSlots, specular ? '_SpecGlossMap' : '_MetallicGlossMap'])
+  const supportsDetail = material.profile === 'urp-lit'
+  if (supportsDetail) detailSlots.forEach(slot => supportedSlots.add(slot))
   const color = ((urp ? urp.color : material.color) ?? [1, 1, 1, 1]).map(unit)
   const smoothness = urp?.smoothness ?? unit(material.numbers._Glossiness ?? .5)
   const slotActive = simple ? simpleLitSlotActive : urp ? urpSlotActive : standardSlotActive
@@ -44,11 +48,19 @@ export async function litPreview(source, primitive, surface, context) {
     issues.add('material-keywords')
   }
   if (material.textures.some(slot => !supportedSlots.has(slot.property) && slotActive(slot.property, active)) ||
-      [...active].some(keyword => unsupportedKeywords.has(keyword))) issues.add('unsupported-material-feature')
+      [...active].some(keyword => unsupportedKeywords.has(keyword)) || (!supportsDetail && urpDetailActive(active))) {
+    issues.add('unsupported-material-feature')
+  }
 
+  const detail = supportsDetail && urpDetailActive(active) && await prepareUrpDetail(material, active,
+    { load, slots, add: addTexture, issues, channels, transform, signal })
   const base = await load(baseProperty, 'srgb', null, smoothAlbedo)
-  if (base) {
-    const strip = !simple && surface.alphaMode !== 'OPAQUE' && smoothAlbedo
+  const strip = !simple && surface.alphaMode !== 'OPAQUE' && smoothAlbedo
+  const detailedBase = detail && await detail.color(base, pbr.baseColorFactor, strip)
+  if (detailedBase) {
+    pbr.baseColorTexture = detailedBase
+    pbr.baseColorFactor.fill(1, 0, 3)
+  } else if (base) {
     const key = strip ? 'opaque:' + base.texture.id : base.texture.id
     pbr.baseColorTexture = add(key, strip ? () => withoutAlpha(base.image, signal) : base.bytes, base.texture, 'baseColor')
     if (!pbr.baseColorTexture) delete pbr.baseColorTexture
@@ -93,12 +105,15 @@ export async function litPreview(source, primitive, surface, context) {
     if (info) preview.occlusionTexture = { ...info, strength: unit(material.numbers._OcclusionStrength ?? 1) }
   }
 
-  if (active.has('_NORMALMAP')) {
+  if (active.has('_NORMALMAP') || detail?.normal) {
     if (primitive.attributes?.TANGENT === undefined || primitive.attributes?.NORMAL === undefined) issues.add('normal-tangent-missing')
     else {
-      const normal = await load('_BumpMap', 'linear', packedNormal, true, true)
-      if (normal) {
-        const scale = simple ? 1 : material.numbers._BumpScale ?? 1
+      const requiredPrimary = active.has('_NORMALMAP') && (!detail?.normal || slots.has('_BumpMap'))
+      const normal = requiredPrimary && await load('_BumpMap', 'linear', packedNormal, true, true)
+      const scale = simple ? 1 : material.numbers._BumpScale ?? 1
+      const detailedNormal = detail?.normal && await detail.normalMap(normal, scale, requiredPrimary)
+      if (detailedNormal) preview.normalTexture = detailedNormal
+      else if (normal) {
         const texture = normal.texture
         const info = add('normal:' + texture.id + ':' + scale, () => tangentNormal(normal.image, scale, signal), texture, 'normal')
         if (info) preview.normalTexture = info
