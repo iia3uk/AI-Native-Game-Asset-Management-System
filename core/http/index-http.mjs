@@ -61,7 +61,7 @@ export function indexRoutes({ paths, ignoredWatchPaths = [], exportProtectedRoot
         importer = new ProcessingWorker(index, { type: 'package-import', importDirectory,
           onImportComplete: () => worker.wake(), onImportSettled: queuePackages })
         watcher = new LibraryWatcher(index, () => worker.wake(), { ignoredPaths: ignoredWatchPaths, onRefresh: queuePackages })
-        automation = new AutomationCoordinator(index, ignoredWatchPaths)
+        automation = new AutomationCoordinator(index, ignoredWatchPaths, { importDirectory, protectedRoots: exportProtectedRoots })
         if (desktop) {
           folderWorker = new FolderRunWorker(index, { signal: shutdown.signal, importDirectory,
             protectedRoots: exportProtectedRoots, ignoredPaths: ignoredWatchPaths,
@@ -113,7 +113,8 @@ export function indexRoutes({ paths, ignoredWatchPaths = [], exportProtectedRoot
       }
       if (resource === 'automation') {
         return await automationRoute(index, request, response, id, action, params, {
-          json, body, ignoredPaths: ignoredWatchPaths, refresh: () => { watcher?.refresh(); automation?.wake() },
+          json, body, ignoredPaths: ignoredWatchPaths, protectedRoots: exportProtectedRoots,
+          refresh: () => { watcher?.refresh(); automation?.wake() },
         })
       }
       if (resource === 'similarity' && !action) {
@@ -306,7 +307,7 @@ export function indexRoutes({ paths, ignoredWatchPaths = [], exportProtectedRoot
     },
     abort() {
       shutdown.abort()
-      automation?.stop()
+      void automation?.stop()
       void watcher?.stop()
       void worker?.stop()
       void thumbnails?.stop()
@@ -314,7 +315,7 @@ export function indexRoutes({ paths, ignoredWatchPaths = [], exportProtectedRoot
     },
     async close() {
       const index = await pendingIndex
-      automation?.stop()
+      await automation?.stop()
       await semantic.stop()
       await vision.stop()
       await diagnostics.stop()

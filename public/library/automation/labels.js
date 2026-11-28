@@ -23,6 +23,8 @@ export const automationLabels = {
     unreviewed: 'Без отметки', candidate: 'Подходит', later: 'Позже', excluded: 'Исключить',
     actions: 'Действия после индексации', imports: 'Импортировать пакеты',
     conversion: 'Конвертация моделей', combined: 'GLB и FBX через Blender',
+    defoldDestination: 'Папка для автоэкспорта Defold', noDefoldExport: 'Без автоэкспорта', defoldBrowse: 'Выбрать папку…',
+    defoldExporting: 'Экспорт ресурсов Defold', defoldOutputs: count => 'Экспортов Defold · ' + count,
     previews: 'Миниатюры', kind: 'Тип', all: 'Все поддерживаемые', model: 'Модели', image: 'Текстуры',
     duplicates: 'Дубликаты в отчёте', save: 'Сохранить сценарий', start: 'Запустить сейчас',
     download: 'Скачать шаблон', upload: 'Загрузить шаблон…',
@@ -51,6 +53,8 @@ export const automationLabels = {
     unreviewed: 'Unreviewed', candidate: 'Candidate', later: 'Review later', excluded: 'Excluded',
     actions: 'Actions after indexing', imports: 'Import packages',
     conversion: 'Model conversion', combined: 'GLB and FBX via Blender',
+    defoldDestination: 'Defold auto-export folder', noDefoldExport: 'Automatic export off', defoldBrowse: 'Choose folder…',
+    defoldExporting: 'Exporting Defold resources', defoldOutputs: count => 'Defold exports · ' + count,
     previews: 'Thumbnails', kind: 'Type', all: 'All supported files', model: 'Models', image: 'Textures',
     duplicates: 'Include duplicates in report', save: 'Save workflow', start: 'Run now',
     download: 'Download preset', upload: 'Load preset…',
@@ -90,6 +94,8 @@ const englishErrors = {
   'automation-invalid-settings': 'Invalid workflow settings.',
   'automation-invalid-filter-text': 'Check the category and tag lengths.',
   'automation-invalid-preset': 'Choose a version 1 workflow preset.',
+  'automation-defold-destination': 'Choose an existing local folder outside the app directories and libraries.',
+  'automation-defold-game-project': 'Choose a folder outside a Defold project.',
 }
 
 export function automationErrorText(locale, error) {

@@ -10,7 +10,7 @@ export function automationForm(form) {
 
   return {
     toggle,
-    set({ enabled, settings }) {
+    set({ enabled, settings, defoldDestination = '' }) {
       fields.enabled.checked = enabled
       fields.trigger.value = settings.trigger
       fields.interval.value = settings.intervalMinutes
@@ -18,6 +18,7 @@ export function automationForm(form) {
       fields.maxPackageMiB.value = settings.maxPackageMiB ?? ''
       fields.imports.checked = settings.imports
       fields.exportFormats.value = settings.exportFormats
+      fields.defoldDestination.value = defoldDestination
       fields.previews.checked = settings.previews
       fields.kind.value = settings.kind
       fields.duplicates.checked = settings.duplicates
@@ -28,7 +29,7 @@ export function automationForm(form) {
       toggle()
     },
     get() {
-      return { enabled: fields.enabled.checked, settings: {
+      return { enabled: fields.enabled.checked, defoldDestination: fields.defoldDestination.value.trim(), settings: {
         trigger: fields.trigger.value, intervalMinutes: fields.interval.valueAsNumber,
         formats: [...fields.format].filter(option => option.checked).map(option => option.value),
         packageFolder: fields.packageFolder.value,

@@ -1,11 +1,18 @@
+import { AutomationDefoldWorker } from './defold-worker.mjs'
+
 export class AutomationCoordinator {
   #timer
+  #defold
 
-  constructor(index, ignoredPaths, { interval = 300, runId = null } = {}) {
+  constructor(index, ignoredPaths, { interval = 300, runId = null, importDirectory, protectedRoots = [] } = {}) {
+    if (importDirectory) this.#defold = new AutomationDefoldWorker(index, {
+      runId, importDirectory, protectedRoots: [...protectedRoots, ...ignoredPaths],
+    })
     this.wake = () => {
       if (!this.#timer) return
       try {
         index.automations.tick(ignoredPaths, Date.now(), runId)
+        this.#defold?.wake()
       } catch (error) {
         console.error('Automation:', error.message)
       }
@@ -15,8 +22,9 @@ export class AutomationCoordinator {
     this.wake()
   }
 
-  stop() {
+  async stop() {
     clearInterval(this.#timer)
     this.#timer = null
+    await this.#defold?.stop()
   }
 }

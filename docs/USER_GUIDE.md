@@ -132,6 +132,8 @@ npm run cli -- automation-retry <run-id> --json
 
 Use `automation-set --set-json` with `enabled`, `revision` and either `settings` or a `preset` object from `automation-preset`. Retain UTF-8 encoding when saving the JSON to a file. A CLI run advances only its linked jobs. Use `--queue` to leave the run to the next running application or server.
 
+Use **Defold auto-export folder** to publish ready Defold collections after a package is imported and scanned. The folder is local to the workflow. The run report shows where the collections were written. [Defold pipeline](DEFOLD.md#cli-automation-and-mcp).
+
 ### Monitor the processing queue
 
 Open **Очередь** in the top bar. Filter scan, package import and thumbnail jobs by type and status. Active jobs appear first, and the first page refreshes while the dialog is open. Set **Язык** to English to switch the queue controls. Job errors appear on their rows.

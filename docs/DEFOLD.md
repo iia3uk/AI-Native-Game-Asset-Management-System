@@ -37,6 +37,12 @@ For import, choose **Import ready game object** or **Import ready collection** a
 
 ## CLI, automation and MCP
 
+In **Automation**, choose **Defold auto-export folder** and save the workflow. Use an existing local folder outside asset libraries and Defold projects. For each successful indexed package, the workflow prepares and publishes Defold collections during its report step. The report shows the export paths and errors. **Retry failed jobs** can retry a failed export, including after recovering a verified result. The destination is local to the saved workflow and stays outside downloaded presets. Clear the field and save to turn off automatic export for future runs.
+
+Turning off package import keeps the saved destination dormant. Enabling import again uses that destination for later runs.
+
+CLI callers can set `defoldDestination` alongside `enabled`, `revision` and `settings` in the JSON for `automation-set`. `automation-run` waits for the native handoff when that local destination is configured.
+
 ```text
 asset-viewer engines --json
 asset-viewer defold-project "C:/games/MyGame/game.project" --json

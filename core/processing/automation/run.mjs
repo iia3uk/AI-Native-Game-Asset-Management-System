@@ -134,6 +134,17 @@ export class AutomationRun {
         .run(JSON.stringify(report), this.id, libraryId)
       return
     }
+    let defold
+    if (this.settings.defoldTarget && this.settings.imports && this.settings.formats.length) {
+      defold = this.run.report && JSON.parse(this.run.report).defoldAction?.result
+      if (!defold) {
+        if (this.run.report === null) {
+          this.db.prepare('UPDATE automation_runs SET report = ? WHERE id = ?')
+            .run(JSON.stringify({ defoldAction: {} }), this.id)
+        }
+        return
+      }
+    }
     const jobs = this.db.prepare(`SELECT j.type, j.status, count(*) AS count FROM automation_run_jobs r
       JOIN processing_jobs j ON j.id = r.job_id WHERE r.run_id = ? GROUP BY j.type, j.status ORDER BY j.type, j.status`).all(this.id)
     const coverage = this.db.prepare(`SELECT count(*) AS libraries,
@@ -147,8 +158,9 @@ export class AutomationRun {
     const { libraries, skipped, eligible, indexed, ...duplicates } = coverage
     const failed = jobs.filter(job => job.status !== 'completed').reduce((count, job) => count + job.count, 0)
     const scan = this.index.jobs.get(this.run.scan_job_id)?.result
-    this.finish(failed || skipped ? 'partial' : 'complete', {
+    this.finish(failed || skipped || defold?.issues.length ? 'partial' : 'complete', {
       scan, jobs, failed, libraries, skipped, previews: { eligible, indexed },
+      ...(defold && { defold }),
       ...(this.settings.duplicates && { duplicates }),
     })
   }

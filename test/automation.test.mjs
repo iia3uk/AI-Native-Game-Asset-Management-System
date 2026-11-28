@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
@@ -29,6 +29,93 @@ async function settled(read, accept, ms = 16_000) {
   } while (Date.now() < deadline)
   assert.fail('Automation did not reach its expected state: ' + JSON.stringify(value))
 }
+
+test('a saved workflow stages Defold resources and reuses only verified exports after an interrupted report', { timeout: 35_000 }, async t => {
+  const directory = await testDirectory(t)
+  const source = join(directory, 'source')
+  const destination = join(directory, 'exports')
+  const game = join(directory, 'game')
+  await Promise.all([mkdir(source), mkdir(destination), mkdir(join(game, 'imports'), { recursive: true })])
+  const projectFile = join(game, 'game.project')
+  await writeFile(projectFile, '[project]\ntitle = Protected game\n')
+  const packageFile = join(source, 'Textures.unitypackage')
+  await writeUnityFixture(packageFile, unityEntries('7'.repeat(32), 'Assets/texture.png', texture))
+  const original = await readFile(packageFile)
+  let app = await startServer(directory, { ASSET_VIEWER_DEFOLD_BOB: '' })
+  const get = async path => {
+    const response = await app.request(path)
+    assert.equal(response.status, 200, await response.clone().text())
+    return response.json()
+  }
+  const finished = id => settled(() => get(route + '/' + id), value => value.run.finishedAt).then(value => value.run)
+  try {
+    const { library } = await (await app.post('/api/index/libraries', { path: source })).json()
+    const input = { libraryId: library.id, revision: 0, enabled: true, defoldDestination: destination,
+      settings: { formats: ['unitypackage'], exportFormats: 'glb', previews: false, duplicates: false } }
+    for (const [alternate, code] of [[source, 'automation-defold-destination'], [join(game, 'imports'), 'automation-defold-game-project']]) {
+      const rejected = await app.post(route, { ...input, defoldDestination: alternate })
+      assert.equal(rejected.status, 400)
+      assert.equal((await rejected.json()).code, code)
+    }
+    const configured = await app.post(route, input)
+    assert.equal(configured.status, 200, await configured.clone().text())
+    const saved = await configured.json()
+    assert.equal(saved.defoldDestination, destination)
+    assert.equal(JSON.stringify(saved.settings).includes(destination), false)
+    const { id } = saved.runs[0]
+    const first = await finished(id)
+    assert.equal(first.phase, 'complete', JSON.stringify(first))
+    const [output] = first.report.defold.projects[0].exports
+    assert.equal(output.objects, 1)
+    assert.equal(output.reused, false)
+    const relative = output.collection
+    const asset = join(output.directory, relative)
+    const contents = await readFile(asset, 'utf8')
+    const [wrapper] = await readdir(destination)
+    assert.match(wrapper, /^AssetViewer-defold-[a-f\d]{64}$/)
+    assert.match(contents, /prototype:/)
+
+    // Reproduce a stop after the atomic rename and before the worker records its result.
+    await app.close()
+    const stale = join(destination, '.asset-viewer-project-TeSt01')
+    await mkdir(stale)
+    await writeFile(join(stale, 'temporary.bin'), 'part of the stopped export')
+    const { dev, ino } = await stat(stale)
+    const db = new DatabaseSync(join(directory, 'data', 'index.sqlite'))
+    try {
+      db.prepare("UPDATE automation_runs SET phase = 'report', finished_at = NULL, report = ? WHERE id = ?")
+        .run(JSON.stringify({ defoldAction: { owner: 'expired-worker', lease: Date.now() - 1, stages: [{ path: stale, dev, ino }] } }), id)
+    } finally { db.close() }
+    app = await startServer(directory, { ASSET_VIEWER_DEFOLD_BOB: '' })
+    const resumed = await finished(id)
+    assert.equal(resumed.phase, 'complete', JSON.stringify(resumed))
+    const [reused] = resumed.report.defold.projects[0].exports
+    assert.equal(reused.directory, output.directory)
+    assert.equal(reused.reused, true)
+    assert.deepEqual(await readdir(destination), [wrapper])
+
+    await writeFile(asset, '# changed by owner')
+    await app.close()
+    const interrupted = new DatabaseSync(join(directory, 'data', 'index.sqlite'))
+    try {
+      interrupted.prepare("UPDATE automation_runs SET phase = 'report', finished_at = NULL, report = ? WHERE id = ?")
+        .run(JSON.stringify({ defoldAction: {} }), id)
+    } finally { interrupted.close() }
+    app = await startServer(directory, { ASSET_VIEWER_DEFOLD_BOB: '' })
+    const partial = await finished(id)
+    assert.equal(partial.phase, 'partial')
+    assert.match(partial.report.defold.issues[0].error, /экспорт изменился/)
+    assert.equal(await readFile(asset, 'utf8'), '# changed by owner')
+    await writeFile(asset, contents)
+    assert.equal((await app.post(route + '/' + id + '/retry', {})).status, 202)
+    const retried = await finished(id)
+    assert.equal(retried.phase, 'complete')
+    assert.equal(retried.report.defold.projects[0].exports[0].reused, true)
+    assert.deepEqual(await readdir(destination), [wrapper])
+    assert.deepEqual(await readFile(packageFile), original)
+    assert.equal(await readFile(projectFile, 'utf8'), '[project]\ntitle = Protected game\n')
+  } finally { await app.close() }
+})
 
 test('a change rule resumes after restart, imports a scoped package and prepares reports for its source and output', { timeout: 40_000 }, async t => {
   const directory = await testDirectory(t)

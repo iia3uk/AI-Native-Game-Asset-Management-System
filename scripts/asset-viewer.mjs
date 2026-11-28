@@ -27,6 +27,7 @@ import { queueSimilarity, similarAssets, similarityBatch } from '../core/catalog
 import { waitForAutomation } from './cli/automation.mjs'
 import { automationPreset } from '../core/processing/automation/preset.mjs'
 import { automationDefold } from '../core/processing/automation/defold.mjs'
+import { saveAutomation } from '../core/processing/automation/defold-destination.mjs'
 import { runProjectCommand } from './cli/projects.mjs'
 import { visionCatalog } from '../core/catalog/vision/catalog.mjs'
 
@@ -290,7 +291,7 @@ async function execute(index, paths, command, [input, setting], values) {
       try { payload = JSON.parse(values['set-json']) } catch {
         throw new IndexInputError('Use --set-json with enabled, revision and either settings or preset.')
       }
-      return index.automations.save(input, payload, [paths.cache, paths.backups, paths.imports])
+      return saveAutomation(index, input, payload, [paths.cache, paths.backups, paths.imports], await cliExportRoots(paths))
     }
     case 'automation-run':
     case 'automation-retry': {

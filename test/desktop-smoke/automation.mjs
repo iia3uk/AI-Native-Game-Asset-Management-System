@@ -100,6 +100,9 @@ export async function verifyAutomation(webContents, waitFor, screenshot) {
   ]`), ['en', 'Automation', 'Completed', 'en', 'en', 'en', 'en'])
   assert.match(await webContents.executeJavaScript(panel + ".querySelector('[data-report]').textContent"), /Duplicate groups/)
   assert.match(await webContents.executeJavaScript(panel + ".querySelector('[data-jobs]').textContent"), /Index scan.*Completed/)
+  assert.equal(await webContents.executeJavaScript(panel + ".querySelector('[data-label=defoldDestination]').textContent"),
+    'Defold auto-export folder')
+  assert.equal(await webContents.executeJavaScript(panel + ".querySelector('[name=defoldDestination]').value"), '')
   const invalid = join(dirname(path), 'invalid-workflow-preset.json')
   await writeFile(invalid, JSON.stringify({ ...preset, version: 2 }))
   await loadPreset(webContents, invalid)

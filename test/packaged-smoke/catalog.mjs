@@ -69,7 +69,9 @@ test('the packaged app classifies an indexed file and searches offline in Russia
     unityEntries('1'.repeat(32), 'Assets/selected-texture.png', fixtureTexture))
   await writeUnityFixture(join(library, 'ignored.unitypackage'),
     unityEntries('2'.repeat(32), 'Assets/ignored-texture.png', fixtureTexture))
-  await query('automation-set', id, '--set-json', JSON.stringify({ enabled: false, revision: 0,
+  const destination = join(root, 'defold')
+  await mkdir(destination)
+  await query('automation-set', id, '--set-json', JSON.stringify({ enabled: false, revision: 0, defoldDestination: destination,
     settings: { formats: ['unitypackage'], packageFolder: 'Selected', maxPackageMiB: 1,
       exportFormats: 'glb', previews: false, duplicates: true } }))
   const run = await query('automation-run', id)
@@ -80,12 +82,11 @@ test('the packaged app classifies an indexed file and searches offline in Russia
     [['Selected/allowed.unitypackage', 'glb']])
   assert.equal((await query('search', 'selected-texture.png')).assets[0].classification.type, 'texture')
   assert.deepEqual((await query('search', 'ignored-texture.png')).assets, [])
-  const destination = join(root, 'defold')
-  await mkdir(destination)
-  const exported = await query('automation-defold', run.id, '--destination', destination)
+  const exported = run.report.defold
   assert.deepEqual(exported.issues, [])
-  const [{ directory, collection, objects }] = exported.projects[0].exports
+  const [{ directory, collection, objects, compatibility }] = exported.projects[0].exports
   assert.equal(objects, 1)
+  assert.equal(compatibility, env.ASSET_VIEWER_DEFOLD_BOB ? 'bob-build-pass' : 'bob-not-run')
   assert.match(await readFile(join(directory, collection), 'utf8'), /prototype:.*\.go"/)
   const project = await query('project-save', '--set-json', JSON.stringify({
     name: 'Pine lakeside game', brief: 'Нужны сосны', engine: 'defold', platform: 'Desktop', libraryIds: [id],

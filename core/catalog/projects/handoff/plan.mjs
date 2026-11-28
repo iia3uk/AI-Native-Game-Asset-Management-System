@@ -100,7 +100,7 @@ async function planAsset(index, entry, profile, project, limits, signal, physics
 }
 
 export async function prepareProjectHandoff(index, projectId, collectionId, destinationPath, protectedRoots, signal, {
-  bob, libraryIds, engine,
+  bob, libraryIds, engine, checkSpace = true,
 } = {}) {
   signal.throwIfAborted()
   const project = index.projects.get(projectId)
@@ -160,7 +160,7 @@ export async function prepareProjectHandoff(index, projectId, collectionId, dest
       JSON.stringify(snapshot.assets.map(asset => asset.id)) !== JSON.stringify(assets.map(asset => asset.id))) {
     throw new IndexConflictError('Коллекция или проект изменились. Проверьте план снова.')
   }
-  if (files.size) await verifyExportSpace(destination.path, bytes)
+  if (checkSpace && files.size) await verifyExportSpace(destination.path, bytes)
   const manifest = { version: 1, project: { id: projectId, name: project.name, engine: project.engine, platform: project.platform,
     revision: project.revision }, collection, folder: profile.folder, entries,
     files: [...files.values()].map(({ path, sha256, size }) => ({ path, sha256, size })),

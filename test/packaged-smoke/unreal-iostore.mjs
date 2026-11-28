@@ -38,6 +38,42 @@ async function watchedImport(server) {
   assert.fail('The packaged server did not index the watched IoStore container.')
 }
 
+test('the packaged workflow publishes a textured Unreal IoStore model for Defold', { timeout: 65_000 }, async t => {
+  const root = await testDirectory(t)
+  const incoming = join(root, 'incoming')
+  const destination = join(root, 'handoff')
+  await Promise.all([mkdir(incoming), mkdir(destination)])
+  const { path, partitionPaths, toc, data } = await writeIoStoreFixture(incoming, 'DefoldModel', zenMaterialFixture('pbr'))
+  const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1', ASSET_VIEWER_CUE4PARSE: '',
+    ASSET_VIEWER_DATA_DIR: join(root, 'data') }
+  const cli = async (...args) => JSON.parse((await run(executable, [script, ...args, '--json'],
+    { env, windowsHide: true, timeout: 55_000 })).stdout)
+  const { id } = await cli('connect', incoming)
+  await cli('automation-set', id, '--set-json', JSON.stringify({ enabled: false, revision: 0,
+    defoldDestination: destination, settings: { formats: ['unreal-iostore'], exportFormats: 'glb',
+      previews: false, duplicates: false } }))
+  const workflow = await cli('automation-run', id)
+  assert.equal(workflow.phase, 'complete', JSON.stringify(workflow.report))
+  assert.deepEqual(workflow.report.defold.issues, [])
+  const [{ directory, compatibility }] = workflow.report.defold.projects[0].exports
+  assert.equal(compatibility, env.ASSET_VIEWER_DEFOLD_BOB ? 'bob-build-pass' : 'bob-not-run')
+  const { native } = JSON.parse(await readFile(join(directory, 'asset-viewer-handoff.json'), 'utf8'))
+  const model = native.objects.find(object => object.type === 'model')
+  assert.ok(model, 'a native model is generated')
+  const component = await readFile(join(directory, model.component), 'utf8')
+  assert.match(component, /mesh: ".*\.glb"/)
+  const paint = component.split('\n').find(line => line.startsWith('materials { name: "Paint"'))
+  assert.ok(paint, 'the original material slot is retained')
+  assert.match(paint, /sampler: "(?:tex0|PbrMetallicRoughness_baseColorTexture)" texture: "\/[^"]+\/color-0\.png"/)
+  if (native.profile === 'defold-gltf-pbr-v1') {
+    for (const sampler of ['PbrMetallicRoughness_metallicRoughnessTexture', 'PbrMaterial_normalTexture',
+      'PbrMaterial_occlusionTexture']) assert.ok(paint.includes('sampler: "' + sampler + '"'))
+  }
+  assert.match(await readFile(join(directory, model.prototype), 'utf8'), /component: ".*\.model"/)
+  assert.deepEqual(await readFile(path), toc)
+  assert.deepEqual(await Promise.all(partitionPaths.map(part => readFile(part))), data)
+})
+
 test('The packaged Windows importer verifies and indexes a multi-partition Unreal IoStore', { timeout: 35_000 }, async t => {
   const root = await testDirectory(t)
   const source = join(root, 'Incoming IoStore')

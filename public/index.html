@@ -606,6 +606,12 @@
             </label>
             <label><input type="checkbox" name="duplicates" checked> <span data-label="duplicates">Дубликаты в отчёте</span></label>
           </div>
+          <div class="index-toolbar">
+            <label><span data-label="defoldDestination">Папка для автоэкспорта Defold</span>
+              <input name="defoldDestination" maxlength="4096" data-placeholder="noDefoldExport" placeholder="Без автоэкспорта" autocomplete="off">
+            </label>
+            <button class="control" type="button" data-defold-browse data-label="defoldBrowse" hidden>Выбрать папку…</button>
+          </div>
         </fieldset>
         <div class="index-toolbar">
           <button class="control primary-control" type="submit" data-label="save">Сохранить сценарий</button>

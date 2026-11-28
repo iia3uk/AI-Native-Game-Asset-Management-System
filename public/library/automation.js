@@ -44,7 +44,7 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
     readSettings: () => ruleForm.get().settings,
     text, errorText,
     applySettings(settings) {
-      ruleForm.set({ enabled: form.elements.enabled.checked, settings })
+      ruleForm.set({ enabled: form.elements.enabled.checked, settings, defoldDestination: form.elements.defoldDestination.value })
       markDirty()
     },
   })
@@ -65,7 +65,8 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
     $('cancel').hidden = !run || !!run.finishedAt
     $('retry').hidden = !run || !['partial', 'failed'].includes(run.phase)
     $('cancel').disabled = $('retry').disabled = busy
-    $('progress').textContent = run ? [phaseLabels[language.value][run.phase], run.error].filter(Boolean).join(' · ') : ''
+    const phase = run?.defoldPending ? text().defoldExporting : phaseLabels[language.value][run?.phase]
+    $('progress').textContent = run ? [phase, run.error].filter(Boolean).join(' · ') : ''
     const report = run?.report
     fill($('report'), report ? reportLines(report, language.value, number) : [])
   }
@@ -102,6 +103,7 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
     }
     $('start').disabled = busy || dirty || !state.revision || state.runs.some(run => !run.finishedAt)
     form.querySelector('button[type="submit"]').disabled = busy
+    $('defold-browse').disabled = busy
     renderRun()
     renderJobs()
   }
@@ -184,6 +186,25 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
   }
 
   form.addEventListener('input', markDirty)
+  const chooseFolder = window.assetViewerDesktop?.chooseFolder
+  if (chooseFolder) {
+    $('defold-browse').hidden = false
+    $('defold-browse').addEventListener('click', async () => {
+      const libraryId = id
+      try {
+        const folder = await chooseFolder()
+        if (folder && id === libraryId) {
+          form.elements.defoldDestination.value = folder
+          markDirty()
+        }
+      } catch (error) {
+        if (id === libraryId) {
+          statusError = error
+          renderStatus()
+        }
+      }
+    })
+  }
   form.addEventListener('submit', event => {
     event.preventDefault()
     if (!state) return

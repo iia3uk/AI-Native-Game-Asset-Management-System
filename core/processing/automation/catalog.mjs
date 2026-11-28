@@ -6,17 +6,27 @@ import { automationSettings, defaultAutomation, nextAutomationAt, storedAutomati
 import { AutomationRun } from './run.mjs'
 import { automationPreset } from './preset.mjs'
 import { automationError } from './errors.mjs'
+import { DefoldActionState } from './defold-state.mjs'
 
 const identifier = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/
 const checkId = id => {
   if (typeof id !== 'string' || !identifier.test(id)) throw automationError('invalid-id', 'Некорректный идентификатор.')
 }
 const iso = time => time === null ? null : new Date(time).toISOString()
-const shape = row => row && ({
-  id: row.id, libraryId: row.library_id, trigger: row.trigger, phase: row.phase,
-  startedAt: iso(row.created_at), finishedAt: iso(row.finished_at), settings: storedAutomation(row.settings),
-  scanJobId: row.scan_job_id, report: row.report && JSON.parse(row.report), error: row.error,
-})
+const ruleSettings = settings => {
+  const { defoldTarget, ...draft } = settings
+  return { settings: draft, ...(defoldTarget && { defoldDestination: defoldTarget.path }) }
+}
+const shape = row => {
+  if (!row) return undefined
+  const report = row.report && JSON.parse(row.report)
+  return {
+    id: row.id, libraryId: row.library_id, trigger: row.trigger, phase: row.phase,
+    startedAt: iso(row.created_at), finishedAt: iso(row.finished_at), ...ruleSettings(storedAutomation(row.settings)),
+    scanJobId: row.scan_job_id, report: report && !report.defoldAction ? report : null, error: row.error,
+    ...(row.finished_at === null && row.phase === 'report' && report?.defoldAction && { defoldPending: true }),
+  }
+}
 
 export class AutomationCatalog {
   #db
@@ -25,6 +35,7 @@ export class AutomationCatalog {
   constructor(db, index) {
     this.#db = db
     this.#index = index
+    this.defold = new DefoldActionState(db)
   }
 
   #library(id) {
@@ -53,10 +64,10 @@ export class AutomationCatalog {
     const runs = this.#db.prepare(`SELECT * FROM automation_runs WHERE library_id = ?
       ORDER BY (finished_at IS NULL) DESC, rowid DESC LIMIT 12`).all(id).map(shape)
     return { libraryId: id, enabled: Boolean(rule?.enabled), revision: rule?.revision ?? 0,
-      settings: rule ? storedAutomation(rule.settings) : defaultAutomation, nextAt: iso(rule?.next_at ?? null), runs }
+      ...ruleSettings(rule ? storedAutomation(rule.settings) : defaultAutomation), nextAt: iso(rule?.next_at ?? null), runs }
   }
 
-  save(id, input, ignoredPaths = [], time = Date.now()) {
+  save(id, input, ignoredPaths = [], time = Date.now(), defoldTarget) {
     const library = this.#library(id)
     if (!input || typeof input.enabled !== 'boolean' || !Number.isSafeInteger(input.revision) || input.revision < 0) {
       throw automationError('state-required', 'Укажите состояние и версию сценария.')
@@ -75,10 +86,12 @@ export class AutomationCatalog {
       if ((previous?.revision ?? 0) !== input.revision) {
         throw automationError('stale-revision', 'Настройки сценария уже изменились.', IndexConflictError)
       }
+      const target = defoldTarget === undefined ? (previous && storedAutomation(previous.settings).defoldTarget) : defoldTarget
+      const snapshot = target ? { ...settings, defoldTarget: target } : settings
       this.#db.prepare(`INSERT INTO automation_rules (library_id, enabled, settings, next_at)
         VALUES (?, ?, ?, ?) ON CONFLICT(library_id) DO UPDATE SET enabled = excluded.enabled,
            settings = excluded.settings, revision = revision + 1, pending_scan_id = NULL, next_at = excluded.next_at`)
-        .run(id, Number(input.enabled), JSON.stringify(settings), input.enabled ? nextAutomationAt(settings, time) : null)
+        .run(id, Number(input.enabled), JSON.stringify(snapshot), input.enabled ? nextAutomationAt(settings, time) : null)
       if (input.enabled && !previous?.enabled && !this.#active(id)) this.#begin(id, 'initial', time)
       return this.status(id)
     })
@@ -156,9 +169,10 @@ export class AutomationCatalog {
       for (const job of candidates) {
         if (this.#index.jobs.retryAutomation(job.id)) retried.push(job)
       }
-      if (!retried.length) throw automationError('no-failed-jobs', 'Нет заданий, доступных для повтора.', IndexConflictError)
+      const retryDefold = Boolean(run.report?.defold?.issues.length)
+      if (!retried.length && !retryDefold) throw automationError('no-failed-jobs', 'Нет заданий, доступных для повтора.', IndexConflictError)
       const phase = retried.some(job => job.id === run.scanJobId) ? 'scan' :
-        retried.some(job => job.type === 'package-import') ? 'import' : 'preview'
+        retried.some(job => job.type === 'package-import') ? 'import' : retried.length ? 'preview' : 'report'
       this.#db.prepare('UPDATE automation_run_targets SET report = NULL WHERE run_id = ?').run(id)
       this.#db.prepare(`UPDATE automation_runs SET phase = ?, finished_at = NULL, report = NULL, error = NULL, touched_at = ? WHERE id = ?`)
         .run(phase, time, id)

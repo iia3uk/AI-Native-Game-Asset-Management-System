@@ -6,6 +6,7 @@ const jobStatusLabel = (job, labels) => labels[job.status === 'failed' ? 'failed
 export function reportLines(report, locale, number) {
   const labels = automationLabels[locale]
   const jobs = queueLabels[locale]
+  const exports = report.defold?.projects.flatMap(project => project.exports) ?? []
   return [
     labels.sourceFiles(number(report.scan.assets)),
     ...(report.scan.packageSourcesChanged ? [labels.changedPackages(number(report.scan.packageSourcesChanged))] : []),
@@ -14,6 +15,11 @@ export function reportLines(report, locale, number) {
     ...report.jobs.map(job => [jobs[job.type], jobStatusLabel(job, jobs), number(job.count)].join(' · ')),
     ...(report.duplicates ? [
       labels.duplicateGroups(number(report.duplicates.bytes), number(report.duplicates.geometry), number(report.duplicates.visual)),
+    ] : []),
+    ...(report.defold ? [
+      labels.defoldOutputs(number(exports.length)),
+      ...exports.slice(0, 12).map(item => item.directory),
+      ...report.defold.issues.slice(0, 12).map(issue => issue.error),
     ] : []),
   ]
 }

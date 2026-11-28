@@ -23,6 +23,8 @@ The server binds to IPv4 loopback. Browser writes require the current origin and
 | GET | `/api/index/automation/:runId/jobs` | Paged linked jobs with type, status, attempts and source labels |
 | POST | `/api/index/automation/:runId/retry` | Requeues up to 16 eligible failed or interrupted jobs and resumes the run |
 | POST | `/api/index/automation/:runId/cancel` | Stops workflow dispatch for this run. Jobs already queued remain separately controllable |
+
+Automation writes may include a top-level `defoldDestination`. Use an existing local staging folder or an empty string to turn off exports. The saved folder is returned separately from the portable settings. A run with an outstanding Defold handoff reports `defoldPending`. Its final `report.defold` contains generated collections, export paths and issues.
 | POST | `/api/index/jobs/:id/cancel` | Cancels a pending job or requests cancellation for a running job |
 | POST | `/api/index/jobs/:id/pause` | Pauses a queued package import or requests that its running worker stop. A stopped import has status `paused`. While the worker is stopping, the job remains `running` with `pauseRequested: true` |
 | POST | `/api/index/jobs/:id/resume` | Queues a paused package import with the same job ID and settings. Returns 202. Returns 409 while its worker is still stopping or if the job cannot be resumed |

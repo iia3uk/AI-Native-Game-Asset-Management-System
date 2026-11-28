@@ -1,6 +1,7 @@
 import { automationPreset } from '../processing/automation/preset.mjs'
+import { saveAutomation } from '../processing/automation/defold-destination.mjs'
 
-export async function automationRoute(index, request, response, id, action, params, { json, body, ignoredPaths, refresh }) {
+export async function automationRoute(index, request, response, id, action, params, { json, body, ignoredPaths, protectedRoots, refresh }) {
   const automation = index.automations
   if (request.method === 'GET') {
     if (!id) return json(response, 200, automation.status(params.get('library')))
@@ -17,7 +18,7 @@ export async function automationRoute(index, request, response, id, action, para
     }
     if (!id) {
       const input = await body(request).catch(() => null)
-      const state = automation.save(input?.libraryId, input, ignoredPaths)
+      const state = await saveAutomation(index, input?.libraryId, input, ignoredPaths, protectedRoots)
       refresh()
       return json(response, 200, state)
     }
