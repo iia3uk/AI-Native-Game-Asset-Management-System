@@ -21,4 +21,5 @@
 - Keep AI endpoint preferences separate from launch credentials. A launch configuration takes precedence as a group. Bind remote browser confirmation to the effective provider and selected data scope.
 - Keep database diagnostics available when normal index startup fails. Run integrity checks with a read-only worker and place user-requested backups in the existing application backup directory.
 - Apply project library scopes to recommendations, collections and export plans. Intersect them with MCP permissions and keep project write operations local.
+- Use the existing local project ranking and budget checks for the assistant. Bound tasks and returned suggestions. Save selections through the existing collection operation.
 - Update status and docs with each tested milestone. Commit locally. Publishing, creating release tags and external transfers require specific authorization.

@@ -17,6 +17,7 @@ import { verifyAutomation } from './automation.mjs'
 import { verifyGameProjects } from './projects.mjs'
 import { verifyBatchAssets } from './batch-assets.mjs'
 import { verifyDependencyGraph } from './relations.mjs'
+import { verifyAssistant, verifyEmptyAssistant } from './assistant.mjs'
 import { verifyUnrealLocalMaterials } from './unreal-local-materials.mjs'
 import { verifyPackageExport } from './package-export.mjs'
 import { verifyPackageCleanup } from './package-cleanup.mjs'
@@ -94,6 +95,7 @@ void launchSmoke().then(async ({ window, origin }) => {
   `), { header: '/brand/asset-viewer.png', tab: '/brand/asset-viewer.ico', sourceWidth: 128, displayWidth: 36 })
   assert.equal(await webContents.executeJavaScript("typeof window.assetViewerDesktop.chooseFolder"), 'function')
   await verifyEmptyOverview(webContents, waitFor)
+  await verifyEmptyAssistant(webContents, waitFor)
   await verifySkinning(webContents)
   await webContents.executeJavaScript(`
     document.querySelector('#overview-mode').click()
@@ -306,6 +308,7 @@ void launchSmoke().then(async ({ window, origin }) => {
   if (ioStore) await verifyUnrealIoStore(webContents, waitFor, fixtures)
   await verifyDashboard(webContents, waitFor, process.env.ASSET_VIEWER_SMOKE_DASHBOARD_SCREENSHOT)
   await verifyBatchAssets(webContents, waitFor, process.env.ASSET_VIEWER_SMOKE_BATCH_SCREENSHOT)
+  await verifyAssistant(webContents, waitFor, process.env.ASSET_VIEWER_SMOKE_ASSISTANT_SCREENSHOT)
   await verifyStartupWithoutInterface()
   assert.deepEqual(externalRequests, [])
   assert.equal(window.isVisible(), false)

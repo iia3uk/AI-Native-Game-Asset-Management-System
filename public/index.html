@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="/dashboard/dashboard.css">
   <link rel="stylesheet" href="/library/batch/batch.css">
   <link rel="stylesheet" href="/library/relations/relations.css">
+  <link rel="stylesheet" href="/assistant/assistant.css">
   <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
   <script type="module" src="/app.js"></script>
 </head>
@@ -28,6 +29,7 @@
       <button id="open-folder" class="tab-button" aria-pressed="false">Локальные папки</button>
       <button id="index-mode" class="tab-button" aria-haspopup="dialog">Индекс</button>
       <button id="projects-mode" class="tab-button" aria-haspopup="dialog">Проекты</button>
+      <button id="assistant-mode" class="tab-button" aria-haspopup="dialog">Помощник</button>
       <button id="queue-mode" class="tab-button" aria-haspopup="dialog">Очередь</button>
       <button id="package-process-folder-quick" type="button" class="tab-button" aria-haspopup="dialog" hidden>Импорт UE / Unity…</button>
       <button id="demo-mode" class="tab-button" aria-pressed="false">Демобиблиотека</button>
@@ -262,6 +264,61 @@
           <button id="projects-prev" class="control" type="button" hidden>Назад</button>
           <button id="projects-next" class="control" type="button" hidden>Дальше</button>
         </nav>
+      </section>
+    </div>
+  </dialog>
+  <dialog id="assistant-dialog" class="folder-dialog assistant-dialog" aria-labelledby="assistant-heading">
+    <header class="assistant-header">
+      <h2 id="assistant-heading" data-label="title">Помощник по ассетам</h2>
+      <div class="assistant-actions">
+        <label><span data-label="language">Язык</span>
+          <select id="assistant-language"><option value="ru">Русский</option><option value="en">English</option></select>
+        </label>
+        <button id="assistant-close" class="control" type="button" data-label="close">Закрыть</button>
+      </div>
+    </header>
+    <p id="assistant-status" class="notice" role="status"></p>
+    <div class="assistant-workspace">
+      <form id="assistant-form">
+        <fieldset>
+          <label for="assistant-project" data-label="project">Игровой проект</label>
+          <select id="assistant-project" name="project"></select>
+          <p id="assistant-scope" class="notice"></p>
+          <label for="assistant-brief" data-label="brief">Что нужно для игры?</label>
+          <textarea id="assistant-brief" name="brief" required maxlength="1200" rows="5" aria-describedby="assistant-hint"></textarea>
+          <p id="assistant-hint" class="notice" data-label="hint">До шести задач, по одной на строку.</p>
+          <button id="assistant-find" class="control primary-control" type="submit" data-label="find" disabled>Подобрать ассеты</button>
+          <div class="assistant-actions assistant-task-actions">
+            <button id="assistant-use-brief" class="control" type="button" data-label="useBrief" hidden>Взять описание проекта</button>
+            <button id="assistant-new" class="control" type="button" data-label="newProject">Новый проект</button>
+          </div>
+        </fieldset>
+      </form>
+      <section class="assistant-response">
+        <div id="assistant-start" class="assistant-start">
+          <p id="assistant-initial"></p>
+          <button id="assistant-connect" class="control" type="button" data-label="index" hidden>Подключить библиотеку</button>
+        </div>
+        <div id="assistant-plan" hidden>
+          <header>
+            <h3 data-label="plan">Подборка по задачам</h3>
+            <p id="assistant-coverage" class="notice"></p>
+            <div class="assistant-actions">
+              <button id="assistant-top" class="control" type="button" data-label="top">Выбрать первые варианты</button>
+              <button id="assistant-clear" class="control" type="button" data-label="clear" disabled>Снять выделение</button>
+            </div>
+          </header>
+          <ol id="assistant-groups" class="assistant-groups"></ol>
+          <div class="assistant-save">
+            <p id="assistant-selection" class="notice" role="status"></p>
+            <p id="assistant-save-hint" class="notice" data-label="selectProject" hidden></p>
+            <div id="assistant-collection-tools" class="assistant-actions" hidden>
+              <label><span data-label="collection">Коллекция</span> <select id="assistant-collection"></select></label>
+              <button id="assistant-add" class="control primary-control" type="button" data-label="add" disabled>Добавить в коллекцию</button>
+              <button id="assistant-open-collection" class="control" type="button" data-label="openCollection">Открыть коллекцию</button>
+            </div>
+          </div>
+        </div>
       </section>
     </div>
   </dialog>
@@ -677,6 +734,7 @@
       <button class="control" type="button" data-go="search" data-label="search">Умный поиск</button>
       <button class="control" type="button" data-go="duplicates" data-label="duplicates">Дубликаты</button>
       <button class="control" type="button" data-go="projects" data-label="projects">Проекты</button>
+      <button class="control" type="button" data-go="assistant" data-label="assistant">Помощник</button>
       <button class="control" type="button" data-go="demo" data-label="demo">Открыть демо</button>
     </div>
     <p id="overview-status" class="notice overview-status" role="status"></p>

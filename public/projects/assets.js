@@ -1,5 +1,7 @@
+import { collectionMembersUrl, projectsUrl } from './data.js'
+
 const $ = name => document.getElementById('projects-' + name)
-const route = '/api/index/projects/'
+const route = projectsUrl + '/'
 const pageSize = 12
 const reasonSource = { name: 'имя', path: 'папка', technical: 'классификация', metadata: 'метаданные' }
 const format = new Intl.NumberFormat('ru')
@@ -25,7 +27,7 @@ export function mountProjectAssets({ json, post, run, update, inspect, preview }
   let records = []
   const collectionId = () => $('collection').value
   const collection = () => collections.find(entry => entry.id === collectionId())
-  const membersUrl = (id = collectionId()) => route + project.id + '/members?collection=' + encodeURIComponent(id)
+  const membersUrl = () => collectionMembersUrl(project.id, collectionId())
 
   function bulkButtons() {
     const count = selected.size
@@ -118,7 +120,7 @@ export function mountProjectAssets({ json, post, run, update, inspect, preview }
     $('plan').hidden = comparing
   }
 
-  async function show(record, available, active) {
+  async function show(record, available, active, { collectionsView = false } = {}) {
     $('catalog').hidden = !record
     const fresh = record?.id !== project?.id
     project = record
@@ -128,6 +130,7 @@ export function mountProjectAssets({ json, post, run, update, inspect, preview }
       mode = 'recommend'
       search.reset()
     }
+    if (collectionsView) mode = 'collections'
     const preferred = active ?? collectionId()
     $('collection').replaceChildren(...collections.map(entry => new Option(entry.name + ' · ' + entry.count, entry.id)))
     if (collections.some(entry => entry.id === preferred)) $('collection').value = preferred

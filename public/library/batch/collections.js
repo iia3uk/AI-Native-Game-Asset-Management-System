@@ -1,4 +1,4 @@
-const projectsUrl = '/api/index/projects'
+import { collectionMembersUrl, listProjects, projectsUrl } from '../../projects/data.js'
 
 export function mountBatchCollections(panel, { json, post, run, selected }) {
   const form = panel.querySelector('form')
@@ -38,22 +38,16 @@ export function mountBatchCollections(panel, { json, post, run, selected }) {
     buttons()
   }
 
-  async function listProjects() {
+  async function refreshProjects() {
     const request = ++listing
     try {
       loading = true
       empty.hidden = true
       status.textContent = 'Загружаются проекты…'
       buttons()
-      let offset = 0
-      const records = []
-      while (offset !== null && request === listing) {
-        const page = await json(projectsUrl + '?' + new URLSearchParams({ offset, limit: 100 }))
-        records.push(...page.projects.filter(entry => !entry.archived))
-        offset = page.nextOffset
-      }
+      const records = await listProjects(json, { keepGoing: () => request === listing })
       if (request !== listing) return
-      projects = records
+      projects = records.filter(entry => !entry.archived)
       loading = false
       loaded = true
       update()
@@ -68,7 +62,7 @@ export function mountBatchCollections(panel, { json, post, run, selected }) {
   }
 
   panel.addEventListener('toggle', () => {
-    if (panel.open) void listProjects()
+    if (panel.open) void refreshProjects()
   })
   project.addEventListener('change', async () => {
     clearCollections()
@@ -90,12 +84,11 @@ export function mountBatchCollections(panel, { json, post, run, selected }) {
   form.addEventListener('submit', event => {
     event.preventDefault()
     if (submit.disabled) return
-    const params = new URLSearchParams({ collection: collection.value })
+    const url = collectionMembersUrl(project.value, collection.value)
     const assetIds = selected().map(item => item.id)
     void run(async () => {
       try {
-        const { changed } = await json(projectsUrl + '/' + project.value + '/members?' + params,
-          post({ action: 'add', assetIds }))
+        const { changed } = await json(url, post({ action: 'add', assetIds }))
         status.textContent = 'Добавлено файлов — ' + changed
       } catch (error) {
         status.textContent = error.message

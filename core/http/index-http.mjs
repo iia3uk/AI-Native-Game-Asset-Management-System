@@ -23,6 +23,7 @@ import { automationRoute } from './automation-routes.mjs'
 import { projectRoute } from './project-routes.mjs'
 import { visionRoutes } from './vision-routes.mjs'
 import { diagnosticsRoutes } from './diagnostics-routes.mjs'
+import { planShortlist } from '../catalog/assistant/shortlist.mjs'
 
 export function indexRoutes({ paths, ignoredWatchPaths = [], exportProtectedRoots = [],
   json, body, allowsWrite, openFolder, invalidateFolder, desktop = false }) {
@@ -104,6 +105,9 @@ export function indexRoutes({ paths, ignoredWatchPaths = [], exportProtectedRoot
       }
       if (resource === 'semantic' && !action) return await semantic.handle(index, request, response, id, params.get('library'))
       if (resource === 'projects') return await projectRoute(index, request, response, id, action, params, { json, body, importDirectory })
+      if (method === 'POST' && resource === 'assistant' && !id && !action) {
+        return json(response, 200, planShortlist(index, await body(request).catch(() => null)))
+      }
       if (resource === 'automation') {
         return await automationRoute(index, request, response, id, action, params, {
           json, body, ignoredPaths: ignoredWatchPaths, refresh: () => { watcher?.refresh(); automation?.wake() },

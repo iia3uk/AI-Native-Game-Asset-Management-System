@@ -1,8 +1,8 @@
 import { mountProjectAssets } from './assets.js'
 import { projectEditor } from './settings.js'
+import { listProjects, projectsUrl as route } from './data.js'
 
 const $ = name => document.getElementById('projects-' + name)
-const route = '/api/index/projects'
 
 export function mountProjects({ json, post, openAsset, openPreview }) {
   const dialog = $('dialog')
@@ -40,13 +40,7 @@ export function mountProjects({ json, post, openAsset, openPreview }) {
   }
 
   async function projects() {
-    const items = []
-    let offset = 0
-    do {
-      const page = await json(route + '?limit=100&offset=' + offset)
-      items.push(...page.projects)
-      offset = page.nextOffset
-    } while (offset !== null && dialog.open)
+    const items = await listProjects(json, { keepGoing: () => dialog.open })
     select.replaceChildren(new Option('Новый проект', ''), ...items.map(record =>
       new Option(record.name + (record.archived ? ' · Архив' : ''), record.id)))
     return items
@@ -58,11 +52,12 @@ export function mountProjects({ json, post, openAsset, openPreview }) {
     await table.show(project, result.collections, collectionId)
   }
 
-  async function show(id) {
+  async function show(id, { collectionId, brief } = {}) {
     select.value = id
     if (!id) {
       project = null
       editor.show(null)
+      if (brief) form.elements.brief.value = brief
       $('archive').hidden = true
       await table.show(null, [])
       form.elements.name.focus()
@@ -73,7 +68,7 @@ export function mountProjects({ json, post, openAsset, openPreview }) {
     editor.show(project)
     $('archive').hidden = false
     $('archive').textContent = project.archived ? 'Восстановить' : 'Архивировать'
-    await table.show(project, result.collections)
+    await table.show(project, result.collections, collectionId, { collectionsView: Boolean(collectionId) })
   }
 
   async function save(settings) {
@@ -83,15 +78,17 @@ export function mountProjects({ json, post, openAsset, openPreview }) {
     status.textContent = 'Проект сохранён.'
   }
 
-  $('mode').addEventListener('click', () => {
+  function open(options = {}) {
     if (busy || dialog.open) return
     dialog.showModal()
-    void run(async () => {
+    return run(async () => {
       libraries = (await json('/api/index/libraries')).libraries
       const items = await projects()
-      await show(items.find(item => item.id === project?.id)?.id ?? items[0]?.id ?? '')
+      const id = options.id ?? items.find(item => item.id === project?.id)?.id ?? items[0]?.id ?? ''
+      await show(id, options)
     })
-  })
+  }
+  $('mode').addEventListener('click', () => void open())
   $('close').addEventListener('click', () => dialog.close())
   $('new').addEventListener('click', () => void run(() => show('')))
   select.addEventListener('change', () => void run(() => show(select.value)))
@@ -100,4 +97,5 @@ export function mountProjects({ json, post, openAsset, openPreview }) {
     void run(() => save(editor.read(project)))
   })
   $('archive').addEventListener('click', () => void run(() => save({ ...project, archived: !project.archived })))
+  return { open }
 }

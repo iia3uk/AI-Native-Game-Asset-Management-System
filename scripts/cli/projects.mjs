@@ -1,6 +1,7 @@
 import { IndexInputError } from '../../core/index/index-errors.mjs'
 import { recommendProject } from '../../core/catalog/projects/recommend.mjs'
 import { projectExportPlan } from '../../core/catalog/projects/export-plan.mjs'
+import { planShortlist } from '../../core/catalog/assistant/shortlist.mjs'
 
 export function runProjectCommand(index, paths, command, input, extra, values, page) {
   const projects = index.projects
@@ -23,6 +24,7 @@ export function runProjectCommand(index, paths, command, input, extra, values, p
     }
     case 'project-recommend': return recommendProject(index, input, { q: extra, type: values.type,
       limit: page({ limit: values.limit ?? '24' }).limit })
+    case 'project-shortlist': return planShortlist(index, { projectId: input, brief: extra })
     case 'project-export-plan': return projectExportPlan(index, input, extra, { importDirectory: paths.imports,
       ...page({ ...values, limit: values.limit ?? '12' }) })
   }

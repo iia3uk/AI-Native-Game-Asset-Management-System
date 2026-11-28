@@ -45,7 +45,8 @@ test('stdio MCP exposes bounded read-only tools and filters the configured libra
   try {
     await client.connect(transport)
     const { tools } = await client.listTools()
-    assert.equal(tools.length, 18)
+    assert.equal(tools.length, 19)
+    assert.ok(tools.some(tool => tool.name === 'plan_project_shortlist'))
     assert.ok(tools.every(tool => tool.annotations.readOnlyHint))
     const call = async (name, args = {}) => {
       const response = await client.callTool({ name, arguments: args })

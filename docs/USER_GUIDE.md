@@ -133,6 +133,12 @@ Use **Пауза** and **Продолжить** to hold or resume a package impo
 
 Open **Проекты → Новый проект**. Set the engine, target platform, genre and style and describe the game in a sentence or two. Check specific libraries to limit the catalog scope. In **Технический бюджет**, set the limits needed for the project. Saving runs the first local recommendation against the brief.
 
+Open **Помощник** to find assets for several tasks at once. Enter up to six lines, for example `Сосны до 5000 треугольников` and `Звуки шагов по земле`. Pick a project to apply its libraries and technical budget, or search the entire local index. Each group shows the matches, their evidence and tasks that still need assets. The planner works offline.
+
+In a multiline project brief, a triangle limit applies to the task on that line when you run it through the Assistant. Put a common limit for all tasks and collection exports in **Технический бюджет**.
+
+Use **Выбрать первые варианты** or select individual files. For a project, choose a collection and use **Добавить в коллекцию**. **Открыть коллекцию** opens that selection in Projects. Without a project, **Новый проект** copies the draft into the project editor for review before saving.
+
 Use **Подбор** to narrow the result with a phrase such as `сосны до 5000 треугольников` or an asset type. The list shows the known technical description and the terms matched in the catalog. Measurements required by a configured budget must be available for an asset to appear. Results draw from up to 300 matching candidates. Open **Карточка** to inspect an indexed asset or **Открыть** to preview it.
 
 Select files and use **Добавить в коллекцию**. Open **Коллекции** to create a named collection or review an existing one. Removing members from a collection edits the selection in the index. Archiving a project keeps its description and collections available for later restoration.
@@ -142,6 +148,7 @@ Select files and use **Добавить в коллекцию**. Open **Колл
 ```sh
 npm run cli -- projects --json
 npm run cli -- project-recommend <project-id> "сосны до 5000 треугольников" --json
+npm run cli -- project-shortlist <project-id> "pine models under 5000 triangles" --json
 npm run cli -- project-members <project-id> <collection-id> --add <asset-id> --json
 npm run cli -- project-export-plan <project-id> <collection-id> --json
 ```

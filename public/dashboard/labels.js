@@ -2,7 +2,7 @@ export const dashboardLabels = {
   ru: {
     title: 'Обзор', close: 'Закрыть', refresh: 'Обновить', language: 'Язык',
     connect: 'Подключить библиотеку', importer: 'Импорт UE / Unity', demo: 'Открыть демо',
-    search: 'Умный поиск', duplicates: 'Дубликаты', projects: 'Проекты',
+    search: 'Умный поиск', duplicates: 'Дубликаты', projects: 'Проекты', assistant: 'Помощник',
     assets: 'Файлов в индексе', models: 'Модели', textures: 'Текстуры', active: 'В очереди и работе',
     paused: 'Приостановлено', failed: 'Заданий с ошибками', libraries: 'Библиотеки', jobs: 'Последние задания',
     automation: 'Автоматизация', queue: 'Вся очередь', watching: 'Наблюдение включено',
@@ -15,7 +15,7 @@ export const dashboardLabels = {
   en: {
     title: 'Overview', close: 'Close', refresh: 'Refresh', language: 'Language',
     connect: 'Connect library', importer: 'Import UE / Unity', demo: 'Open demo',
-    search: 'Smart search', duplicates: 'Duplicates', projects: 'Projects',
+    search: 'Smart search', duplicates: 'Duplicates', projects: 'Projects', assistant: 'Assistant',
     assets: 'Indexed files', models: 'Models', textures: 'Textures', active: 'Queued and running',
     paused: 'Paused', failed: 'Jobs with errors', libraries: 'Libraries', jobs: 'Recent jobs',
     automation: 'Automation', queue: 'Full queue', watching: 'Watching enabled',

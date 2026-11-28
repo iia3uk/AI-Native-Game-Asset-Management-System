@@ -75,6 +75,7 @@ const commands = {
   'project-collection': { args: ['project-id', 'name'], options: {} },
   'project-members': { args: ['project-id', 'collection-id'], options: { ...paging, add: string, remove: string } },
   'project-recommend': { args: ['project-id', 'query?'], options: { type: string, limit: string } },
+  'project-shortlist': { args: ['project-id', 'brief'], options: {} },
   'project-export-plan': { args: ['project-id', 'collection-id'], options: paging },
   export: { args: [], options: { library: string } },
   doctor: { args: [], options: {} },

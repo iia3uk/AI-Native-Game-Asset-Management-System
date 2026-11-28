@@ -2,7 +2,6 @@ import { IndexConflictError } from '../../index/index-errors.mjs'
 import { assetGroup } from '../relations/asset-group.mjs'
 import { libraryScope, pageSize } from './settings.mjs'
 import { projectBudget } from './recommend.mjs'
-import { smartQuery } from '../intelligence/query.mjs'
 
 export async function projectExportPlan(index, projectId, collectionId, {
   importDirectory, libraryIds, limit = 12, offset = 0,
@@ -11,7 +10,7 @@ export async function projectExportPlan(index, projectId, collectionId, {
   const project = index.projects.get(projectId)
   const page = index.projects.members(projectId, collectionId, { libraryIds, limit, offset })
   const scope = libraryScope(project, libraryIds)
-  const limits = projectBudget(project, smartQuery(project.brief).triangles)
+  const limits = projectBudget(project)
   const assets = []
   for (const asset of page.assets) {
     const { id, libraryId, name, path, ext, size, hash } = asset

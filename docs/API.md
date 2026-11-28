@@ -32,6 +32,7 @@ The server binds to IPv4 loopback. Browser writes require the current origin and
 | POST | `/api/index/projects` | Create a project. Accepts `name`, `engine`, `platform`, `genre`, `style`, `brief`, `limits`, optional `maxFileMiB`, `libraryIds` and `archived`. An empty library list means all connected libraries |
 | GET / POST | `/api/index/projects/:id` | Read the project and collection summaries, or replace settings using its current `revision` |
 | GET | `/api/index/projects/:id/recommend` | Optional `q`, `type` and `limit` (1–50). Returns matches, evidence, applied limits and checked budget results |
+| POST | `/api/index/assistant` | `{brief, projectId?}` reads up to six newline-separated tasks, each at most 300 characters and 1200 total. Applies the chosen project's libraries and limits, or searches connected libraries when omitted. Returns `{project, groups, covered, total}` with up to six matches, evidence, type filters and limits per task. Archived projects return 409 |
 | POST | `/api/index/projects/:id/collections` | Create one named collection with `name` |
 | GET / POST | `/api/index/projects/:id/members?collection=<id>` | Page collection members, or atomically update up to 100 IDs with `assetIds` and `action` (`add` or `remove`) |
 | GET | `/api/index/projects/:id/export-plan?collection=<id>` | Read-only plan with budget checks, dependency evidence and optional managed package reference. Accepts `offset` and `limit` (1–20) |

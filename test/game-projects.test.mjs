@@ -78,6 +78,40 @@ test('game projects shortlist by text, allowed libraries and measured limits, an
     assert.equal(texture.rejected, 1)
     assert.deepEqual(ids(await request(url + '/recommend?' + new URLSearchParams({ q: 'модели сосен менее 1 треугольника' }))), [])
 
+    const brief = '1. Модели сосен до 1 треугольника\n- pine textures\n• audio qzunmatched99'
+    const assistant = '/api/index/assistant'
+    await post(assistant, { projectId: project.id, brief }, 403, { Origin: 'http://external.invalid' })
+    await post(assistant, { brief: ['one', 'two', 'three', 'four', 'five', 'six', 'seven'].join('\n') }, 400)
+    await post(assistant, { brief: 'x'.repeat(301) }, 400)
+    await post(assistant, { brief, allowRemote: true }, 400)
+    const shortlist = await post(assistant, { projectId: project.id, brief })
+    assert.equal(shortlist.project.revision, project.revision)
+    assert.deepEqual([shortlist.covered, shortlist.total], [2, 3])
+    assert.deepEqual(shortlist.groups.map(group => group.assets.map(asset => asset.name)),
+      [['StylizedPine.obj'], ['Pine.png'], []])
+    assert.deepEqual(shortlist.groups.map(group => group.types), [['model'], ['texture'], ['audio']])
+    assert.deepEqual(shortlist.groups[0].limits, input.limits)
+    assert.equal(shortlist.groups[1].rejected, 1)
+    const free = await post(assistant, { brief: 'pine models' })
+    assert.equal(free.project, null)
+    assert.ok(ids(free.groups[0]).includes(secret.id))
+    const { stdout: assistantOutput } = await promisify(execFile)(process.execPath,
+      [cli, 'project-shortlist', project.id, brief, '--json'], { env, windowsHide: true })
+    assert.deepEqual(JSON.parse(assistantOutput), shortlist)
+
+    const mixedBrief = 'pine models up to 1 triangle\npine models up to 2 triangles'
+    const { project: mixed } = await post(route, { ...input, name: 'Два бюджета', brief: mixedBrief,
+      limits: { maxTriangles: 2 } }, 201)
+    const mixedPlan = await post(assistant, { projectId: mixed.id, brief: mixedBrief })
+    assert.deepEqual(mixedPlan.groups.map(group => group.limits.maxTriangles), [1, 2])
+    assert.ok(!ids(mixedPlan.groups[0]).includes(big.id))
+    assert.ok(ids(mixedPlan.groups[1]).includes(big.id))
+    const mixedUrl = route + '/' + mixed.id
+    const { collections: [mixedCollection] } = await request(mixedUrl)
+    const mixedQuery = '?collection=' + mixedCollection.id
+    await post(mixedUrl + '/members' + mixedQuery, { action: 'add', assetIds: [big.id] })
+    assert.equal((await request(mixedUrl + '/export-plan' + mixedQuery)).assets[0].budget, 'pass')
+
     const { collection } = await post(url + '/collections', { name: 'Сосны' }, 201)
     await post(url + '/collections', { name: 'сосны' }, 409)
     const members = url + '/members?collection=' + collection.id
@@ -127,6 +161,11 @@ test('game projects shortlist by text, allowed libraries and measured limits, an
       assert.deepEqual(ids(await readTool('list_project_collection', { id: globalProject.id, collectionId: globalCollection.id })), [pine.id])
       const recommendation = await readTool('recommend_project_assets', { id: globalProject.id, q: 'pine models' })
       assert.deepEqual(ids(recommendation), [pine.id])
+      const scopedShortlist = await readTool('plan_project_shortlist', { id: globalProject.id, brief })
+      assert.deepEqual(scopedShortlist.groups.map(group => group.assets.map(asset => asset.name)),
+        [['RenamedPine.obj'], ['Pine.png'], []])
+      assert.ok(!JSON.stringify(scopedShortlist).includes('Secret'))
+      assert.equal((await client.callTool({ name: 'plan_project_shortlist', arguments: { id: project.id, brief } })).isError, true)
       const scopedPlan = await readTool('plan_project_export', { id: globalProject.id, collectionId: globalCollection.id })
       assert.deepEqual(scopedPlan.assets.map(item => item.source.id), [pine.id])
       assert.ok(!JSON.stringify(scopedPlan).includes('Secret'))
@@ -135,6 +174,7 @@ test('game projects shortlist by text, allowed libraries and measured limits, an
     }
     const { project: archived } = await post(url, { ...input, archived: true, revision: project.revision })
     assert.equal(archived.archived, true)
+    await post(assistant, { projectId: archived.id, brief }, 409)
     await post(members, { action: 'remove', assetIds: [pine.id] }, 409)
     await post(url, { ...input, revision: archived.revision })
     assert.equal((await post(members, { action: 'remove', assetIds: [pine.id] })).changed, 1)

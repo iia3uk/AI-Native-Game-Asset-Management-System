@@ -7,7 +7,7 @@ import { overviewRow } from './rows.js'
 
 const $ = name => document.getElementById('overview-' + name)
 
-export function mountDashboard({ json, openIndex, openQueue, openProjects, openDemo }) {
+export function mountDashboard({ json, openIndex, openQueue, openProjects, openAssistant, openDemo }) {
   const dialog = $('dialog')
   const language = $('language')
   const status = $('status')
@@ -23,7 +23,8 @@ export function mountDashboard({ json, openIndex, openQueue, openProjects, openD
     importer: () => openIndex({ section: 'importer' }),
     search: () => openIndex({ section: 'search' }),
     duplicates: () => openIndex({ section: 'duplicates' }),
-    projects: openProjects,
+    projects: () => openProjects(),
+    assistant: openAssistant,
     demo: openDemo,
     queue: () => openQueue({ type: '', state: '' }),
     active: () => openQueue({ type: '', state: 'active' }),

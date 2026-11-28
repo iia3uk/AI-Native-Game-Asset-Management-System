@@ -11,20 +11,27 @@ const searchLimit = 300
 const topics = words => words.filter(term => !assetTypes.has(term) && !generic.has(term) && !/^\d+$/.test(term))
 
 export function projectBudget(project, ...textLimits) {
-  const maximum = Math.min(project.limits.maxTriangles ?? Infinity, ...textLimits.map(value => value ?? Infinity))
+  const lines = project.brief.split(/\r\n?|\n/).filter(line => line.trim())
+  const sharedBrief = lines.length === 1 ? lines[0] : ''
+  const sharedLimit = smartQuery([project.style, project.genre, sharedBrief].join(' ')).triangles
+  const maximum = Math.min(project.limits.maxTriangles ?? Infinity, sharedLimit ?? Infinity,
+    ...textLimits.map(value => value ?? Infinity))
   return Number.isFinite(maximum) ? { ...project.limits, maxTriangles: maximum } : { ...project.limits }
 }
 
-export function recommendProject(index, projectId, { q = '', type = '', limit = 24, libraryIds } = {}) {
+export function recommendProject(index, projectId, options) {
+  return recommendAssets(index, index.projects.get(projectId), options)
+}
+
+export function recommendAssets(index, project, { q = '', type = '', limit = 24, libraryIds } = {}) {
   pageSize(limit, 0, 50)
   if (type && !assetTypes.has(type)) throw new IndexInputError('Некорректный тип ассета.')
-  const project = index.projects.get(projectId)
   const request = smartQuery(projectText(q, 300))
   const brief = smartQuery([project.style, project.genre, project.brief].join(' '))
   const required = topics(request.terms).slice(0, 28)
   const context = topics(brief.terms).slice(0, 40)
   const types = type ? [type] : request.terms.filter(word => assetTypes.has(word))
-  const limits = projectBudget(project, request.triangles, brief.triangles)
+  const limits = projectBudget(project, request.triangles)
   const records = index.projects.candidates(libraryScope(project, libraryIds), {
     terms: required.length ? required : context, types, maxTriangles: limits.maxTriangles ?? null,
     maxFileMiB: project.maxFileMiB, limit: searchLimit + 1,
@@ -60,5 +67,5 @@ export function recommendProject(index, projectId, { q = '', type = '', limit = 
       checks: validation.checks })
     if (assets.length === limit) break
   }
-  return { assets, limits, examined, rejected, limited: records.length > searchLimit }
+  return { assets, types, limits, examined, rejected, limited: records.length > searchLimit }
 }
