@@ -73,7 +73,7 @@ internal static class SerializedObjects
                         Material = materials.Read(field, ref materialBudget) };
                 product = row.ClassId switch
                 {
-                    28 => Texture2D.Read(field, row.Member, resources, inspectOnly, outputLimit, streamRows: true),
+                    28 => Texture2D.Read(field, row.Member, resources, inspectOnly, outputLimit),
                     74 => animations.Read(new ObjectAddress(member.Name, info.PathId)).ToProduct(inspectOnly),
                     83 => AudioClip.Read(field, row.Member, resources, inspectOnly, outputLimit),
                     213 => sprites.Read(field, outputLimit),
@@ -86,7 +86,7 @@ internal static class SerializedObjects
                 var name = reader.String(16384);
                 row = row with { Name = name.Length > 160 ? name[..160] : name };
                 product = row.ClassId == 28
-                    ? Texture2D.Read(PlayerLayout.ReadTexture(ref reader, name), row.Member, resources, inspectOnly, outputLimit, streamRows: true)
+                    ? Texture2D.Read(PlayerLayout.ReadTexture(ref reader, name), row.Member, resources, inspectOnly, outputLimit)
                     : AudioClip.Read(PlayerLayout.ReadAudio(ref reader, name), row.Member, resources, inspectOnly, outputLimit);
             }
         }

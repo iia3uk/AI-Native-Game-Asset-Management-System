@@ -9,7 +9,7 @@ internal sealed class SpriteReader(string member, SerializedResources resources,
     Func<long, AssetTypeValueField> readTexture, SpriteAtlasReader atlases)
 {
     private long cachedPathId;
-    private Product? cachedTexture;
+    private TextureSource? cachedTexture;
 
     public Product Read(AssetTypeValueField field, long outputLimit)
     {
@@ -21,26 +21,26 @@ internal sealed class SpriteReader(string member, SerializedResources resources,
         if (HasReference(alpha))
             throw new BundleException("unity-bundle-sprite-alpha");
         var pathId = LocalPathId(render["texture"], "unity-bundle-sprite-texture-reference");
-        if (!inspectOnly && frame.Width * frame.Height * 4 > outputLimit)
+        var bytes = frame.Width * frame.Height * 4;
+        if (!inspectOnly && bytes > outputLimit)
             throw new BundleException("unity-bundle-output-limit");
 
         if (cachedTexture == null || pathId != cachedPathId)
         {
-            var source = readTexture(pathId);
-            frame.CheckBounds(source["m_Width"].AsInt, source["m_Height"].AsInt);
-            cachedTexture = Texture2D.Read(source, member, resources, inspectOnly, 2048L * 2048 * 4);
+            cachedTexture = Texture2D.Open(readTexture(pathId), member, resources);
             cachedPathId = pathId;
         }
-        var sourceWidth = cachedTexture.Width!.Value;
-        frame.CheckBounds(sourceWidth, cachedTexture.Height!.Value);
-        byte[] bytes = inspectOnly ? [] : frame.Extract(cachedTexture.Bytes, sourceWidth);
+        var texture = cachedTexture.Rows;
+        frame.CheckBounds(texture.Width, texture.Height);
         var packed = atlasPathId == 0 ? null : new PackedSprite(atlasPathId.ToString(CultureInfo.InvariantCulture),
             frame.CropWidth, frame.CropHeight, frame.OffsetX, frame.OffsetY, frame.Rotation);
         var name = field["m_Name"].AsString;
-        return new Product(name.Length > 160 ? name[..160] : name, "rgba", bytes, Width: frame.Width, Height: frame.Height,
-            TextureEncoding: cachedTexture.TextureEncoding, TextureStorage: cachedTexture.TextureStorage,
-            TextureColorSpace: cachedTexture.TextureColorSpace,
-            Sprite: new SpriteSource(pathId.ToString(CultureInfo.InvariantCulture), frame.X, frame.Y, packed));
+        var metadata = cachedTexture.Metadata;
+        return new Product(name.Length > 160 ? name[..160] : name, "rgba", [], Width: frame.Width, Height: frame.Height,
+            TextureEncoding: metadata.TextureEncoding, TextureStorage: metadata.TextureStorage,
+            TextureColorSpace: metadata.TextureColorSpace,
+            Sprite: new SpriteSource(pathId.ToString(CultureInfo.InvariantCulture), frame.X, frame.Y, packed),
+            Streamed: inspectOnly ? null : new StreamedProduct(bytes, target => frame.Write(texture, target)));
     }
 
     private static long LocalPathId(AssetTypeValueField reference, string issue)

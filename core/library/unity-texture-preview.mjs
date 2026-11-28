@@ -5,7 +5,7 @@ import { readVerifiedFile } from '../files/read-verified.mjs'
 import { packageHashPattern } from '../packages/source.mjs'
 import { unityPreviewSide, unityTexturePreviewPath } from '../packages/unity/bundle/texture-preview.mjs'
 
-const texturePath = /^(?:(.*)\/)?Textures\/([a-f\d]{32})\/Texture(?:-[^/]+)?\.png$/u
+const texturePath = /^(?:(.*)\/)?Textures\/([a-f\d]{32})\/(?:Texture|Sprite)(?:-[^/]+)?\.png$/u
 const textureId = /^[a-f\d]{32}$/u
 const maxBytes = 5 * 1024 ** 2
 const previewDimension = size => Number.isSafeInteger(size) && size > 0 && size <= unityPreviewSide
@@ -27,7 +27,7 @@ export async function attachUnityTexturePreviews(root, folderId, files) {
     for (const asset of manifest.assets) {
       const { id, artifact, preview, previewHash, previewDimensions } = asset ?? {}
       const { width, height } = previewDimensions ?? {}
-      if (asset?.classId !== 28 || asset.status !== 'converted' || typeof id !== 'string' || !textureId.test(id) ||
+      if (![28, 213].includes(asset?.classId) || asset.status !== 'converted' || typeof id !== 'string' || !textureId.test(id) ||
           typeof artifact?.path !== 'string' ||
           !artifact.path.startsWith('Textures/' + id + '/') || texturePath.exec(artifact.path)?.[2] !== id) continue
       const file = files.get(posix.join(prefix, artifact.path))

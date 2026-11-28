@@ -1,4 +1,6 @@
+using System.Runtime.InteropServices;
 using AssetsTools.NET;
+using AssetViewer.UnityBundle.Objects.Textures;
 
 namespace AssetViewer.UnityBundle.Objects.Sprites;
 
@@ -46,31 +48,31 @@ internal readonly record struct SpriteFrame(int X, int Y, int CropWidth, int Cro
             throw new BundleException(RectIssue);
     }
 
-    public byte[] Extract(byte[] texture, int textureWidth)
+    public void Write(TextureRows texture, Stream target)
     {
-        var pixels = new byte[Width * Height * 4];
+        var readRow = texture.ReadColumns(X, CropWidth);
+        var scanline = new byte[Width * 4];
+        var region = scanline.AsSpan(OffsetX * 4, CropWidth * 4);
         var flipX = (Rotation & 1) != 0;
         var flipY = (Rotation & 2) != 0;
-        var stride = CropWidth * 4;
-        for (var row = 0; row < CropHeight; row++)
+        for (var row = 0; row < Height; row++)
         {
-            var sourceY = Y + (flipY ? CropHeight - 1 - row : row);
-            var source = texture.AsSpan((sourceY * textureWidth + X) * 4, stride);
-            var target = pixels.AsSpan(((OffsetY + row) * Width + OffsetX) * 4, stride);
-            if (!flipX)
-                source.CopyTo(target);
-            else
-                for (var col = 0; col < CropWidth; col++)
-                    source.Slice((CropWidth - 1 - col) * 4, 4).CopyTo(target.Slice(col * 4, 4));
+            var cropRow = row - OffsetY;
+            if (cropRow >= 0 && cropRow < CropHeight)
+            {
+                readRow(Y + (flipY ? CropHeight - 1 - cropRow : cropRow), region);
+                if (flipX) MemoryMarshal.Cast<byte, uint>(region).Reverse();
+            }
+            else region.Clear();
+            target.Write(scanline);
         }
-        return pixels;
     }
 
     private static int Coordinate(AssetTypeValueField field)
     {
         if (field.IsDummy) throw new BundleException(RectIssue);
         var value = field.AsFloat;
-        if (!float.IsFinite(value) || value < 0 || value > 2048 || value != MathF.Truncate(value))
+        if (!float.IsFinite(value) || value < 0 || value > Texture2D.MaximumDimension || value != MathF.Truncate(value))
             throw new BundleException(RectIssue);
         return (int)value;
     }

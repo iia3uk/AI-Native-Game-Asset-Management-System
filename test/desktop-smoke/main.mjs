@@ -200,6 +200,7 @@ void launchSmoke().then(async ({ window, origin }) => {
   const bundleSkin = process.env.ASSET_VIEWER_SMOKE_BUNDLE_SKIN
   const sprites = process.env.ASSET_VIEWER_SMOKE_SPRITES
   const atlas = process.env.ASSET_VIEWER_SMOKE_ATLAS
+  const largeAtlas = process.env.ASSET_VIEWER_SMOKE_LARGE_ATLAS
   const audio = process.env.ASSET_VIEWER_SMOKE_AUDIO
   const standalone = process.env.ASSET_VIEWER_SMOKE_STANDALONE
   const player = process.env.ASSET_VIEWER_SMOKE_PLAYER
@@ -223,6 +224,7 @@ void launchSmoke().then(async ({ window, origin }) => {
   if (bundleSkin) await verifyUnityBundle(webContents, waitFor, bundleSkin, { skin: true })
   if (sprites) await verifyUnitySprites(webContents, waitFor, sprites)
   if (atlas) await verifyUnitySprites(webContents, waitFor, atlas, { atlas: true })
+  if (largeAtlas) await verifyUnitySprites(webContents, waitFor, largeAtlas, { large: true })
   if (audio) await verifyUnityAudio(webContents, waitFor, audio)
   if (standalone) await verifyUnityBundle(webContents, waitFor, standalone, { standalone: true })
   if (player) await verifyUnityAudio(webContents, waitFor, player, { companion: true })
@@ -239,6 +241,7 @@ void launchSmoke().then(async ({ window, origin }) => {
   if (bundleSkin) console.log('UnityFS skeletal geometry linked across archives and opened with its materials in the indexed GLB preview.')
   if (sprites) console.log('UnityFS sprite inspection, queued import, dependency reporting and indexed PNG preview passed.')
   if (atlas) console.log('UnityFS SpriteAtlas inspection, queued import and indexed PNG preview passed.')
+  if (largeAtlas) console.log('A wide sprite from an 8192-pixel BC3 atlas opened through its separate 1024-pixel preview.')
   if (audio) console.log('UnityFS PCM inspection, queued import, local byte ranges and indexed WAV playback passed.')
   if (standalone) console.log('Standalone Unity file inspection, queued import and indexed GLB preview passed.')
   if (player) console.log('Unity Player companion inspection, queued texture and audio import and WAV playback passed.')

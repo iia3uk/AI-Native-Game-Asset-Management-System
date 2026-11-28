@@ -1,9 +1,10 @@
 import { basename } from 'node:path'
 
-export async function verifyUnitySprites(webContents, waitFor, fixture, { atlas = false } = {}) {
-  const details = atlas ? ['Button · Спрайт 8 × 6', 'атлас #'] :
+export async function verifyUnitySprites(webContents, waitFor, fixture, { atlas = false, large = false } = {}) {
+  const details = large ? ['WideStrip · Спрайт 5003 × 129', 'атлас #'] : atlas ? ['Button · Спрайт 8 × 6', 'атлас #'] :
     ['LowerSprite · Спрайт 3 × 4', 'Текстура спрайта недоступна']
-  const [other, preview, width, height] = atlas ? ['Sprite-Panel.png', 'Sprite-Button.png', 8, 6] :
+  const [other, preview, width, height] = large ? ['Sprite-SmallBadge.png', 'Sprite-WideStrip.png', 1024, 26] :
+    atlas ? ['Sprite-Panel.png', 'Sprite-Button.png', 8, 6] :
     ['Sprite-LowerSprite.png', 'Sprite-UpperSprite.png', 4, 2]
   await webContents.executeJavaScript(`
     if (!document.querySelector('#index-dialog').open) document.querySelector('#index-mode').click()
@@ -34,4 +35,5 @@ export async function verifyUnitySprites(webContents, waitFor, fixture, { atlas 
     return !document.querySelector('#index-dialog').open && !image.hidden &&
       image.alt === ${JSON.stringify(preview)} && image.naturalWidth === ${width} && image.naturalHeight === ${height}
   })()`)
+  if (large) await waitFor("document.querySelector('#stage-label').textContent.includes('Предпросмотр 1024 × 26')")
 }

@@ -12,12 +12,17 @@ const release = resolve(process.env.ASSET_VIEWER_TEST_PACKAGED_DIR || 'release/w
 const executable = join(release, 'Asset Viewer.exe')
 const cli = join(release, 'resources', 'app.asar', 'scripts', 'asset-viewer.mjs')
 
-test('the packaged Windows application uses its bundled Unity decoder to index a native bundle', { timeout: 30_000 }, async t => {
+async function packagedUnity(t, filename) {
   const root = await testDirectory(t)
-  const bundle = join(root, 'geometry.bundle')
-  await copyFile(new URL('../fixtures/decoder-ci/geometry.bundle', import.meta.url), bundle)
+  const bundle = join(root, filename)
+  await copyFile(new URL('../fixtures/decoder-ci/' + filename, import.meta.url), bundle)
   const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1', ASSET_VIEWER_UNITY_BUNDLE: '', ASSET_VIEWER_DATA_DIR: join(root, 'data') }
   const query = async (...args) => JSON.parse((await execute(executable, [cli, ...args, '--json'], { env, windowsHide: true })).stdout)
+  return { query, bundle }
+}
+
+test('the packaged Windows application uses its bundled Unity decoder to index a native bundle', { timeout: 30_000 }, async t => {
+  const { query, bundle } = await packagedUnity(t, 'geometry.bundle')
   const before = await readFile(bundle)
   const result = await query('unity-bundle', bundle)
   assert.deepEqual([result.status, result.converted, result.skipped], ['completed', 9, 1])
@@ -28,4 +33,15 @@ test('the packaged Windows application uses its bundled Unity decoder to index a
   assert.deepEqual(indexed.assets.map(asset => asset.ext), ['glb'])
   assert.equal((await query('unity-bundle', bundle)).reused, true)
   assert.deepEqual(await readFile(bundle), before)
+})
+
+test('the packaged Unity decoder extracts a BC3 sprite from a wide atlas', { timeout: 30_000 }, async t => {
+  const { query, bundle } = await packagedUnity(t, 'large-atlas.bundle')
+  const result = await query('unity-bundle', bundle)
+  assert.deepEqual([result.status, result.converted], ['completed', 3])
+  const manifest = JSON.parse(await readFile(join(result.output, 'manifest.json'), 'utf8'))
+  const badge = await readTexture(manifest, result.output, 'SmallBadge')
+  assert.deepEqual(badge.pixel(3, 10), [255, 0, 255, 51])
+  const strip = manifest.assets.find(asset => asset.name === 'WideStrip')
+  assert.deepEqual([strip.width, strip.height, strip.previewDimensions], [5003, 129, { width: 1024, height: 26 }])
 })

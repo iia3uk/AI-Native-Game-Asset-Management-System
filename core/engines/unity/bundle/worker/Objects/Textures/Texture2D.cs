@@ -6,11 +6,19 @@ namespace AssetViewer.UnityBundle.Objects.Textures;
 
 internal sealed record TextureInput(string Name, int Width, int Height, int Dimension, int Count, int Format, int? ColorSpace,
     ReadOnlyMemory<byte> Pixels, ResourceReference? External, TextureSampling? Sampler = null);
+internal sealed record TextureSource(Product Metadata, TextureRows Rows);
 
 internal static class Texture2D
 {
+    public const int MaximumDimension = 8192;
+
     public static Product Read(AssetTypeValueField field, string member, SerializedResources resources, bool inspectOnly,
-        long outputLimit, bool streamRows = false)
+        long outputLimit) => Decode(Open(field, member, resources), inspectOnly, outputLimit);
+
+    public static Product Read(TextureInput input, string member, SerializedResources resources, bool inspectOnly,
+        long outputLimit) => Decode(Open(input, member, resources), inspectOnly, outputLimit);
+
+    public static TextureSource Open(AssetTypeValueField field, string member, SerializedResources resources)
     {
         var pixels = field["image data"].AsByteArray;
         var stream = field["m_StreamData"];
@@ -18,20 +26,18 @@ internal static class Texture2D
             ? new ResourceReference(stream["path"].AsString, stream["offset"].AsULong, stream["size"].AsUInt)
             : (ResourceReference?)null;
         var colorSpace = field["m_ColorSpace"];
-        return Read(new TextureInput(field["m_Name"].AsString, field["m_Width"].AsInt, field["m_Height"].AsInt,
+        return Open(new TextureInput(field["m_Name"].AsString, field["m_Width"].AsInt, field["m_Height"].AsInt,
             field["m_TextureDimension"].AsInt, field["m_ImageCount"].AsInt, field["m_TextureFormat"].AsInt,
-            colorSpace.IsDummy ? null : colorSpace.AsInt, pixels, source, Sampler(field)), member, resources, inspectOnly, outputLimit, streamRows);
+            colorSpace.IsDummy ? null : colorSpace.AsInt, pixels, source, Sampler(field)), member, resources);
     }
 
-    public static Product Read(TextureInput input, string member, SerializedResources resources, bool inspectOnly,
-        long outputLimit, bool streamRows)
+    private static TextureSource Open(TextureInput input, string member, SerializedResources resources)
     {
         var width = input.Width;
         var height = input.Height;
         if (width < 1 || height < 1 || input.Dimension != 2 || input.Count != 1)
             throw new BundleException("unity-bundle-texture-shape");
-        var dimensionLimit = streamRows ? 8192 : 2048;
-        if (width > dimensionLimit || height > dimensionLimit)
+        if (width > MaximumDimension || height > MaximumDimension)
             throw new BundleException("unity-bundle-texture-dimensions");
 
         // Serialized values are assigned by UnityEngine.TextureFormat.
@@ -46,8 +52,6 @@ internal static class Texture2D
             _ => throw new BundleException("unity-bundle-texture-format"),
         };
         var pixelBytes = width * height * 4;
-        if (!inspectOnly && pixelBytes > outputLimit)
-            throw new BundleException("unity-bundle-output-limit");
         var length = encoding == "rgba32" ? pixelBytes :
             BlockCompression.Size(width, height, encoding is "dxt5" or "bc5" or "bc7");
         var inline = input.Pixels;
@@ -68,15 +72,15 @@ internal static class Texture2D
         var name = input.Name;
         var product = new Product(name.Length > 160 ? name[..160] : name, "rgba", [], Width: width, Height: height,
             TextureEncoding: encoding, TextureStorage: storage, TextureColorSpace: colorSpace, Sampler: input.Sampler);
-        if (inspectOnly) return product;
-        if (streamRows)
-        {
-            var rows = new TextureRows(width, height, encoding, inline, external);
-            return product with { Streamed = new StreamedProduct(pixelBytes, rows.Write) };
-        }
-        var bytes = external.HasValue ? new byte[length] : inline[..length].ToArray();
-        external?.Read(0, bytes);
-        return product with { Bytes = Expand(bytes, width, height, encoding) };
+        return new TextureSource(product, new TextureRows(width, height, encoding, inline, external));
+    }
+
+    private static Product Decode(TextureSource source, bool inspectOnly, long outputLimit)
+    {
+        if (inspectOnly) return source.Metadata;
+        var size = source.Rows.Width * source.Rows.Height * 4;
+        if (size > outputLimit) throw new BundleException("unity-bundle-output-limit");
+        return source.Metadata with { Streamed = new StreamedProduct(size, source.Rows.Write) };
     }
 
     private static TextureSampling? Sampler(AssetTypeValueField field)
@@ -92,14 +96,4 @@ internal static class Texture2D
             aniso.AsInt is < 0 or > 16 || mips.AsInt is < 1 or > 32) return null;
         return new TextureSampling(filter.AsInt, wrapU.AsInt, wrapV.AsInt, aniso.AsInt, mips.AsInt > 1);
     }
-
-    private static byte[] Expand(byte[] bytes, int width, int height, string encoding) => encoding switch
-    {
-        "dxt1" => BlockCompression.Decode(bytes, width, height, false),
-        "dxt5" => BlockCompression.Decode(bytes, width, height, true),
-        "bc4" => BlockCompression.DecodeChannels(bytes, width, height, false, false),
-        "bc5" => BlockCompression.DecodeChannels(bytes, width, height, true, false),
-        "bc7" => Bc7Texture.Decode(bytes, width, height) ?? throw new BundleException("unity-bundle-texture-bc7-mode"),
-        _ => bytes,
-    };
 }

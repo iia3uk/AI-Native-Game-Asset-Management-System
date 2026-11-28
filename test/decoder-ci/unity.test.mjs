@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { locateBundleWorker, runBundleWorker } from '../../core/engines/unity/bundle/run.mjs'
-import { bundleDecoderRevision } from '../../core/engines/unity/bundle/protocol.mjs'
+import { bundleDecoderRevision, bundleResult } from '../../core/engines/unity/bundle/protocol.mjs'
 import { locateUnrealDecoder } from '../../core/engines/unreal/decoder/run.mjs'
 import { startServer, testDirectory } from '../server-fixture.mjs'
 import { readTexture, sampleTexture } from '../unity-bundle/png.mjs'
@@ -171,4 +171,72 @@ test('Unity decodes native 4K RGBA32 and 8K BC1 at original resolution within th
   const staged = small.output + '.rgba'
   assert.deepEqual(await readdir(join(workspace, 'output')), [staged])
   assert.equal((await stat(join(workspace, 'output', staged))).size, 64 * 1024 ** 2)
+})
+
+test('Unity crops a native BC3 atlas across block boundaries while charging only the sprite output', async t => {
+  const root = await testDirectory(t)
+  const source = join(root, 'large-atlas.bundle')
+  await copyFile(fixture('large-atlas.bundle'), source)
+  const original = await readFile(source)
+  const query = queryAt(join(root, 'data'))
+  const report = await query('unity-bundle', source, '--inspect')
+  const sheet = report.assets.find(asset => asset.classId === 28)
+  const sprite = report.assets.find(asset => asset.name === 'SmallBadge')
+  assert.deepEqual([sheet.width, sheet.height, sheet.textureEncoding], [8192, 256, 'dxt5'])
+  assert.ok(sprite.sprite.x > 4096 && sprite.sprite.x % 4 !== 0)
+  const result = await query('unity-bundle', source)
+  assert.equal(result.converted, 3)
+  const manifest = JSON.parse(await readFile(join(result.output, 'manifest.json'), 'utf8'))
+  const atlas = await readTexture(manifest, result.output, sheet.name)
+  const badge = await readTexture(manifest, result.output, 'SmallBadge')
+  const wide = await readTexture(manifest, result.output, 'WideStrip')
+  assert.deepEqual([wide.entry.width, wide.entry.height, wide.entry.previewDimensions], [5003, 129, { width: 1024, height: 26 }])
+  const { x, y } = sprite.sprite
+  for (let row = 0; row < 13; row++) {
+    for (let column = 0; column < 19; column++) {
+      assert.deepEqual(badge.pixel(column, row), atlas.pixel(x + column, sheet.height - y - 13 + row))
+    }
+  }
+  assert.deepEqual([badge.pixel(3, 2), badge.pixel(15, 2), badge.pixel(3, 10), badge.pixel(15, 10)],
+    [[255, 255, 255, 204], [0, 255, 255, 204], [255, 0, 255, 51], [0, 0, 255, 51]])
+  const { x: left, y: bottom } = wide.entry.sprite
+  for (const [column, row] of [[0, 0], [2501, 52], [5002, 128]]) {
+    assert.deepEqual(wide.pixel(column, row), atlas.pixel(left + column, sheet.height - bottom - 129 + row))
+  }
+
+  const workspace = join(root, 'only-sprite')
+  await mkdir(join(workspace, 'output'), { recursive: true })
+  await copyFile(source, join(workspace, 'input.bundle'))
+  const outputLimit = 19 * 13 * 4
+  await writeFile(join(workspace, 'request.json'), JSON.stringify({ protocol: 1, inspectOnly: false, outputLimit }))
+  const reply = await runBundleWorker(await locateBundleWorker(), workspace)
+  const limited = bundleResult(reply, false, false, 0, outputLimit)
+  assert.equal(limited?.status, 'completed')
+  const saved = limited.assets.find(asset => asset.name === 'SmallBadge')
+  assert.equal(saved.status, 'decoded')
+  for (const name of [sheet.name, 'WideStrip']) {
+    assert.equal(limited.assets.find(asset => asset.name === name).issue, 'unity-bundle-output-limit')
+  }
+  assert.deepEqual(await readdir(join(workspace, 'output')), [saved.file])
+  const raw = await readFile(join(workspace, 'output', saved.file))
+  assert.equal(raw.length, outputLimit)
+  for (let row = 0; row < 13; row++) {
+    for (let column = 0; column < 19; column++) {
+      const at = (row * 19 + column) * 4
+      assert.deepEqual([...raw.subarray(at, at + 4)], badge.pixel(column, 12 - row))
+    }
+  }
+  const { job } = await query('package-import', source)
+  const destination = join(root, 'export')
+  await mkdir(destination)
+  const options = ['package-export', job.id, destination, '--asset', String(manifest.assets.indexOf(wide.entry))]
+  const plan = await query(...options)
+  assert.deepEqual([plan.assets, plan.unresolved], [2, 0])
+  const exported = await query(...options, '--plan-key', plan.key)
+  const { assets } = JSON.parse(await readFile(join(exported.directory, 'manifest.json'), 'utf8'))
+  assert.deepEqual(assets.map(asset => asset.name), ['WideStrip', sheet.name])
+  const copied = await readFile(join(exported.directory, wide.entry.artifact.path))
+  assert.equal(sha256(copied), wide.entry.artifact.sha256)
+  assert.equal((await query('unity-bundle', source)).reused, true)
+  assert.deepEqual(await readFile(source), original)
 })

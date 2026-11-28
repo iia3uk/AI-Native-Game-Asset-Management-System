@@ -7,10 +7,11 @@ import { maximumBundleOutput } from './budget.mjs'
 const issuePattern = /^unity-bundle-[a-z0-9-]{1,64}$/
 const versionPattern = /^\d{1,4}\.\d{1,3}\.\d{1,4}[abfp]\d{1,4}$/
 const pathIdPattern = /^-?\d{1,19}$/
-export const bundleDecoderRevision = 14
-const pixelDimension = (value, maximum = 2048) => Number.isInteger(value) && value >= 1 && value <= maximum
+export const bundleDecoderRevision = 15
+const maximumDimension = 8192
+const pixelDimension = value => Number.isInteger(value) && value >= 1 && value <= maximumDimension
 const validCount = (value, max) => Number.isSafeInteger(value) && value > 0 && value <= max
-const cropCoordinate = (value, length, limit = 2048) => Number.isInteger(value) && value >= 0 && value + length <= limit
+const cropCoordinate = (value, length, limit = maximumDimension) => Number.isInteger(value) && value >= 0 && value + length <= limit
 const uint = (value, maximum) => Number.isInteger(value) && value >= 0 && value <= maximum
 
 function textureSampler(value) {
@@ -40,6 +41,7 @@ export function bundleResult(report, inspectOnly, serialized = false, dependency
       typeof report.unityVersion !== 'string' || !versionPattern.test(report.unityVersion) ||
       !Array.isArray(report.assets) || report.assets.length > 10_000) return null
   const classes = new Map()
+  const textureSizes = new Map()
   const members = new Map()
   const assets = []
   let materialBudget = 8192
@@ -77,9 +79,7 @@ export function bundleResult(report, inspectOnly, serialized = false, dependency
       continue
     }
     let format, metrics, size
-    const maxDimension = classId === 28 ? 8192 : 2048
-    if ([28, 213].includes(classId) && asset.format === 'rgba' && pixelDimension(width, maxDimension) &&
-        pixelDimension(height, maxDimension) &&
+    if ([28, 213].includes(classId) && asset.format === 'rgba' && pixelDimension(width) && pixelDimension(height) &&
         ['rgba32', 'dxt1', 'dxt5', 'bc4', 'bc5', 'bc7'].includes(textureEncoding) &&
         (textureStorage === 'inline' || textureStorage === (serialized ? 'companion' : 'bundle-member'))) {
       format = 'rgba'
@@ -97,7 +97,7 @@ export function bundleResult(report, inspectOnly, serialized = false, dependency
       if (classId === 213) {
         metrics.sprite = spriteSource(sprite, width, height)
         if (!metrics.sprite) return null
-      }
+      } else textureSizes.set(id, { width, height })
     } else if (classId === 43 && asset.format === 'glb' && validCount(vertices, 200_000) &&
         validCount(triangles, 200_000)) {
       format = 'glb'
@@ -141,15 +141,19 @@ export function bundleResult(report, inspectOnly, serialized = false, dependency
   }
   const hasMember = name => members.get(name.toLowerCase())?.name === name
   const knownTarget = reference => !reference?.targetMember || hasMember(reference.targetMember)
-  for (const { member, sprite, material, meshMaterials, clips } of assets) {
+  for (const { member, sprite, material, meshMaterials, clips, width, height } of assets) {
     if (clips?.some(clip => !hasMember(clip.member) || classes.get(clip.member.toLowerCase() + ':' + clip.pathId) !== 74)) return null
     if (material && (!knownTarget(material.shader) || material.textures.some(slot => !knownTarget(slot.texture)))) return null
     if (meshMaterials && ((meshMaterials.rendererMember && !hasMember(meshMaterials.rendererMember)) ||
         meshMaterials.slots?.some(reference => !knownTarget(reference)))) return null
     if (!sprite) continue
     const prefix = member.toLowerCase() + ':'
-    if (classes.get(prefix + sprite.texturePathId) !== 28 ||
+    const target = prefix + sprite.texturePathId
+    const size = textureSizes.get(target)
+    if (classes.get(target) !== 28 ||
         (sprite.packed && classes.get(prefix + sprite.packed.atlasPathId) !== 687078895)) return null
+    if (size && (!cropCoordinate(sprite.x, sprite.packed?.width ?? width, size.width) ||
+        !cropCoordinate(sprite.y, sprite.packed?.height ?? height, size.height))) return null
   }
   return { status: 'completed', format: report.format, unityVersion: report.unityVersion,
     decoderRevision: report.decoderRevision, assets }
