@@ -11,6 +11,7 @@ import { FBXLoader } from 'three/addons/loaders/FBXLoader.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { locateBatchBlender } from '../core/engines/blender/batch.mjs'
 import { locateUnityBridge } from '../core/engines/unity/bridge/run.mjs'
+import { bundleOutputBudget } from '../core/engines/unity/bundle/budget.mjs'
 import { bundleDecoderRevision, bundleResult } from '../core/engines/unity/bundle/protocol.mjs'
 import { locateBundleWorker } from '../core/engines/unity/bundle/run.mjs'
 import { buildAssetBundleFixture } from './fixtures/unity-bundle/project.mjs'
@@ -78,6 +79,11 @@ test('UnityFS validates decoder reports and rejects non-bundle sources without t
   const report = { protocol: 1, decoderRevision: bundleDecoderRevision, status: 'completed', format: 8,
     unityVersion: '6000.3.10f1', assets: [row] }
   assert.equal(bundleResult(report, false).assets[0].file, '0.rgba')
+  const large = { ...row, width: 8192, height: 8192, bytes: 256 * 1024 ** 2 }
+  assert.equal(bundleResult({ ...report, assets: [large] }, false).assets[0].size, large.bytes)
+  assert.equal(bundleResult({ ...report, assets: [large] }, false, false, 0, large.bytes - 1), null)
+  assert.equal(bundleResult({ ...report, assets: [large, { ...large, pathId: '42', output: 1 }] }, false), null)
+  assert.equal(bundleResult({ ...report, assets: [{ ...large, width: 8193, bytes: 8193 * 8192 * 4 }] }, false), null)
   const bc5 = { ...row, textureEncoding: 'bc5', textureColorSpace: 'linear' }
   assert.equal(bundleResult({ ...report, assets: [bc5] }, false).assets[0].textureColorSpace, 'linear')
   const sampler = { filter: 1, wrapU: 0, wrapV: 2, anisotropy: 1, mipmaps: true }
@@ -152,6 +158,17 @@ test('UnityFS validates decoder reports and rejects non-bundle sources without t
   assert.equal(bundleResult({ ...report, assets: [external, conflictingArchive] }, false, false, 1), null)
   const conflictingCase = { ...conflictingArchive, member: external.member.toLowerCase(), sourceArchive: 1 }
   assert.equal(bundleResult({ ...report, assets: [external, conflictingCase] }, false, false, 1), null)
+})
+
+test('Unity output budget reserves disk space and limits high-resolution extraction on low-memory hosts', () => {
+  const MiB = 1024 ** 2
+  const input = { inputBytes: 96 * MiB, memoryBytes: 1024 * MiB, inspectOnly: false }
+  const capacity = available => BigInt(available * MiB)
+  assert.equal(bundleOutputBudget({ ...input, freeBytes: capacity(255) }), null)
+  assert.equal(bundleOutputBudget({ ...input, freeBytes: capacity(256), inspectOnly: true }), 0)
+  assert.equal(bundleOutputBudget({ ...input, freeBytes: capacity(1024) }), 256 * MiB)
+  assert.equal(bundleOutputBudget({ ...input, freeBytes: capacity(2048) }), 384 * MiB)
+  assert.equal(bundleOutputBudget({ ...input, freeBytes: capacity(2048), memoryBytes: 511 * MiB }), 128 * MiB)
 })
 
 test('Unity builds native UnityFS bundles and the independent worker indexes textures, sprites, meshes and audio', {

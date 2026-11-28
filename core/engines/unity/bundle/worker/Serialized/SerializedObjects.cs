@@ -73,7 +73,7 @@ internal static class SerializedObjects
                         Material = materials.Read(field, ref materialBudget) };
                 product = row.ClassId switch
                 {
-                    28 => Texture2D.Read(field, row.Member, resources, inspectOnly, outputLimit),
+                    28 => Texture2D.Read(field, row.Member, resources, inspectOnly, outputLimit, streamRows: true),
                     74 => animations.Read(new ObjectAddress(member.Name, info.PathId)).ToProduct(inspectOnly),
                     83 => AudioClip.Read(field, row.Member, resources, inspectOnly, outputLimit),
                     213 => sprites.Read(field, outputLimit),
@@ -86,7 +86,7 @@ internal static class SerializedObjects
                 var name = reader.String(16384);
                 row = row with { Name = name.Length > 160 ? name[..160] : name };
                 product = row.ClassId == 28
-                    ? Texture2D.Read(PlayerLayout.ReadTexture(ref reader, name), row.Member, resources, inspectOnly, outputLimit)
+                    ? Texture2D.Read(PlayerLayout.ReadTexture(ref reader, name), row.Member, resources, inspectOnly, outputLimit, streamRows: true)
                     : AudioClip.Read(PlayerLayout.ReadAudio(ref reader, name), row.Member, resources, inspectOnly, outputLimit);
             }
         }
@@ -104,10 +104,25 @@ internal static class SerializedObjects
             MeshMaterials = binding, Skin = product.Skin, Animation = product.Animation, Clips = product.Clips, UnboundClips = product.UnboundClips,
             Vertices = product.Vertices, Triangles = product.Triangles, Audio = product.Audio, Status = "available", Issue = null };
         if (inspectOnly) return available;
-        if (product.Bytes.Length > outputLimit) return row with { Issue = "unity-bundle-output-limit" };
-        using var target = new FileStream(Path.Combine("output", $"{output}.{product.Format}"), FileMode.CreateNew);
-        target.Write(product.Bytes);
-        outputLimit -= product.Bytes.Length;
-        return available with { Status = "decoded", Output = output, Bytes = product.Bytes.Length };
+        var size = product.Streamed?.Bytes ?? product.Bytes.Length;
+        if (size > outputLimit) return row with { Issue = "unity-bundle-output-limit" };
+        var path = Path.Combine("output", $"{output}.{product.Format}");
+        string? issue = null;
+        using (var target = new FileStream(path, FileMode.CreateNew))
+        {
+            try
+            {
+                if (product.Streamed is { } streamed) streamed.Write(target);
+                else target.Write(product.Bytes);
+            }
+            catch (BundleException error) { issue = error.Message; }
+        }
+        if (issue != null)
+        {
+            File.Delete(path);
+            return row with { Issue = issue };
+        }
+        outputLimit -= size;
+        return available with { Status = "decoded", Output = output, Bytes = size };
     }
 }

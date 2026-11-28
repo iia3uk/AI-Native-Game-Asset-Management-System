@@ -1,9 +1,9 @@
 import { basename } from 'node:path'
 
 export async function verifyUnityBundle(webContents, waitFor, fixture,
-  { standalone = false, materials = false, linked = false, pbr = false, skin = false } = {}) {
-  const mesh = skin ? 'SkinnedBody' : pbr ? 'PbrMesh' : linked ? 'LinkedMesh' : materials ? 'Painted' : 'Triangle'
-  const preview = 'Mesh-' + mesh + '.glb'
+  { standalone = false, materials = false, linked = false, pbr = false, skin = false, largeTexture = false } = {}) {
+  const name = largeTexture ? 'Bc1_8K' : skin ? 'SkinnedBody' : pbr ? 'PbrMesh' : linked ? 'LinkedMesh' : materials ? 'Painted' : 'Triangle'
+  const preview = largeTexture ? 'Texture-' + name + '.png' : 'Mesh-' + name + '.glb'
   await webContents.executeJavaScript(`
     if (!document.querySelector('#index-dialog').open) document.querySelector('#index-mode').click()
     document.querySelector('#package-importer').open = true
@@ -12,7 +12,7 @@ export async function verifyUnityBundle(webContents, waitFor, fixture,
   `)
   const label = standalone ? 'Бинарный файл Unity' : 'UnityFS 8'
   await waitFor(`document.querySelector('#package-plans').textContent.includes(${JSON.stringify(label)})`)
-  await waitFor(`document.querySelector('#package-plans').textContent.includes('${mesh} ·')`)
+  await waitFor(`document.querySelector('#package-plans').textContent.includes('${name} ·')`)
   if (linked) {
     await waitFor(`['Бандлы из манифеста', 'linked-paint.bundle', 'linked-images.bundle']
       .every(text => document.querySelector('#package-plans').textContent.includes(text))`)
@@ -43,7 +43,7 @@ export async function verifyUnityBundle(webContents, waitFor, fixture,
     await waitFor(`(${row})?.textContent.includes('Костей 7, влияний до 7') &&
       (${row})?.textContent.includes('Клипов 2') && (${row})?.textContent.includes('Clip-SkinReach.glb') &&
       (${row})?.textContent.includes('Texture-SkinFabricColor.png')`)
-  } else if (!standalone) await waitFor(`(${row})?.textContent.includes('Texture-Albedo.png')`)
+  } else if (!standalone && !largeTexture) await waitFor(`(${row})?.textContent.includes('Texture-Albedo.png')`)
   if (compressed) {
     await waitFor(`(${row})?.textContent.includes('Texture-InlineDXT1.png') && (${row})?.textContent.includes('Texture-StreamedDXT5.png')`)
   }
@@ -54,6 +54,14 @@ export async function verifyUnityBundle(webContents, waitFor, fixture,
     .find(button => button.textContent.startsWith('${preview}')).click()`)
   await waitFor(`document.querySelector('#index-name').textContent === '${preview}' && !document.querySelector('#index-preview').disabled`)
   await webContents.executeJavaScript("document.querySelector('#index-preview').click()")
+  if (largeTexture) {
+    await waitFor(`!document.querySelector('#index-dialog').open &&
+      document.querySelector('#stage-image').naturalWidth === 1024 &&
+      document.querySelector('#stage-image').naturalHeight === 1024 &&
+      new URL(document.querySelector('#stage-image').currentSrc).pathname.startsWith('/local-texture-previews/') &&
+      document.querySelector('#stage-label').textContent.includes('Предпросмотр 1024 × 1024')`)
+    return
+  }
   await waitFor("!document.querySelector('#index-dialog').open && document.querySelector('#model-stats').textContent.includes('2 треугольника')")
   if (materials) await waitFor("document.querySelector('#color-source').textContent.includes('с текстурой 2')")
   if (linked || pbr || skin) await waitFor("document.querySelector('#color-source').textContent.includes('с текстурой')")

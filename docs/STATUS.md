@@ -4,6 +4,7 @@ The current development version is `0.1.0`. Stabilization uses published `main` 
 
 ## Active stabilization
 
+- Unity decoder revision 14 streams Texture2D and PNG rows and checks the output budget against available disk and memory. A Unity 6000.3.10f1 fixture verifies full 4096 × 4096 linear RGBA32 and 8192 × 8192 sRGB BC1 output, native pixel orientation and alpha, restricted-budget handling, selective export and cache reuse. Electron opened the indexed 8K PNG through its verified 1024 × 1024 preview.
 - Schema 18 extends the durable cleanup journal with per-file outcomes and a paginated desktop view under «Журнал очистки». Older entries preserve summary counters. Every removal batch requires its own confirmation. Cleanup detects dependency links to absent manifest items and checks sibling files against their own native companions.
 - Active project files, incomplete imports and native containers stay in place. Managed native copies remain available to the library and exports. Completed container imports can now save a separate archive and verify it against the import fingerprint. The archive preserves the native input set, including recorded Unity companions and all IoStore partitions. Declared Unity bundle dependencies absent from that set are listed separately.
 - Manifest pages include per-resource processing, fidelity, original-copy and cleanup evidence. Containers offer separate archive actions and remain protected while complete dependency and output recovery cannot be established.

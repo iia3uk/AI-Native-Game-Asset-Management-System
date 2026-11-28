@@ -302,6 +302,10 @@ async function selectFile(file) {
   ui.note.value = currentMark()?.note ?? ''
   ui['stage-label'].hidden = !file
   ui['stage-label'].textContent = file ? file.ext.toUpperCase() + ' · ' + sizeLabel(file.size) : ''
+  if (file?.previewDimensions) {
+    const { width, height } = file.previewDimensions
+    ui['stage-label'].textContent += ' · Предпросмотр ' + width + ' × ' + height
+  }
   ui['source-link'].hidden = !file
   if (file) {
     ui['source-link'].href = file.url
@@ -315,6 +319,9 @@ async function selectFile(file) {
   renderDecision()
   if (!file) return status(state.folder ? 'В папке нет подходящих файлов.' : 'В этом наборе нет выбранного файла.')
   if (audioPreview.show(file)) return status('')
+  if (file.kind === 'image' && file.previewIssue === 'unity-texture-preview-unavailable') {
+    return status('Уменьшенная копия недоступна. Полное изображение доступно справа.')
+  }
   if (file.kind === 'image' && (file.preview || decodedImages.has(file.ext))) {
     let preview = file.preview
     if (!preview) {

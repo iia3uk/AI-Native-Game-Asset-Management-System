@@ -4,14 +4,23 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 
 export async function buildAssetBundleFixture(root, editor) {
+  return buildFixture(root, editor, ['BuildFixture.cs', 'BuildTextures.cs', 'BuildSprites.cs', 'BuildAtlas.cs', 'BuildAudio.cs',
+    'BuildMaterials.cs', 'BuildMaterialScenes.cs', 'BuildPbrMaterials.cs', 'BuildSkin.cs', 'BuildSkinClips.cs'],
+  'AssetViewerBundleFixture.Build', 'fixture.bundle')
+}
+
+export function buildLargeTextureFixture(root, editor) {
+  return buildFixture(root, editor, ['BuildLargeTextures.cs'], 'AssetViewerLargeTextures.Build', 'large-textures.bundle')
+}
+
+async function buildFixture(root, editor, files, entry, output) {
   const project = join(root, 'BundleProject')
   for (const directory of ['Assets/Editor', 'Packages', 'ProjectSettings']) {
     await mkdir(join(project, directory), { recursive: true })
   }
   const log = join(root, 'bundle-fixture-editor.log')
   await Promise.all([
-    ...['BuildFixture.cs', 'BuildTextures.cs', 'BuildSprites.cs', 'BuildAtlas.cs', 'BuildAudio.cs', 'BuildMaterials.cs',
-      'BuildMaterialScenes.cs', 'BuildPbrMaterials.cs', 'BuildSkin.cs', 'BuildSkinClips.cs'].map(name =>
+    ...files.map(name =>
       copyFile(new URL('./' + name, import.meta.url), join(project, 'Assets', 'Editor', name))),
     writeFile(join(project, 'Packages', 'manifest.json'), JSON.stringify({
       dependencies: { 'com.unity.modules.animation': '1.0.0', 'com.unity.modules.audio': '1.0.0' },
@@ -20,11 +29,11 @@ export async function buildAssetBundleFixture(root, editor) {
   ])
   try {
     await promisify(execFile)(editor.executable, ['-batchmode', '-nographics', '-quit', '-projectPath', project,
-      '-executeMethod', 'AssetViewerBundleFixture.Build', '-logFile', log], {
+      '-executeMethod', entry, '-logFile', log], {
       timeout: 120_000, killSignal: 'SIGKILL', windowsHide: true,
     })
   } catch (error) {
     throw new Error((await readFile(log, 'utf8').catch(() => error.message)).slice(-6000), { cause: error })
   }
-  return join(root, 'Bundles', 'fixture.bundle')
+  return join(root, 'Bundles', output)
 }

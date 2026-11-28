@@ -42,7 +42,7 @@ export async function readBundleCache(root, { sha256, contentsSha256, resources 
         report.status !== (report.converted ? 'completed' : 'no-compatible-inputs')) throw new Error('Invalid cache metadata')
     const entries = assets.map(asset => {
       if (asset.status === 'converted' && !asset.artifact?.path) throw new Error('Missing decoded artifact')
-      return { exports: [asset.artifact, ...(asset.exports ?? [])].filter(Boolean) }
+      return { preview: asset.preview, previewHash: asset.previewHash, exports: [asset.artifact, ...(asset.exports ?? [])].filter(Boolean) }
     })
     if (!await verifyExports(output, entries, signal)) throw new Error('Invalid cached exports')
     return { ...report, output, sourceName, reused: true }

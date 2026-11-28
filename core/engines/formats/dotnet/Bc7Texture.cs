@@ -13,22 +13,32 @@ internal static class Bc7Texture
     {
         if (input.Length != BlockCompression.Size(width, height, true))
             return null;
-        for (var offset = 0; offset < input.Length; offset += BlockBytes)
-        {
-            if (input[offset] == 0) return null;
-        }
-
-        var decoder = new BcDecoder();
-        decoder.Options.IsParallel = false;
+        var decoder = SequentialDecoder();
         var encodedRow = new byte[BlockCompression.Size(width, BlockPixels, true)];
         var rgba = new byte[width * height * 4];
         for (var y = 0; y < height; y += BlockPixels)
         {
             input.Slice(y / BlockPixels * encodedRow.Length, encodedRow.Length).CopyTo(encodedRow);
             var rows = Math.Min(BlockPixels, height - y);
-            var pixels = decoder.DecodeRaw(encodedRow, width, rows, CompressionFormat.Bc7);
-            MemoryMarshal.AsBytes(pixels.AsSpan()).CopyTo(rgba.AsSpan(y * width * 4));
+            if (!DecodeRows(decoder, encodedRow, rgba.AsSpan(y * width * 4), width, rows)) return null;
         }
         return rgba;
+    }
+
+    public static BcDecoder SequentialDecoder()
+    {
+        var decoder = new BcDecoder();
+        decoder.Options.IsParallel = false;
+        return decoder;
+    }
+
+    public static bool DecodeRows(BcDecoder decoder, byte[] input, Span<byte> output, int width, int rows)
+    {
+        for (var offset = 0; offset < input.Length; offset += BlockBytes)
+            if (input[offset] == 0) return false;
+
+        var pixels = decoder.DecodeRaw(input, width, rows, CompressionFormat.Bc7);
+        MemoryMarshal.AsBytes(pixels.AsSpan()).CopyTo(output);
+        return true;
     }
 }

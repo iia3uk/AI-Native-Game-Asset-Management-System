@@ -1,33 +1,35 @@
-import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileInfo } from '../../files/asset-files.mjs'
-import { encodePngScanlines } from '../../files/png.mjs'
+import { unityPreviewSide, unityTexturePreviewPath } from '../../packages/unity/bundle/texture-preview.mjs'
 import { bundleIdentity } from './bundle-names.mjs'
+import { writeUnityTexturePng } from './texture-png.mjs'
 
 export async function saveBundleTexture(asset, stage, store, { method, converterVersion }, signal) {
   const { file: staged, size: pixelBytes, ...entry } = asset
-  const { width, height } = entry
   const source = await fileInfo(stage, staged)
   if (!source || source.info.size !== pixelBytes) return { ...entry, status: 'failed', issue: 'unity-bundle-texture-size' }
-  const pixels = await readFile(source.path, { signal })
-  if (pixels.length !== pixelBytes) return { ...entry, status: 'failed', issue: 'unity-bundle-texture-size' }
-  const stride = width * 4
-  const scanlines = Buffer.alloc((stride + 1) * height)
-  for (let row = 0; row < height; row++) {
-    const from = (height - 1 - row) * stride
-    pixels.copy(scanlines, row * (stride + 1) + 1, from, from + stride)
-  }
-  const png = encodePngScanlines(width, height, scanlines, {
-    alpha: true, linear: entry.textureColorSpace === 'linear', srgb: entry.textureColorSpace === 'srgb',
-  })
   const { id, label } = bundleIdentity(entry)
   const target = join(stage, id + '.png')
-  await writeFile(target, png, { signal, flag: 'wx' })
+  if (!await writeUnityTexturePng(stage, source, target, entry, signal)) {
+    return { ...entry, status: 'failed', issue: 'unity-bundle-texture-size' }
+  }
   const kind = entry.sprite ? 'Sprite' : 'Texture'
   const filename = kind + (label ? '-' + label : '') + '.png'
   const artifact = await store.save('Textures/' + id + '/' + filename, await fileInfo(stage, target), {
     status: 'converted', format: 'png', method: method + '-' +
       (entry.sprite ? 'sprite-' : '') + entry.textureEncoding, converterVersion,
   })
-  return { ...entry, id, status: artifact.status, artifact }
+  const largestSide = Math.max(entry.width, entry.height)
+  if (artifact.status !== 'converted' || largestSide <= 2048) return { ...entry, id, status: artifact.status, artifact }
+  const previewDimensions = { width: Math.max(1, Math.round(entry.width * unityPreviewSide / largestSide)),
+    height: Math.max(1, Math.round(entry.height * unityPreviewSide / largestSide)) }
+  const stagedPreview = join(stage, id + '.preview')
+  if (!await writeUnityTexturePng(stage, source, stagedPreview, entry, signal, previewDimensions)) {
+    return { ...entry, id, status: artifact.status, artifact, previewIssue: 'unity-bundle-texture-size' }
+  }
+  const preview = await store.save(unityTexturePreviewPath(id), await fileInfo(stage, stagedPreview), {
+    status: 'converted', format: 'png', method: method + '-texture-preview', converterVersion,
+  })
+  return { ...entry, id, status: artifact.status, artifact, ...(preview.path
+    ? { preview: preview.path, previewHash: preview.sha256, previewDimensions } : { previewIssue: preview.issue }) }
 }

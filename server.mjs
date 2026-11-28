@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { pipeline } from 'node:stream/promises'
 import { parseArgs } from 'node:util'
 import { browseFolder, scanFolder } from './core/library/local-folders.mjs'
+import { readUnityTexturePreview } from './core/library/unity-texture-preview.mjs'
 import { blenderPreview, closePreviews } from './core/engines/blender/preview.mjs'
 import { checkedPath, fileInfo, readBoundedText } from './core/files/asset-files.mjs'
 import { dataPaths } from './core/config/data-paths.mjs'
@@ -368,6 +369,14 @@ const server = createServer(async (request, response) => {
         `importScripts('/vendor/rhino3dm/rhino3dm.js');\n(${Rhino3dmWorker.toString()})();\n`)
     } else if (path === '/vendor/rhino3dm/rhino3dm.js' || path === '/vendor/rhino3dm/rhino3dm.wasm') {
       await sendFile(request, response, await safeFile(rhino, path.slice(17)))
+    } else if (/^\/local-texture-previews\/[a-f\d-]{36}\/[a-f\d]{24}$/.test(path)) {
+      const [, , id, fileId] = path.split('/')
+      const folder = availableFolder(id)
+      const preview = folder?.texturePreviews.get(fileId)
+      const image = preview && await readUnityTexturePreview(folder.root, preview)
+      if (!image) return json(response, 404, { error: 'Предпросмотр отсутствует.' })
+      response.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': image.length, 'Cache-Control': 'no-store' })
+      return response.end(request.method === 'HEAD' ? undefined : image)
     } else if (path.startsWith('/local-files/')) {
       const [, , id, ...pieces] = path.split('/')
       const folder = availableFolder(id)

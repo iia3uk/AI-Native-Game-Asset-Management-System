@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { copyFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -10,8 +10,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { locateBundleWorker, runBundleWorker } from '../../core/engines/unity/bundle/run.mjs'
 import { bundleDecoderRevision } from '../../core/engines/unity/bundle/protocol.mjs'
 import { locateUnrealDecoder } from '../../core/engines/unreal/decoder/run.mjs'
-import { testDirectory } from '../server-fixture.mjs'
-import { readTexture } from '../unity-bundle/png.mjs'
+import { startServer, testDirectory } from '../server-fixture.mjs'
+import { readTexture, sampleTexture } from '../unity-bundle/png.mjs'
 
 const cli = fileURLToPath(new URL('../../scripts/asset-viewer.mjs', import.meta.url))
 const fixture = name => new URL('../fixtures/decoder-ci/' + name, import.meta.url)
@@ -97,4 +97,78 @@ test('the independent Unity worker exports native PCM as byte-identical WAV and 
   assert.equal(reply.status, 'failed')
   assert.match(reply.issue, /^unity-bundle-/)
   assert.deepEqual(await readdir(output), [])
+})
+
+test('Unity decodes native 4K RGBA32 and 8K BC1 at original resolution within the staged output budget', async t => {
+  const root = await testDirectory(t)
+  const source = join(root, 'large-textures.bundle')
+  await copyFile(fixture('large-textures.bundle'), source)
+  const original = await readFile(source)
+  const query = queryAt(join(root, 'data'))
+  const inspection = await query('unity-bundle', source, '--inspect')
+  for (const [name, size] of [['Rgba4K', 4096], ['Bc1_8K', 8192]]) {
+    const { width, height, status, textureStorage } = inspection.assets.find(asset => asset.name === name)
+    assert.deepEqual([width, height, status, textureStorage], [size, size, 'available', 'bundle-member'])
+  }
+  const result = await query('unity-bundle', source)
+  assert.equal(result.converted, 2)
+  const manifest = JSON.parse(await readFile(join(result.output, 'manifest.json'), 'utf8'))
+  const rgba = await sampleTexture(manifest, result.output, 'Rgba4K', [[0, 0], [4095, 0], [0, 4095], [4095, 4095]])
+  assert.deepEqual(rgba.pixels, [[0, 255, 0, 170], [0, 0, 0, 170], [255, 255, 0, 85], [255, 0, 0, 85]])
+  assert.deepEqual([rgba.entry.textureEncoding, rgba.entry.textureColorSpace], ['rgba32', 'linear'])
+  assert.ok(rgba.chunkCount > 1)
+  const bc1 = await sampleTexture(manifest, result.output, 'Bc1_8K', [[0, 0], [8191, 0], [0, 8191], [8191, 8191]])
+  assert.deepEqual(bc1.pixels, [[0, 255, 0, 255], [0, 0, 0, 255], [255, 255, 0, 255], [255, 0, 0, 255]])
+  assert.deepEqual([bc1.entry.textureEncoding, bc1.entry.textureColorSpace], ['dxt1', 'srgb'])
+  const indexed = await query('search', 'Bc1_8K', '--library', result.library.id)
+  assert.deepEqual(indexed.assets.map(asset => asset.ext), ['png'])
+  assert.deepEqual(bc1.entry.previewDimensions, { width: 1024, height: 1024 })
+  assert.equal((await query('unity-bundle', source)).reused, true)
+  assert.deepEqual(await readFile(source), original)
+
+  const { job } = await query('package-import', source)
+  assert.equal(job.status, 'completed')
+  const destination = join(root, 'export')
+  await mkdir(destination)
+  const args = ['package-export', job.id, destination, '--asset', String(manifest.assets.indexOf(bc1.entry))]
+  const { key } = await query(...args)
+  const exported = await query(...args, '--plan-key', key)
+  const copied = await readFile(join(exported.directory, bc1.entry.artifact.path))
+  assert.equal(sha256(copied), bc1.entry.artifact.sha256)
+  assert.equal(sha256(await readFile(join(exported.directory, bc1.entry.preview))), bc1.entry.previewHash)
+
+  const server = await startServer(root)
+  try {
+    const opened = await server.post('/api/index/assets/' + indexed.assets[0].id + '/open', {})
+    assert.equal(opened.status, 200)
+    const { folder, fileId } = await opened.json()
+    const file = folder.resources.find(resource => resource.id === fileId)
+    assert.deepEqual(file.previewDimensions, { width: 1024, height: 1024 })
+    assert.equal(folder.resources.filter(resource => resource.kind === 'image').length, 2)
+    const preview = await server.request(file.preview)
+    assert.equal(preview.headers.get('content-type'), 'image/png')
+    const png = Buffer.from(await preview.arrayBuffer())
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1024, 1024])
+    assert.equal(sha256(png), bc1.entry.previewHash)
+    const response = await server.request(file.url, { headers: { Range: 'bytes=0-32' } })
+    const prefix = Buffer.from(await response.arrayBuffer())
+    assert.equal(response.status, 206)
+    assert.deepEqual([prefix.readUInt32BE(16), prefix.readUInt32BE(20)], [8192, 8192])
+    assert.equal((await server.request(file.preview.replace(fileId, '0'.repeat(24)))).status, 404)
+    await writeFile(join(result.output, bc1.entry.preview), 'changed')
+    assert.equal((await server.request(file.preview)).status, 404)
+  } finally { await server.close() }
+
+  const workspace = join(root, 'constrained')
+  await mkdir(join(workspace, 'output'), { recursive: true })
+  await copyFile(source, join(workspace, 'input.bundle'))
+  await writeFile(join(workspace, 'request.json'), JSON.stringify({ protocol: 1, inspectOnly: false, outputLimit: 128 * 1024 ** 2 }))
+  const reply = await runBundleWorker(await locateBundleWorker(), workspace)
+  const small = reply.assets.find(asset => asset.name === 'Rgba4K')
+  const large = reply.assets.find(asset => asset.name === 'Bc1_8K')
+  assert.equal(small.status, 'decoded')
+  assert.deepEqual([large.status, large.issue, large.output], ['unsupported', 'unity-bundle-output-limit', null])
+  const staged = small.output + '.rgba'
+  assert.deepEqual(await readdir(join(workspace, 'output')), [staged])
+  assert.equal((await stat(join(workspace, 'output', staged))).size, 64 * 1024 ** 2)
 })

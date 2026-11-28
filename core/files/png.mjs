@@ -9,7 +9,7 @@ export function pngChunk(type, data) {
   return result
 }
 
-export function encodePngScanlines(width, height, pixels, { alpha = false, linear = false, srgb = false } = {}) {
+export function pngHeader(width, height, { alpha = false, linear = false, srgb = false } = {}) {
   const header = Buffer.alloc(13)
   header.writeUInt32BE(width)
   header.writeUInt32BE(height, 4)
@@ -20,6 +20,9 @@ export function encodePngScanlines(width, height, pixels, { alpha = false, linea
     value.writeUInt32BE(100_000)
     gamma.push(pngChunk('gAMA', value))
   } else if (srgb) gamma.push(pngChunk('sRGB', Buffer.from([0])))
-  return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), pngChunk('IHDR', header), ...gamma,
-    pngChunk('IDAT', deflateSync(pixels)), pngChunk('IEND', Buffer.alloc(0))])
+  return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), pngChunk('IHDR', header), ...gamma])
+}
+
+export function encodePngScanlines(width, height, pixels, options) {
+  return Buffer.concat([pngHeader(width, height, options), pngChunk('IDAT', deflateSync(pixels)), pngChunk('IEND', Buffer.alloc(0))])
 }

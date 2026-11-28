@@ -4,5 +4,8 @@ Unity 6000.3.10f1 generated these bundles from the synthetic geometry, textures 
 
 - `geometry.bundle` SHA-256 `3b0d123c184530562f4ab27d4db4381ede329e9c06caefefa2c0c042aec67a57`
 - `audio.bundle` SHA-256 `905d79196455f5362a2f24fbdff424b575bffea67db8c93e533476697ce2f234`
+- `large-textures.bundle` SHA-256 `548c6f3d311cae2514b2212a316370f49d6be8e08ff904fe786af0b697353189`
+
+Run `buildLargeTextureFixture` with the same Editor to regenerate the small LZ4-compressed bundle containing synthetic streamed 4096 × 4096 linear RGBA32 and 8192 × 8192 sRGB BC1 textures. The authored quadrant colors and alpha values support orientation and channel checks.
 
 These are engine-generated test outputs. The CI job decodes them without starting Unity. The optional native Editor test still generates fresh inputs.

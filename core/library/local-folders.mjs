@@ -6,6 +6,7 @@ import { blenderModels, browserAudio, browserImages, browserModels, formatOrder,
 import { connectUnityMaterials } from '../materials/unity/folder-bindings.mjs'
 import { discoverAssets, folderPath, pathKey } from '../files/asset-files.mjs'
 import { groupLocalPackages } from './unreal-packages/catalog.mjs'
+import { attachUnityTexturePreviews } from './unity-texture-preview.mjs'
 
 const hash = value => createHash('sha256').update(value).digest('hex').slice(0, 24)
 const sortByPath = (a, b) => a.path.localeCompare(b.path, 'ru', { numeric: true })
@@ -40,6 +41,7 @@ export async function scanFolder(path, { canonical = false } = {}) {
 
   const groups = await groupLocalPackages(root, files)
   const unityMaterials = await connectUnityMaterials(root, [...files.values()])
+  const texturePreviews = await attachUnityTexturePreviews(root, id, files)
   const packs = new Map()
   for (const [folder, { files: contents, title }] of groups) {
     const models = contents.filter(file => file.kind === 'model').sort((a, b) =>
@@ -66,6 +68,6 @@ export async function scanFolder(path, { canonical = false } = {}) {
   const summaries = [...packs.values()].map(item => item.summary).sort((a, b) =>
     Number(Boolean(b.directModels)) - Number(Boolean(a.directModels)) ||
     Number(Boolean(b.models)) - Number(Boolean(a.models)) || a.title.localeCompare(b.title, 'ru', { numeric: true }))
-  return { id, key, root, files, fileIds, packs, unityMaterials, previews: new Map(),
+  return { id, key, root, files, fileIds, packs, unityMaterials, texturePreviews, previews: new Map(),
     info: { id, key, root, packs: summaries, files: files.size, resources: [...files.values()] } }
 }

@@ -51,7 +51,9 @@ const packageIssues = {
   'unity-bundle-skin-weight-value': 'Вес вершины скелета Unity повреждён',
   'unity-bundle-skin-joint': 'Индекс кости вне диапазона или повторяется у одной вершины',
   'unity-bundle-texture-format': 'Кодек текстуры Unity не поддерживается',
-  'unity-bundle-texture-shape': 'Поддерживаются одиночные двумерные текстуры до 2048 × 2048',
+  'unity-bundle-texture-shape': 'Поддерживаются одиночные двумерные текстуры',
+  'unity-bundle-texture-dimensions': 'Превышен предел размера текстуры или атласа спрайтов',
+  'unity-bundle-output-limit': 'Для извлечения в полном разрешении недостаточно бюджета задачи',
   'unity-bundle-texture-size': 'Данных текстуры недостаточно',
   'unity-bundle-texture-bc7-mode': 'Некорректный блок текстуры BC7',
   'unity-bundle-texture-stream-path': 'Текстура ссылается на недопустимый источник данных',
@@ -332,8 +334,9 @@ export function assetLabel(asset) {
   const skin = asset.skin && `Костей ${asset.skin.joints}, влияний до ${asset.skin.maxInfluences}`
   const clips = asset.clips?.length && 'Клипов ' + asset.clips.length
   const animation = asset.animation && `Кривых ${asset.animation.tracks}, ключей ${asset.animation.keys}`
+  const texture = !sprite && asset.textureEncoding && asset.width > 0 && asset.height > 0 && `${asset.width} × ${asset.height}`
   return asset.sourcePath ?? asset.path ?? [asset.name, sprite, audio, material, skin, clips, animation, asset.textureEncoding?.toUpperCase(),
-    asset.textureStorage === 'companion' && 'Внешние данные',
+    texture, asset.textureStorage === 'companion' && 'Внешние данные',
     [asset.member, asset.pathId].filter(Boolean).join(' #')].filter(Boolean).join(' · ')
 }
 

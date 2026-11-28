@@ -14,6 +14,12 @@ internal static class BlockCompression
     public static byte[] Decode(ReadOnlySpan<byte> source, int width, int height, bool hasAlphaBlock)
     {
         var pixels = new byte[width * height * 4];
+        Decode(source, pixels, width, height, hasAlphaBlock);
+        return pixels;
+    }
+
+    public static void Decode(ReadOnlySpan<byte> source, Span<byte> pixels, int width, int height, bool hasAlphaBlock)
+    {
         Span<byte> colors = stackalloc byte[16];
         Span<byte> alpha = stackalloc byte[8];
         var blockSize = hasAlphaBlock ? 16 : 8;
@@ -36,14 +42,13 @@ internal static class BlockCompression
                         var texel = row * Side + column;
                         var index = (int)((colorIndices >> (texel * 2)) & 3);
                         var at = ((y + row) * width + x + column) * 4;
-                        var pixel = pixels.AsSpan(at, 4);
+                        var pixel = pixels.Slice(at, 4);
                         colors.Slice(index * 4, 4).CopyTo(pixel);
                         if (hasAlphaBlock) pixel[3] = alpha[(int)((alphaIndices >> (texel * 3)) & 7)];
                     }
                 }
             }
         }
-        return pixels;
     }
 
     private static void ColorPalette(ReadOnlySpan<byte> block, Span<byte> colors, bool fourColors)
@@ -84,6 +89,12 @@ internal static class BlockCompression
     public static byte[] DecodeChannels(ReadOnlySpan<byte> source, int width, int height, bool twoChannels, bool normalMap)
     {
         var pixels = new byte[width * height * 4];
+        DecodeChannels(source, pixels, width, height, twoChannels, normalMap);
+        return pixels;
+    }
+
+    public static void DecodeChannels(ReadOnlySpan<byte> source, Span<byte> pixels, int width, int height, bool twoChannels, bool normalMap)
+    {
         Span<byte> red = stackalloc byte[8];
         Span<byte> green = stackalloc byte[8];
         var blockSize = twoChannels ? 16 : 8;
@@ -112,7 +123,6 @@ internal static class BlockCompression
                 }
             }
         }
-        return pixels;
     }
 
     private static byte ReconstructZ(byte red, byte green)

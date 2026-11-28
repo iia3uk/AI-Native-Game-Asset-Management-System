@@ -11,6 +11,7 @@ import { saveBundleMesh } from '../../../conversion/unity/bundle-mesh.mjs'
 import { saveBundleTexture } from '../../../conversion/unity/bundle-texture.mjs'
 import { bundleObjectKey, saveBundleMaterial } from '../../../conversion/unity/materials/bundle-material.mjs'
 import { locateBatchBlender } from '../../../engines/blender/batch.mjs'
+import { maximumBundleOutput } from '../../../engines/unity/bundle/budget.mjs'
 import { bundleDecoderRevision, bundleResult } from '../../../engines/unity/bundle/protocol.mjs'
 import { assetsToolsVersion, locateBundleWorker, runBundleWorker, stageBundle } from '../../../engines/unity/bundle/run.mjs'
 import { packageWorkspaceRoot } from '../../workspace.mjs'
@@ -19,7 +20,7 @@ import { bundleDependencies } from './dependencies.mjs'
 import { bundleFingerprint } from './fingerprint.mjs'
 import { readBundleSource, selectBundlePath } from './source.mjs'
 
-async function saveOutputs(workspace, source, fingerprint, recipe, report, { method, withFbx, blender, signal, onProgress }) {
+async function saveOutputs(workspace, source, fingerprint, recipe, report, { method, withFbx, blender, signal, onProgress, outputLimit }) {
   const output = join(workspace, 'publish')
   const results = join(workspace, 'output')
   await mkdir(output)
@@ -58,7 +59,7 @@ async function saveOutputs(workspace, source, fingerprint, recipe, report, { met
   const summary = { status: converted ? 'completed' : 'no-compatible-inputs', method,
     converterVersion: assetsToolsVersion, format: report.format, unityVersion: report.unityVersion,
     decoderRevision: report.decoderRevision,
-    total: assets.length, converted, skipped: assets.length - converted, counts }
+    total: assets.length, converted, skipped: assets.length - converted, counts, outputLimit }
   const documents = {
     manifest: { version: bundleVersion, recipe, source: { name: source.name, size: source.file.info.size, ...fingerprint, license: null },
       method: summary.method, converterVersion: assetsToolsVersion, decoderRevision: report.decoderRevision, assets },
@@ -67,7 +68,9 @@ async function saveOutputs(workspace, source, fingerprint, recipe, report, { met
   }
   await Promise.all(Object.entries(documents).map(([name, payload]) =>
     writeFile(join(output, name + '.json'), JSON.stringify(payload, null, 2) + '\n', { signal, flag: 'wx' })))
-  const cacheable = assets.every(asset => asset.status !== 'failed' && !asset.exports?.some(item => item.status === 'failed'))
+  const constrained = outputLimit < maximumBundleOutput && assets.some(asset => asset.issue === 'unity-bundle-output-limit')
+  const cacheable = !constrained && assets.every(asset => asset.status !== 'failed' && !asset.previewIssue &&
+    !asset.exports?.some(item => item.status === 'failed'))
   return { summary, output, cacheable }
 }
 
@@ -78,8 +81,8 @@ export async function processUnityBundle(selected, { directory, inspectOnly = fa
   const root = inspectOnly ? await realpath(tmpdir()) : await packageWorkspaceRoot(directory, 'unity-bundle-v' + bundleVersion)
   const workspace = await mkdtemp(join(root, inspectOnly ? 'asset-viewer-bundle-' : '.stage-'))
   try {
-    const stageError = await stageBundle(source, workspace, inspectOnly, signal)
-    if (stageError) return { status: 'failed', issue: stageError }
+    const { outputLimit, issue } = await stageBundle(source, workspace, inspectOnly, signal)
+    if (issue) return { status: 'failed', issue }
     const fingerprint = await bundleFingerprint(workspace, source, signal)
     const hash = fingerprint.sha256
     if (expectedHash && expectedHash !== hash) return { status: 'failed', issue: 'unity-bundle-source-changed' }
@@ -100,14 +103,14 @@ export async function processUnityBundle(selected, { directory, inspectOnly = fa
     if (decoded?.status === 'completed' && decoded.decoderRevision !== bundleDecoderRevision) {
       return { status: 'failed', issue: 'unity-bundle-worker-revision' }
     }
-    const report = bundleResult(decoded, inspectOnly, serialized, serialized ? 0 : source.resources.length)
+    const report = bundleResult(decoded, inspectOnly, serialized, serialized ? 0 : source.resources.length, outputLimit)
     if (!report) return { status: 'failed', issue: 'unity-bundle-worker-protocol' }
     if (report.status !== 'completed') return report
     if (inspectOnly) return { ...report, hash, ...(fingerprint.resources && { resources: fingerprint.resources }),
       total: report.assets.length, assets: report.assets.slice(0, 500) }
     onProgress?.(50)
     const { summary, output, cacheable } = await saveOutputs(workspace, source, fingerprint, recipe, report,
-      { method, withFbx, blender, signal, onProgress })
+      { method, withFbx, blender, signal, onProgress, outputLimit })
     const destination = join(root, cacheable ? hash + '-' + recipe : randomUUID())
     signal?.throwIfAborted()
     try {

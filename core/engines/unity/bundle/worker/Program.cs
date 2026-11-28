@@ -8,7 +8,7 @@ namespace AssetViewer.UnityBundle;
 
 internal static class Program
 {
-    public const int DecoderRevision = 13;
+    public const int DecoderRevision = 14;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { MaxDepth = 10 };
 
     public static int Main(string[] args)
@@ -24,7 +24,7 @@ internal static class Program
             using var stream = File.OpenRead("request.json");
             if (stream.Length > 4096) throw new BundleException("unity-bundle-request");
             var request = JsonSerializer.Deserialize<Request>(stream, Json);
-            if (request is not { Protocol: 1, OutputLimit: >= 0 and <= 128L << 20, BundleDependencies: >= 0 and <= 8 } ||
+            if (request is not { Protocol: 1, OutputLimit: >= 0 and <= 384L << 20, BundleDependencies: >= 0 and <= 8 } ||
                 (request.Serialized && request.BundleDependencies != 0))
                 throw new BundleException("unity-bundle-request");
             Write(request.Serialized
@@ -63,7 +63,8 @@ internal sealed record Product(string Name, string Format, byte[] Bytes,
     int? Width = null, int? Height = null, int? Vertices = null, int? Triangles = null,
     string? TextureEncoding = null, string? TextureStorage = null, SpriteSource? Sprite = null, AudioSource? Audio = null,
     string? TextureColorSpace = null, TextureSampling? Sampler = null, SkinSummary? Skin = null,
-    AnimationSummary? Animation = null, ClipReference[]? Clips = null, int UnboundClips = 0);
+    AnimationSummary? Animation = null, ClipReference[]? Clips = null, int UnboundClips = 0, StreamedProduct? Streamed = null);
+internal sealed record StreamedProduct(int Bytes, Action<Stream> Write);
 internal sealed record AnimationSummary(float Duration, int Tracks, int Keys, string Layout);
 internal sealed record ClipReference(string Member, string PathId);
 internal sealed record TextureSampling(int Filter, int WrapU, int WrapV, int Anisotropy, bool Mipmaps);

@@ -193,6 +193,7 @@ void launchSmoke().then(async ({ window, origin }) => {
   await verifyUnrealLoose(webContents, waitFor, join(process.env.ASSET_VIEWER_DATA_DIR, 'unreal-loose-fixture'))
   await verifyPackageCleanup(webContents, waitFor)
   const bundle = process.env.ASSET_VIEWER_SMOKE_BUNDLE
+  const largeTexture = process.env.ASSET_VIEWER_SMOKE_LARGE_TEXTURE
   const bundleMaterials = process.env.ASSET_VIEWER_SMOKE_BUNDLE_MATERIALS
   const linkedBundles = process.env.ASSET_VIEWER_SMOKE_BUNDLE_LINKED
   const bundlePbr = process.env.ASSET_VIEWER_SMOKE_BUNDLE_PBR
@@ -207,6 +208,15 @@ void launchSmoke().then(async ({ window, origin }) => {
   const watchPlayer = process.env.ASSET_VIEWER_SMOKE_WATCH_PLAYER
   await verifyPackageWatch(webContents, waitFor, fixtures, { bundle, player: watchPlayer, pak, ioStore })
   if (bundle) await verifyUnityBundle(webContents, waitFor, bundle)
+  if (largeTexture) {
+    await verifyUnityBundle(webContents, waitFor, largeTexture, { largeTexture: true })
+    if (screenshot) {
+      webContents.invalidate()
+      await webContents.executeJavaScript('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
+      await writeFile(screenshot, (await webContents.capturePage(undefined, { stayHidden: true })).toPNG())
+    }
+    console.log('UnityFS 8K export was indexed and opened as a separate 1K image in the renderer.')
+  }
   if (bundleMaterials) await verifyUnityBundle(webContents, waitFor, bundleMaterials, { materials: true })
   if (linkedBundles) await verifyUnityBundle(webContents, waitFor, linkedBundles, { linked: true })
   if (bundlePbr) await verifyUnityBundle(webContents, waitFor, bundlePbr, { pbr: true })

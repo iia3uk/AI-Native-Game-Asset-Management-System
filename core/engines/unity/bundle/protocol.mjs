@@ -2,12 +2,13 @@ import { isSerializedVersion } from '../serialized/header.mjs'
 import { materialSource, meshMaterialSlots } from './material-protocol.mjs'
 import { bundleMemberPattern } from './member.mjs'
 import { animationReferences, animationSummary } from './animation-protocol.mjs'
+import { maximumBundleOutput } from './budget.mjs'
 
 const issuePattern = /^unity-bundle-[a-z0-9-]{1,64}$/
 const versionPattern = /^\d{1,4}\.\d{1,3}\.\d{1,4}[abfp]\d{1,4}$/
 const pathIdPattern = /^-?\d{1,19}$/
-export const bundleDecoderRevision = 13
-const pixelDimension = value => Number.isInteger(value) && value >= 1 && value <= 2048
+export const bundleDecoderRevision = 14
+const pixelDimension = (value, maximum = 2048) => Number.isInteger(value) && value >= 1 && value <= maximum
 const validCount = (value, max) => Number.isSafeInteger(value) && value > 0 && value <= max
 const cropCoordinate = (value, length, limit = 2048) => Number.isInteger(value) && value >= 0 && value + length <= limit
 const uint = (value, maximum) => Number.isInteger(value) && value >= 0 && value <= maximum
@@ -30,7 +31,7 @@ function spriteSource(sprite, width, height) {
   return { texturePathId, x, y, packed: { atlasPathId, width: cropWidth, height: cropHeight, offsetX, offsetY, rotation } }
 }
 
-export function bundleResult(report, inspectOnly, serialized = false, dependencyCount = 0) {
+export function bundleResult(report, inspectOnly, serialized = false, dependencyCount = 0, outputLimit = maximumBundleOutput) {
   if (report?.protocol !== 1) return null
   if (report.status === 'failed') return typeof report.issue === 'string' && issuePattern.test(report.issue)
     ? { status: 'failed', issue: report.issue } : null
@@ -42,6 +43,7 @@ export function bundleResult(report, inspectOnly, serialized = false, dependency
   const members = new Map()
   const assets = []
   let materialBudget = 8192
+  let decodedBytes = 0
   for (const [index, asset] of report.assets.entries()) {
     if (!asset || typeof asset.member !== 'string' || !bundleMemberPattern.test(asset.member) ||
         (serialized && asset.member !== 'input.assets') ||
@@ -75,7 +77,9 @@ export function bundleResult(report, inspectOnly, serialized = false, dependency
       continue
     }
     let format, metrics, size
-    if ([28, 213].includes(classId) && asset.format === 'rgba' && pixelDimension(width) && pixelDimension(height) &&
+    const maxDimension = classId === 28 ? 8192 : 2048
+    if ([28, 213].includes(classId) && asset.format === 'rgba' && pixelDimension(width, maxDimension) &&
+        pixelDimension(height, maxDimension) &&
         ['rgba32', 'dxt1', 'dxt5', 'bc4', 'bc5', 'bc7'].includes(textureEncoding) &&
         (textureStorage === 'inline' || textureStorage === (serialized ? 'companion' : 'bundle-member'))) {
       format = 'rgba'
@@ -131,6 +135,7 @@ export function bundleResult(report, inspectOnly, serialized = false, dependency
       if (size > 32 * 1024 ** 2 || (!inspectOnly && asset.bytes !== size)) return null
     } else return null
     if (output !== (inspectOnly ? null : index)) return null
+    if (!inspectOnly && (decodedBytes += size) > outputLimit) return null
     const product = inspectOnly ? {} : { file: output + '.' + format, size }
     assets.push({ ...row, name, ...metrics, ...product, format: format === 'rgba' ? 'png' : format })
   }

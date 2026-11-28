@@ -6,14 +6,11 @@ internal abstract class SerializedResources
 {
     public virtual string TextureStorage => "bundle-member";
 
-    public byte[] ReadTexture(string owner, ResourceReference source, int length, bool inspectOnly)
+    public ResourceSlice ResolveTexture(string owner, ResourceReference source, int length)
     {
         var resource = Resolve(owner, source.Path, source.Offset, source.Size, ".resS", "texture-stream");
         if (source.Size < (ulong)length) throw new BundleException("unity-bundle-texture-stream-range");
-        if (inspectOnly) return [];
-        var data = new byte[length];
-        resource.Read(0, data);
-        return data;
+        return resource;
     }
 
     public ResourceSlice ResolveAudio(string owner, ResourceReference source) =>
