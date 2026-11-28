@@ -8,7 +8,7 @@ function statusMessage(run) {
   if (run.phase === 'failed') return run.error
   if (run.phase === 'done') return cleanupMessage(run.cleanup)
   if (run.phase === 'cleanup') return 'Проверка исходников и результатов импорта…'
-  if (run.phase === 'reviewing') return 'Очистка была прервана. Проверьте оставшиеся исходники.'
+  if (run.phase === 'reviewing') return 'Обработка завершена. Исходники можно оставить или проверить для очистки.'
   if (run.step === 'discover') return 'Анализ выбранной папки…'
   const action = run.status === 'pausing' ? 'Приостановка обработки папки' :
     run.status === 'paused' ? 'Обработка папки на паузе' :
@@ -23,19 +23,16 @@ export function mountFolderProcessing({ get, bridge, json, post, importOptions, 
   const source = get('process-source')
   const destination = get('process-destination')
   const shared = get('process-shared')
-  const compact = get('process-compact')
   const sourcePick = get('process-source-pick')
   const destinationPick = get('process-destination-pick')
   const process = get('process-cleanup')
   const quick = get('process-folder-quick')
   const quickOptions = get('process-quick-options')
-  const restore = get('restore-confirmation')
   const review = get('review-folder-cleanup')
   const leave = get('leave-folder-cleanup')
   const status = get('cleanup-status')
   const output = get('process-output')
-  const controls = [source, destination, sourcePick, destinationPick, process, restore]
-  const destinationOptions = [shared, compact]
+  const controls = [source, destination, sourcePick, destinationPick, process]
   const setStatus = message => { status.textContent = message }
   let run
   let polling = false
@@ -51,7 +48,7 @@ export function mountFolderProcessing({ get, bridge, json, post, importOptions, 
     quick.disabled = submitting
     quick.textContent = active ? 'Ход импорта UE / Unity' : 'Импорт UE / Unity…'
     for (const control of controls) control.disabled = active || submitting
-    for (const option of destinationOptions) option.disabled = active || submitting || !destination.value.trim()
+    shared.disabled = active || submitting || !destination.value.trim()
   }
 
   function display(next) {
@@ -59,7 +56,6 @@ export function mountFolderProcessing({ get, bridge, json, post, importOptions, 
       source.value = next.source
       destination.value = next.destination ?? ''
       shared.checked = next.shared
-      compact.checked = next.compact
     }
     if (isActive(next)) section.open = true
     updateControls(next)
@@ -162,7 +158,6 @@ export function mountFolderProcessing({ get, bridge, json, post, importOptions, 
       source.value = path
       destination.value = run?.shared ? run.destination : ''
       shared.checked = Boolean(destination.value)
-      compact.checked = shared.checked && run.compact
       quickOptions.hidden = false
       output.textContent = ''
       setStatus('')
@@ -193,7 +188,7 @@ export function mountFolderProcessing({ get, bridge, json, post, importOptions, 
           : importOptions('unitypackage')
         const unrealVersion = quickSetup ? undefined : importOptions('unreal-content').editorVersion
         const target = destination.value.trim()
-        const response = await json(route, post({ path, destination: target, compact: Boolean(target && compact.checked),
+        const response = await json(route, post({ path, destination: target,
           shared: Boolean(target && shared.checked),
           mode, formats, unityVersion, unrealVersion }))
         started = response.run
@@ -217,11 +212,5 @@ export function mountFolderProcessing({ get, bridge, json, post, importOptions, 
       void poll()
     })
   }
-  restore.addEventListener('click', () => void runLocked(async () => {
-    try {
-      const enabled = await bridge.restoreCleanupConfirmation()
-      setStatus(enabled ? 'Подтверждения Unity и Unreal включены.' : 'Не удалось включить подтверждения.')
-    } catch (error) { setStatus(error.message) }
-  }))
   void poll()
 }

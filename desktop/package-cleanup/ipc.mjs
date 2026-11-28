@@ -2,15 +2,15 @@ import { realpath } from 'node:fs/promises'
 import { DatabaseSync } from 'node:sqlite'
 import { dialog, ipcMain, shell } from 'electron'
 import { pathKey } from '../../core/files/asset-files.mjs'
-import { planPackageCleanup, trashPackageSources } from '../../core/packages/cleanup/plan.mjs'
-import { retireNativeCopies } from '../../core/packages/cleanup/retired.mjs'
+import { planPackageCleanup } from '../../core/packages/cleanup/plan.mjs'
+import { recoverCleanupOperations, runCleanupOperation } from '../../core/packages/cleanup/journal.mjs'
 import { exportPackageResult } from '../../core/packages/export/publish.mjs'
 import { FolderRuns } from '../../core/packages/folder-processing/state.mjs'
 import { readPackageResult } from '../../core/packages/manifest-page.mjs'
 import { PackageStorage } from '../../core/packages/storage/registry.mjs'
 import { sameStorageDirectory } from '../../core/packages/storage/shared.mjs'
 import { ProcessingJobs } from '../../core/processing/processing-jobs.mjs'
-import { cleanupPreferences, saveCleanupPreferences } from './preferences.mjs'
+import { migrateCleanupPreferences } from './preferences.mjs'
 
 const validId = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i
 const engines = { unity: 'Unity', unreal: 'Unreal' }
@@ -30,12 +30,9 @@ async function confirmRemoval(window, plan) {
     message: 'Перенести обработанные исходники в корзину?',
     detail: [
       items.join('\n'), plan.files.length + ' файл(ов) · ' + size + ' МиБ',
-      'Исходники могут содержать данные, которых нет в экспорте, и использоваться в проекте. В корзине их можно восстановить.',
-      ...(plan.compact ? ['После переноса оригиналов Asset Viewer удалит их проверенные служебные копии. Готовые файлы останутся доступны в библиотеке.'] : []),
+      'Проверенная нативная копия останется в библиотеке. Доступность файлов в системной корзине зависит от Windows.',
     ].join('\n\n'),
     buttons: ['Оставить файлы', 'Перенести в корзину'], defaultId: 0, cancelId: 0, noLink: true,
-    checkboxLabel: 'Больше не спрашивать для ' + engines[plan.engine],
-    checkboxChecked: false,
   })
 }
 
@@ -43,6 +40,7 @@ export function bindPackageCleanup({ window, origin, paths, preferencesDirectory
   const trusted = event => event.sender === window.webContents &&
     event.senderFrame === window.webContents.mainFrame && event.senderFrame?.url.startsWith(origin + '/')
   let busy = false
+  let recovered = false
   const protectedRoots = [paths.data, paths.cache, paths.config]
   ipcMain.handle('asset-viewer:cleanup-source', async (event, requested) => {
     const ids = Array.isArray(requested) ? requested : [requested]
@@ -51,15 +49,14 @@ export function bindPackageCleanup({ window, origin, paths, preferencesDirectory
     }
     if (busy) return { status: 'busy' }
     return locked(async () => {
-      const db = new DatabaseSync(paths.database, { readOnly: true })
-      let records
-      let sharedRoots
+      const db = new DatabaseSync(paths.database)
       try {
         db.exec('PRAGMA busy_timeout=4000')
-        records = completedJobs(new ProcessingJobs(db), [...new Set(ids)])
-        sharedRoots = new PackageStorage(db).paths()
+        const records = completedJobs(new ProcessingJobs(db), [...new Set(ids)])
+        return await performCleanup(db, records, AbortSignal.timeout(10 * 60_000), {
+          sharedRoots: new PackageStorage(db).paths(),
+        })
       } finally { db.close() }
-      return performCleanup(records, AbortSignal.timeout(10 * 60_000), { sharedRoots })
     })
   })
 
@@ -76,6 +73,7 @@ export function bindPackageCleanup({ window, origin, paths, preferencesDirectory
         if (action === 'leave') return { status: store.dismissCleanup(id) ? 'cancelled' : 'unavailable' }
         const run = store.claimCleanup(id, action === 'review')
         if (!run) return { status: 'unavailable' }
+        if (action === 'offer') return { status: 'requires-review' }
         const jobs = new ProcessingJobs(db)
         const signal = AbortSignal.timeout(10 * 60_000)
         const items = new Map(run.items.filter(item => item.complete).map(item => [item.jobId, item]))
@@ -91,9 +89,8 @@ export function bindPackageCleanup({ window, origin, paths, preferencesDirectory
         for (const record of records) {
           if (!run.destination || await verifyPublished(record)) verified.push(record)
         }
-        const compact = run.destination && run.options?.compact === true ? verifyPublished : null
-        const result = await performCleanup(verified, signal, {
-          requireConfirmation: action === 'review', compact, jobs, sharedRoots: new PackageStorage(db).paths(),
+        const result = await performCleanup(db, verified, signal, {
+          sharedRoots: new PackageStorage(db).paths(), beforeTrash: run.destination ? verifyPublished : null,
         })
         if (skippedExports.size) result.skippedExports = skippedExports.size
         store.save({ ...run, cleanup: result }, 'done')
@@ -124,66 +121,56 @@ export function bindPackageCleanup({ window, origin, paths, preferencesDirectory
     }
   }
 
-  async function performCleanup(records, signal, { requireConfirmation, compact, jobs, sharedRoots = [] } = {}) {
-    const store = await realpath(preferencesDirectory)
+  async function performCleanup(db, records, signal, { sharedRoots = [], beforeTrash } = {}) {
+    if (!recovered) {
+      recoverCleanupOperations(db)
+      recovered = true
+    }
+    // Settings from previous releases have no authority over a removal.
+    await realpath(preferencesDirectory).then(migrateCleanupPreferences).catch(error =>
+      console.error('Cleanup preference migration:', error.code ?? error.name))
     const groups = { unity: new Map(), unreal: new Map() }
     const importsByOutput = new Map()
+    const ineligible = {}
     for (const record of records) {
       const { job, source } = record
       const plan = await planPackageCleanup({ imports: paths.imports, protectedRoots: [...protectedRoots, ...sharedRoots], job, source, signal })
       if (!plan) continue
-      if (compact) importsByOutput.set(plan.output, { ...record, storageRoot: plan.storageRoot })
+      if (!plan.files.length) {
+        ineligible[plan.eligibility] = (ineligible[plan.eligibility] ?? 0) + 1
+        continue
+      }
+      importsByOutput.set(plan.output, record)
       for (const file of plan.files) groups[plan.engine].set(pathKey(file.original.path), file)
     }
-    const preferences = await cleanupPreferences(store)
-    const result = { status: 'empty', moved: 0, skipped: 0, bytes: 0, preferenceSaved: true }
-    let changedPreferences = false
+    const result = { status: 'empty', moved: 0, skipped: 0, bytes: 0, ineligible, operations: [] }
     for (const [engine, group] of Object.entries(groups)) {
       if (!group.size) continue
-      let files = [...group.values()]
-      let optOut = false
-      if (requireConfirmation || !preferences[engine]) {
-        const answer = await confirmRemoval(window, { engine, files,
-          compact: compact && files.some(file => file.nativeCopy),
-          bytes: files.reduce((sum, file) => sum + file.original.info.size, 0) })
-        if (answer.response !== 1) {
-          if (result.status === 'empty') result.status = 'cancelled'
-          continue
-        }
-        optOut = answer.checkboxChecked === true
-      }
-      if (compact) {
-        const rejected = new Set()
-        for (const output of new Set(files.filter(file => file.nativeCopy).map(file => file.output))) {
-          if (!await compact(importsByOutput.get(output))) rejected.add(output)
-        }
-        files = files.filter(file => !file.nativeCopy || !rejected.has(file.output))
-        if (!files.length) continue
-      }
-      const movedCopies = []
-      const moved = await trashPackageSources({ files }, async path => {
-        await shell.trashItem(path)
-        if (compact) movedCopies.push(group.get(pathKey(path)))
-      }, signal)
-      result.status = 'completed'
+      const files = [...group.values()]
+      const moved = await runCleanupOperation(db, { engine, files }, {
+        async confirm() {
+          const answer = await confirmRemoval(window, { engine, files,
+            bytes: files.reduce((sum, file) => sum + file.original.info.size, 0) })
+          return answer.response === 1
+        },
+        recheck: beforeTrash && (async files => {
+          const rejected = new Set()
+          for (const output of new Set(files.map(file => file.output))) {
+            if (!await beforeTrash(importsByOutput.get(output))) rejected.add(output)
+          }
+          return files.filter(file => !rejected.has(file.output))
+        }),
+        trash: path => shell.trashItem(path), signal,
+      })
       result.moved += moved.moved
       result.skipped += moved.skipped
       result.bytes += moved.bytes
-      if (moved.moved && optOut) preferences[engine] = changedPreferences = true
-      for (const [root, copies] of Map.groupBy(movedCopies, file => importsByOutput.get(file.output).storageRoot)) {
-        const retirement = await retireNativeCopies(root, copies, signal)
-        for (const [key, value] of Object.entries(retirement)) result[key] = (result[key] ?? 0) + value
-        if (retirement.retired) {
-          for (const output of new Set(copies.filter(file => file.nativeCopy).map(file => file.output))) {
-            const libraryId = importsByOutput.get(output)?.job.libraryId
-            if (libraryId) jobs.enqueue(libraryId)
-          }
-        }
-      }
-    }
-    if (changedPreferences) {
-      result.preferenceSaved = await saveCleanupPreferences(store, preferences)
-        .then(() => true, () => false)
+      if (moved.interrupted) result.interrupted = true
+      result.operations.push(moved.operationId)
+      if (moved.status === 'cancelled') {
+        if (result.status === 'empty') result.status = 'cancelled'
+      } else if (result.moved && (result.skipped || moved.status !== 'completed')) result.status = 'partially-completed'
+      else if (result.status !== 'partially-completed') result.status = moved.status
     }
     return result
   }
@@ -200,17 +187,4 @@ export function bindPackageCleanup({ window, origin, paths, preferencesDirectory
     }
   }
 
-  ipcMain.handle('asset-viewer:restore-cleanup-confirmation', async event => {
-    if (!trusted(event) || busy) return false
-    busy = true
-    try {
-      const store = await realpath(preferencesDirectory)
-      await saveCleanupPreferences(store, { unity: false, unreal: false })
-      return true
-    } catch {
-      return false
-    } finally {
-      busy = false
-    }
-  })
 }

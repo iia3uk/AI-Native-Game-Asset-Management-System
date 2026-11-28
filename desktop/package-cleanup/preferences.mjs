@@ -5,17 +5,14 @@ import { readBoundedText } from '../../core/files/asset-files.mjs'
 
 const name = 'package-cleanup.json'
 
-export async function cleanupPreferences(directory) {
+export async function migrateCleanupPreferences(directory) {
   const json = await readBoundedText(directory, name, 4096)
   let data
   try { data = JSON.parse(json) } catch { data = null }
-  return { unity: data?.unity === true, unreal: data?.unreal === true }
-}
-
-export async function saveCleanupPreferences(directory, values) {
+  if (!data || data.version === 2) return
   const temporary = join(directory, 'package-cleanup-' + randomUUID() + '.tmp')
   try {
-    await writeFile(temporary, JSON.stringify(values), { flag: 'wx', mode: 0o600 })
+    await writeFile(temporary, JSON.stringify({ version: 2, requireConfirmation: true }), { flag: 'wx', mode: 0o600 })
     await rename(temporary, join(directory, name))
   } finally {
     await rm(temporary, { force: true })

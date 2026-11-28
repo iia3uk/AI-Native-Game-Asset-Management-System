@@ -17,8 +17,8 @@ export async function prepareFolderRun(input, protectedRoots, ignoredPaths) {
   const destination = input.destination
     ? await exportDestination(input.destination, [...protectedRoots, path], { exactIdentity: shared === true })
     : null
-  if (typeof compact !== 'boolean' || (compact && !destination)) {
-    throw new IndexInputError('Укажите общую папку экспорта для удаления служебных копий.')
+  if (compact !== false) {
+    throw new IndexInputError('Удаление служебных копий недоступно при обработке папки.')
   }
   if (typeof shared !== 'boolean' || (shared && !destination)) {
     throw new IndexInputError('Укажите общую папку для хранения файлов библиотеки.')
@@ -29,7 +29,7 @@ export async function prepareFolderRun(input, protectedRoots, ignoredPaths) {
   if ([unityVersion, unrealVersion].some(version => typeof version !== 'string' || version.length > 32)) {
     throw new IndexInputError('Укажите версию редактора.')
   }
-  return { source, destination, options: { mode, formats, unityVersion, unrealVersion, compact, shared } }
+  return { source, destination, options: { mode, formats, unityVersion, unrealVersion, shared } }
 }
 
 async function verifySource({ path, dev, ino }) {

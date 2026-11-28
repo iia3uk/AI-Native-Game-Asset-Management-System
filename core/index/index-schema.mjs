@@ -1,6 +1,7 @@
 import { packageWatch, packageWatchByFormat, packageWatchIoStore, packageWatchSerialized } from './schema/package-watch.mjs'
 import { folderRunsSchema } from './schema/folder-runs.mjs'
 import { packageOutputRoots } from './schema/package-storage.mjs'
+import { packageCleanup } from './schema/package-cleanup.mjs'
 
 const initial = `
   CREATE TABLE libraries (
@@ -194,7 +195,7 @@ const packageImportPause = `
     CHECK (pause_requested IN (0, 1) AND (type = 'package-import' OR pause_requested = 0));
 `
 
-export const schemaVersion = 16
+export const schemaVersion = 17
 
 export function transaction(db, write) {
   db.exec('BEGIN IMMEDIATE')
@@ -231,6 +232,7 @@ export function migrate(db) {
     if (lockedVersion < 14) db.exec(folderRunsSchema)
     if (lockedVersion < 15) db.exec(packageOutputRoots)
     if (lockedVersion < 16) db.exec(packageWatchIoStore)
+    if (lockedVersion < 17) db.exec(packageCleanup)
     db.exec('PRAGMA user_version = ' + schemaVersion)
   })
 }

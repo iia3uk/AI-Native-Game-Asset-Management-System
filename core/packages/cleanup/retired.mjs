@@ -1,9 +1,7 @@
-import { randomUUID } from 'node:crypto'
-import { lstat, realpath, rename, unlink, writeFile } from 'node:fs/promises'
+import { lstat } from 'node:fs/promises'
 import { join, posix } from 'node:path'
-import { checkedPath, fileInfo, pathKey, readBoundedText } from '../../files/asset-files.mjs'
+import { readBoundedText } from '../../files/asset-files.mjs'
 import { unityDataFormats } from '../../files/formats.mjs'
-import { sameSource } from '../../files/hash.mjs'
 import { packageHashPattern } from '../source.mjs'
 import { relativeSourcePath } from './files.mjs'
 
@@ -46,73 +44,4 @@ export async function availablePackageAssets(directory, assets, signal) {
     available[index] = { ...row, output: null, sourceRetired: true }
   }
   return available
-}
-
-async function saveCopies(directory, recorded, currentDirectory, signal) {
-  const temporary = join(directory, '.retired-' + randomUUID() + '.tmp')
-  const data = JSON.stringify({ version: 1, files: [...recorded] }) + '\n'
-  if (Buffer.byteLength(data) > markerLimit) throw new Error('Retirement marker is too large')
-  try {
-    if (!await currentDirectory()) throw new Error('Managed import directory changed')
-    await writeFile(temporary, data, { flag: 'wx', signal })
-    signal.throwIfAborted()
-    if (!await currentDirectory() || !await checkedPath(directory, temporary)) throw new Error('Managed import directory changed')
-    await rename(temporary, join(directory, markerName))
-  } finally {
-    if (await currentDirectory() && await checkedPath(directory, temporary)) await unlink(temporary)
-  }
-}
-
-async function unchanged(directory, file) {
-  const current = await fileInfo(directory, file.path)
-  return current && sameSource(current.info, file.info)
-}
-
-export async function retireNativeCopies(imports, moved, signal) {
-  const keyed = new Map()
-  for (const entry of moved) {
-    const copy = entry.nativeCopy
-    if (!copy || !nativePath(copy.relative) || !packageHashPattern.test(copy.sha256) ||
-        entry.backups.length < 2 || entry.backups[0] !== copy.file ||
-        pathKey(copy.file.path) !== pathKey(join(entry.output, copy.relative))) continue
-    keyed.set(pathKey(copy.file.path), entry)
-  }
-  const candidates = [...keyed.values()]
-  const result = { retired: 0, retiredBytes: 0, skippedRetirement: candidates.length }
-  if (!candidates.length) return result
-  const root = await realpath(imports)
-  for (const [directory, entries] of Map.groupBy(candidates, entry => entry.output)) {
-    try {
-      signal.throwIfAborted()
-      if (directory === root || !await checkedPath(root, directory)) continue
-      const initial = await lstat(directory)
-      if (!initial.isDirectory()) continue
-      const currentDirectory = async () => {
-        if (!await checkedPath(root, directory)) return false
-        const actual = await lstat(directory)
-        return actual.isDirectory() && actual.dev === initial.dev && actual.ino === initial.ino
-      }
-      const recorded = await recordedCopies(directory)
-      for (const { nativeCopy: { relative, sha256 } } of entries) recorded.set(relative, sha256)
-      await saveCopies(directory, recorded, currentDirectory, signal)
-      for (const { nativeCopy: { file }, backups } of entries) {
-        signal.throwIfAborted()
-        if (!await currentDirectory()) break
-        let protectedByExports = true
-        for (const backup of backups.slice(1)) {
-          if (await unchanged(directory, backup)) continue
-          protectedByExports = false
-          break
-        }
-        if (!protectedByExports || !await unchanged(directory, file)) continue
-        try { await unlink(file.path) } catch { continue }
-        result.retired++
-        result.retiredBytes += file.info.size
-        result.skippedRetirement--
-      }
-    } catch {
-      signal.throwIfAborted()
-    }
-  }
-  return result
 }

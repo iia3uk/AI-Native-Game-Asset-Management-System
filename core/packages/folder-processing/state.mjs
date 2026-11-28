@@ -50,7 +50,7 @@ export function folderRunSummary(run, jobs) {
   const active = jobs.get(items[position]?.jobId ?? '')
   const failures = items.filter(item => item.error)
   const exports = items.filter(item => item.directory).map(item => item.directory)
-  return { id, phase, step, source: source.path, destination: destination?.path, compact: run.options?.compact === true,
+  return { id, phase, step, source: source.path, destination: destination?.path,
     shared: run.options?.shared === true, storagePath: run.storagePath,
     position, total: items.length,
     exported: exports.length, reused: items.filter(item => item.directory && (item.exportJobId || item.sharedReused)).length,

@@ -55,7 +55,7 @@ void launchSmoke().then(async ({ window, origin }) => {
       await setTimeout(125)
     } while (Date.now() < deadline)
     const status = await webContents.executeJavaScript(`Object.fromEntries(
-      ['index-status', 'package-status', 'package-plans', 'package-jobs', 'package-importer'].map(id => {
+      ['index-status', 'package-status', 'package-cleanup-status', 'package-plans', 'package-jobs', 'package-importer'].map(id => {
         const node = document.getElementById(id)
         return [id, id === 'package-importer' ? node.open : node.textContent.slice(0, 500)]
       }))`)

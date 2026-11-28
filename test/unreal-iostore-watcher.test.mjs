@@ -111,7 +111,7 @@ test('v15 migration preserves watched Unity files, combined hashes and active jo
 
   index = await AssetIndex.open(database)
   try {
-    assert.equal(index.integrity().schemaVersion, 16)
+    assert.equal(index.integrity().schemaVersion, 17)
     assert.deepEqual(index.libraries()[0].packageWatchFormats, ['unity-serialized'])
     assert.deepEqual(index.jobs.get(job.id), job)
     assert.deepEqual(index.jobs.watchedImportSource(job.id), source)

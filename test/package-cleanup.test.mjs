@@ -1,23 +1,27 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
-import { cleanupCandidates } from '../core/packages/cleanup/candidates.mjs'
+import { cleanupEligibility } from '../core/packages/cleanup/candidates.mjs'
+import { recoverCleanupOperations, runCleanupOperation } from '../core/packages/cleanup/journal.mjs'
 import { planPackageCleanup, trashPackageSources } from '../core/packages/cleanup/plan.mjs'
-import { retireNativeCopies } from '../core/packages/cleanup/retired.mjs'
-import { unityBinaryReadyForCleanup } from '../core/packages/cleanup/unity-binary.mjs'
-import { exportPackageResult } from '../core/packages/export/publish.mjs'
 import { packageManifestPage } from '../core/packages/manifest-page.mjs'
-import { cleanupPreferences, saveCleanupPreferences } from '../desktop/package-cleanup/preferences.mjs'
+import { prepareFolderRun } from '../core/packages/folder-processing/source.mjs'
+import { migrateCleanupPreferences } from '../desktop/package-cleanup/preferences.mjs'
 import { sourceWave, ue4SourceFixture } from './fixtures/unreal-source-media.mjs'
-import { unityEntries, unityFixtureEntries, writeUnityFixture } from './fixtures/unitypackage.mjs'
+import { writeUnityFixture } from './fixtures/unitypackage.mjs'
 import { testDirectory } from './server-fixture.mjs'
 
 const cli = fileURLToPath(new URL('../scripts/asset-viewer.mjs', import.meta.url))
 const execute = promisify(execFile)
+const converted = ue4SourceFixture('SoundWave', sourceWave())
+const hash = bytes => createHash('sha256').update(bytes).digest('hex')
+
 async function imported(root, source) {
   const data = join(root, 'data')
   const { stdout } = await execute(process.execPath, [cli, 'package-import', source, '--json'],
@@ -25,133 +29,156 @@ async function imported(root, source) {
   const { job, scan } = JSON.parse(stdout)
   assert.equal(job.status, 'completed')
   assert.equal(scan.status, 'completed')
-  const signal = AbortSignal.timeout(30_000)
-  return { imports: join(data, 'imports'), protectedRoots: [data], job, source, signal }
+  return { data, imports: join(data, 'imports'), protectedRoots: [data], job, source, signal: AbortSignal.timeout(30_000) }
 }
 
-test('Unreal cleanup requires a verified conversion and skips a replaced source or output', async t => {
-  const root = await testDirectory(t)
+async function looseFixture(root, names = ['Step.uasset']) {
   const pack = join(root, 'Unreal pack')
   await mkdir(pack)
-  const converted = ue4SourceFixture('SoundWave', sourceWave())
-  await writeFile(join(pack, 'Step.uasset'), converted)
-  await writeFile(join(pack, 'Broken.uasset'), ue4SourceFixture('SoundWave', Buffer.alloc(12)))
-  await writeFile(join(pack, 'Step.ubulk'), 'companion kept')
+  await Promise.all(names.map(name => writeFile(join(pack, name), converted)))
+  return pack
+}
+
+test('cleanup revalidates both original bytes and exports and preserves a separate native copy', async t => {
+  const root = await testDirectory(t)
+  const pack = await looseFixture(root)
+  const source = join(pack, 'Step.uasset')
   const input = await imported(root, pack)
   const plan = await planPackageCleanup(input)
-  assert.equal(plan.engine, 'unreal')
+  assert.equal(plan.eligibility, 'eligible-for-trash')
   assert.deepEqual(plan.files.map(file => basename(file.original.path)), ['Step.uasset'])
-  assert.deepEqual((await planPackageCleanup({ ...input, protectedRoots: [pack] })).files, [])
+  assert.equal((await planPackageCleanup({ ...input, protectedRoots: [pack] })).eligibility, 'protected')
   const pending = []
-  const trash = path => { pending.push(path); return rename(path, join(root, 'recycled.uasset')) }
+  const recycled = join(root, 'recycled.uasset')
+  const trash = path => { pending.push(path); return rename(path, recycled) }
   const output = join(plan.output, 'Audio/Step.wav')
+  const refused = { moved: 0, skipped: 1, bytes: 0 }
   await writeFile(output, 'broken output')
-  assert.deepEqual(await trashPackageSources(plan, trash, input.signal), { moved: 0, skipped: 1, bytes: 0 })
+  assert.deepEqual(await trashPackageSources(plan, trash, input.signal), refused)
   assert.deepEqual((await planPackageCleanup(input)).files, [])
   await writeFile(output, sourceWave())
   const verified = await planPackageCleanup(input)
-  await writeFile(join(pack, 'Step.uasset'), 'replacement')
-  assert.deepEqual(await trashPackageSources(verified, trash, input.signal), { moved: 0, skipped: 1, bytes: 0 })
+  await writeFile(source, Buffer.alloc(converted.length))
+  assert.deepEqual(await trashPackageSources(verified, trash, input.signal), refused)
+  await writeFile(source, converted)
+  const copy = join(plan.output, 'Source/Content/Step.uasset')
+  await writeFile(copy, 'broken copy')
+  assert.deepEqual((await planPackageCleanup(input)).files, [])
   assert.deepEqual(pending, [])
-  await writeFile(join(pack, 'Step.uasset'), converted)
+  await writeFile(copy, converted)
   assert.deepEqual(await trashPackageSources(await planPackageCleanup(input), trash, input.signal),
     { moved: 1, skipped: 0, bytes: converted.length })
-  assert.deepEqual(await readFile(join(root, 'recycled.uasset')), converted)
-  assert.equal(await readFile(join(pack, 'Step.ubulk'), 'utf8'), 'companion kept')
-  assert.deepEqual(await readFile(join(plan.output, 'Source/Content/Step.uasset')), converted)
-  assert.deepEqual((await planPackageCleanup(input)).files, [])
+  assert.deepEqual(await readFile(recycled), converted)
+  assert.deepEqual(await readFile(copy), converted)
 })
 
-test('Unity cleanup verifies archive identity and its published payloads', async t => {
+test('a partial package or unverified dependencies keep originals out of a cleanup plan', async t => {
   const root = await testDirectory(t)
-  const archive = await writeUnityFixture(join(root, 'Unity Fixture.unitypackage'), unityFixtureEntries(
-    unityEntries('7'.repeat(32), 'Assets/Mesh.obj', Buffer.from('v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n'))))
+  const pack = await looseFixture(root)
+  await writeFile(join(pack, 'Broken.uasset'), ue4SourceFixture('SoundWave', Buffer.alloc(12)))
+  const input = await imported(root, pack)
+  assert.equal((await planPackageCleanup(input)).eligibility, 'partial')
+  assert.deepEqual((await planPackageCleanup(input)).files, [])
+  const deps = join(input.job.result.directory, 'dependencies.json')
+  await writeFile(deps, '{"dependencies":[]}')
+  assert.equal((await planPackageCleanup(input)).eligibility, 'dependencies-missing')
+  assert.equal(cleanupEligibility('unreal-content', [{ status: 'converted', output: 'example' }],
+    [{ status: 'missing', path: '/Game/Missing' }]), 'dependencies-missing')
+  for (const name of ['Step.uasset', 'Broken.uasset']) assert.ok((await readFile(join(pack, name))).length)
+})
+
+test('new project descriptors, native sidecars and directory replacement invalidate a previous plan', async t => {
+  const root = await testDirectory(t)
+  const pack = await looseFixture(root)
+  const source = join(pack, 'Step.uasset')
+  const input = await imported(root, source)
+  const plan = await planPackageCleanup(input)
+  assert.equal(plan.files.length, 1)
+  let called = 0
+  const verify = () => trashPackageSources(plan, async () => { called++ }, input.signal)
+  await writeFile(join(root, 'Active.uproject'), '{"FileVersion":3}')
+  assert.equal((await planPackageCleanup(input)).eligibility, 'protected')
+  assert.equal((await verify()).skipped, 1)
+  const renamed = join(root, 'Active.original')
+  await rename(join(root, 'Active.uproject'), renamed)
+  await writeFile(join(pack, 'Step.uexp'), 'new companion')
+  assert.equal((await verify()).skipped, 1)
+  await rename(join(pack, 'Step.uexp'), join(pack, 'Saved.companion'))
+  const saved = join(root, 'Original directory')
+  await rename(pack, saved)
+  await mkdir(pack)
+  await writeFile(source, converted)
+  assert.equal((await verify()).skipped, 1)
+  assert.equal(called, 0)
+  assert.deepEqual(await readFile(source), converted)
+  assert.deepEqual(await readFile(join(saved, 'Step.uasset')), converted)
+})
+
+test('converted Unity archive payloads do not authorize moving the archive', async t => {
+  const root = await testDirectory(t)
+  const archive = await writeUnityFixture(join(root, 'Unity Fixture.unitypackage'))
   const input = await imported(root, archive)
   const plan = await planPackageCleanup(input)
   assert.equal(plan.engine, 'unity')
-  assert.equal(plan.files.length, 1)
-  assert.equal(plan.files[0].original.path, archive)
-  await writeFile(join(plan.output, 'Source/Assets/Mesh.obj'), 'corrupt payload')
-  assert.deepEqual((await planPackageCleanup(input)).files, [])
+  assert.equal(plan.eligibility, 'requires-archive')
+  assert.deepEqual(plan.files, [])
+  assert.equal(cleanupEligibility('unity-project', [], []), 'protected')
+  assert.equal(cleanupEligibility('unreal-project', [], []), 'protected')
   assert.ok((await readFile(archive)).length > 0)
 })
 
-test('Unity binary cleanup retains packages with undecoded objects or manifest dependencies', async () => {
-  const sprite = { member: 'CAB-1', status: 'converted', classId: 213, pathId: '2',
-    artifact: { status: 'converted', path: 'Textures/1/Sprite.png' }, sprite: { packed: { atlasPathId: '3' } } }
-  const atlas = { member: 'CAB-1', status: 'unsupported', classId: 687078895, pathId: '3',
-    issue: 'unity-bundle-sprite-atlas-container' }
-  const bundle = { member: 'CAB-1', status: 'unsupported', classId: 142, pathId: '1',
-    issue: 'unity-bundle-class-unsupported' }
-  assert.equal(unityBinaryReadyForCleanup([sprite, atlas, bundle]), true)
-  assert.equal(unityBinaryReadyForCleanup([atlas, bundle]), false)
-  assert.equal(unityBinaryReadyForCleanup([sprite, { ...atlas, member: 'CAB-2' }, bundle]), false)
-  assert.equal(unityBinaryReadyForCleanup([sprite, atlas, bundle, { status: 'unsupported', classId: 114 }]), false)
-  assert.equal(unityBinaryReadyForCleanup([sprite, atlas, bundle, { status: 'converted', artifact: null }]), false)
-  assert.equal(unityBinaryReadyForCleanup([sprite, atlas, bundle, { ...sprite, classId: 21 }]), false)
-  assert.equal(unityBinaryReadyForCleanup([sprite, atlas, bundle, { ...sprite, classId: 74 }]), false)
-  const source = { size: 128, sha256: '1'.repeat(64) }
-  const candidates = resources => Array.fromAsync(cleanupCandidates('unityfs', 'original.bundle',
-    { source: { ...source, resources } }, [sprite, atlas, bundle]))
-  assert.equal((await candidates([])).length, 1)
-  assert.deepEqual(await candidates([{ name: 'library.bundle', role: 'bundle' }]), [])
-})
-
-test('compaction retains usable files and provenance, and leaves changed or unsupported data alone', async t => {
+test('the cleanup journal persists confirmation, partial errors and an interrupted file', async t => {
+  let db
+  t.after(() => db?.close())
   const root = await testDirectory(t)
-  const pack = join(root, 'Unreal compact')
-  const destination = join(root, 'Exports')
-  await Promise.all([mkdir(pack), mkdir(destination)])
-  const source = join(pack, 'Step.uasset')
-  const original = ue4SourceFixture('SoundWave', sourceWave())
-  const unsupported = ue4SourceFixture('SoundWave', Buffer.alloc(12))
-  await Promise.all([writeFile(source, original), writeFile(join(pack, 'Broken.uasset'), unsupported)])
-  const input = await imported(root, pack)
-  const recycled = join(root, 'recycled.uasset')
+  const input = await imported(root, await looseFixture(root, ['First.uasset', 'Second.uasset']))
   const plan = await planPackageCleanup(input)
-  const managed = join(plan.output, 'Source', 'Content', 'Step.uasset')
-  const wave = join(plan.output, 'Audio', 'Step.wav')
-  assert.equal(plan.files.length, 1)
-  assert.equal((await trashPackageSources(plan, path => rename(path, recycled), input.signal)).moved, 1)
-
-  await writeFile(wave, 'changed')
-  assert.equal((await retireNativeCopies(input.imports, plan.files, input.signal)).skippedRetirement, 1)
-  assert.deepEqual(await readFile(managed), original)
-  const stillPresent = await packageManifestPage(input.imports, input.job, 0, 10)
-  assert.ok(stillPresent.assets.find(asset => asset.sourcePath.endsWith('Step.uasset')).output)
-
-  await writeFile(wave, sourceWave())
-  await rename(recycled, source)
-  const verified = await planPackageCleanup(input)
-  assert.equal((await trashPackageSources(verified, path => rename(path, recycled), input.signal)).moved, 1)
-  assert.deepEqual(await retireNativeCopies(input.imports, verified.files, input.signal),
-    { retired: 1, retiredBytes: original.length, skippedRetirement: 0 })
-  await assert.rejects(readFile(managed), { code: 'ENOENT' })
-  assert.deepEqual(await readFile(recycled), original)
-  assert.deepEqual(await readFile(join(plan.output, 'Source', 'Content', 'Broken.uasset')), unsupported)
-  assert.deepEqual(await readFile(wave), sourceWave())
-  const page = await packageManifestPage(input.imports, input.job, 0, 10)
-  const row = page.assets.find(asset => asset.sourcePath.endsWith('Step.uasset'))
-  assert.equal(row.output, null)
-  assert.equal(row.sourceRetired, true)
-  assert.match(row.hash, /^[0-9a-f]{64}$/)
-
-  const { imports, protectedRoots, job, signal } = input
-  const preview = await exportPackageResult(imports, protectedRoots, job, { destination }, { preview: true, signal })
-  const published = await exportPackageResult(imports, protectedRoots, job, { destination, key: preview.key }, { signal })
-  assert.deepEqual(await readFile(join(published.directory, 'Audio', 'Step.wav')), sourceWave())
-  await assert.rejects(readFile(join(published.directory, 'Source', 'Content', 'Step.uasset')), { code: 'ENOENT' })
-  await rename(recycled, source)
-  const repeat = await imported(root, pack)
-  assert.equal(repeat.job.result.reused, true)
-  assert.equal(repeat.job.result.directory, input.job.result.directory)
+  assert.equal(plan.files.length, 2)
+  db = new DatabaseSync(join(input.data, 'index.sqlite'))
+  const read = id => db.prepare('SELECT * FROM package_cleanup_operations WHERE id = ?').get(id)
+  const cancelled = await runCleanupOperation(db, plan, {
+    signal: input.signal, confirm: async () => false, trash: () => assert.fail('Cancellation must leave files in place'),
+  })
+  assert.equal(read(cancelled.operationId).state, 'cancelled')
+  assert.equal(read(cancelled.operationId).confirmed_at, null)
+  let attempted = 0
+  const partial = await runCleanupOperation(db, plan, {
+    signal: input.signal, confirm: async () => true, async trash(path) {
+      const latest = db.prepare("SELECT * FROM package_cleanup_operations WHERE state = 'executing'").get()
+      assert.ok(latest.confirmed_at)
+      assert.equal(latest.in_flight, path)
+      if (attempted++) throw new Error('System recycle error fixture')
+      await rename(path, join(root, 'recycled.uasset'))
+    },
+  })
+  assert.deepEqual([partial.status, partial.moved, partial.skipped], ['partially-completed', 1, 1])
+  assert.equal(read(partial.operationId).in_flight, null)
+  assert.ok(read(partial.operationId).finished_at)
+  const remaining = plan.files[1].original.path
+  assert.deepEqual(await readFile(remaining), converted)
+  db.prepare(`INSERT INTO package_cleanup_operations (id, engine, state, sources, planned_at, in_flight)
+    VALUES ('crashed', 'unreal', 'executing', '[]', ?, ?)`).run(new Date().toISOString(), remaining)
+  recoverCleanupOperations(db)
+  const crashed = read('crashed')
+  assert.deepEqual([crashed.state, crashed.interrupted, crashed.in_flight], ['partially-completed', 1, remaining])
 })
 
-test('cleanup confirmation preferences persist separately and reset', async t => {
+test('legacy opt-outs and compact parameters cannot authorize removing native copies', async t => {
   const root = await testDirectory(t)
-  assert.deepEqual(await cleanupPreferences(root), { unity: false, unreal: false })
-  await saveCleanupPreferences(root, { unity: true, unreal: false })
-  assert.deepEqual(await cleanupPreferences(root), { unity: true, unreal: false })
-  await saveCleanupPreferences(root, { unity: false, unreal: false })
-  assert.deepEqual(await cleanupPreferences(root), { unity: false, unreal: false })
+  const preferences = join(root, 'package-cleanup.json')
+  await writeFile(preferences, '{"unity":true,"unreal":true}')
+  await migrateCleanupPreferences(root)
+  assert.deepEqual(JSON.parse(await readFile(preferences, 'utf8')), { version: 2, requireConfirmation: true })
+  await assert.rejects(prepareFolderRun({ path: root, compact: true }, [], []), /Удаление служебных копий недоступно/)
+  const input = await imported(root, await looseFixture(root))
+  const output = input.job.result.directory
+  const existing = (await packageManifestPage(input.imports, input.job, 0, 10)).assets[0]
+  await writeFile(join(output, 'retired-sources.json'),
+    JSON.stringify({ version: 1, files: [[existing.output, hash(converted)]] }))
+  assert.equal((await packageManifestPage(input.imports, input.job, 0, 10)).assets[0].output, existing.output)
+  await rename(join(output, existing.output), join(root, 'previously-retired.uasset'))
+  const retired = (await packageManifestPage(input.imports, input.job, 0, 10)).assets[0]
+  assert.equal(retired.sourceRetired, true)
+  assert.equal(retired.output, null)
+  assert.deepEqual((await planPackageCleanup(input)).files, [])
 })

@@ -3,12 +3,12 @@ import { once } from 'node:events'
 import { mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, sep } from 'node:path'
-import { dialog, shell } from 'electron'
+import { app, dialog, shell } from 'electron'
 import { AssetIndex } from '../../core/index/asset-index.mjs'
 import { inspectPackage, packageOptions } from '../../core/packages/dispatch.mjs'
 import { importSource } from '../../core/packages/source.mjs'
 import { sourceWave, ue4SourceFixture } from '../fixtures/unreal-source-media.mjs'
-import { fixtureModel, ids, writeUnityFixture } from '../fixtures/unitypackage.mjs'
+import { writeUnityFixture } from '../fixtures/unitypackage.mjs'
 
 export async function verifyPackageCleanup(webContents, waitFor) {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'asset-viewer-cleanup-smoke-')))
@@ -30,18 +30,12 @@ export async function verifyPackageCleanup(webContents, waitFor) {
         assert.equal(directory.startsWith(exportRoot + sep), true)
         const manifest = JSON.parse(await readFile(join(directory, 'manifest.json'), 'utf8'))
         assert.equal(manifest.export?.processedOnly, sharedOutput ? undefined : true)
-        if (options.checkboxLabel.includes('Unity')) {
-          if (!sharedOutput) assert.equal(manifest.assets.find(asset => asset.id === ids.prefab).output, null)
-          const model = manifest.assets.find(asset => asset.id === ids.model)
-          assert.equal(await readFile(join(directory, model.output), 'utf8'), fixtureModel)
-        } else {
-          const [asset] = manifest.assets
-          if (sharedOutput) assert.ok(asset.output.endsWith('.uasset'))
-          else assert.equal(asset.output, null)
-          const wav = asset.exports.find(item => item.format === 'wav')
-          assert.deepEqual(await readFile(join(directory, wav.path)), sourceWave())
-          await beforeAnswer?.(join(directory, wav.path))
-        }
+        const [asset] = manifest.assets
+        if (sharedOutput) assert.ok(asset.output.endsWith('.uasset'))
+        else assert.equal(asset.output, null)
+        const wav = asset.exports.find(item => item.format === 'wav')
+        assert.deepEqual(await readFile(join(directory, wav.path)), sourceWave())
+        await beforeAnswer?.(join(directory, wav.path))
       }
       prompts.push(options)
       return { response: confirm ? 1 : 0, checkboxChecked: true }
@@ -52,13 +46,12 @@ export async function verifyPackageCleanup(webContents, waitFor) {
       moved.push(path)
     }
     const input = ue4SourceFixture('SoundWave', sourceWave())
-    async function submit(folder, destination, compact = false, shared = false) {
+    async function submit(folder, destination, shared = false) {
       await webContents.executeJavaScript(`{
         document.querySelector('#package-source-cleanup').open = true
         document.querySelector('#package-process-source').value = ${JSON.stringify(folder)}
         document.querySelector('#package-process-destination').value = ${JSON.stringify(destination ?? folder)}
         document.querySelector('#package-process-destination').dispatchEvent(new Event('input'))
-        document.querySelector('#package-process-compact').checked = ${compact}
         document.querySelector('#package-process-shared').checked = ${shared}
         document.querySelector('#package-engine-mode').value = 'engineless'
         document.querySelector('#package-process-cleanup').click()
@@ -83,6 +76,12 @@ export async function verifyPackageCleanup(webContents, waitFor) {
     const sourceInput = "document.querySelector('#package-process-source')"
     const destinationInput = "document.querySelector('#package-process-destination')"
     const startButton = "document.querySelector('#package-process-cleanup')"
+    const reviewButton = "document.querySelector('#package-review-folder-cleanup')"
+    async function review(expectedPrompts) {
+      await waitFor('!' + reviewButton + '.hidden')
+      assert.equal(prompts.length, expectedPrompts)
+      await webContents.executeJavaScript(reviewButton + '.click()')
+    }
     await webContents.executeJavaScript(indexDialog + '.close()')
     assert.equal(await webContents.executeJavaScript(quickButton + '.hidden'), false)
     let picks = 0
@@ -110,13 +109,18 @@ export async function verifyPackageCleanup(webContents, waitFor) {
       sourceInput + '.value === ' + JSON.stringify(firstFolder))
     assert.equal(await webContents.executeJavaScript(destinationInput + '.value'), '')
     assert.deepEqual(prompts, [])
+    const legacy = join(app.getPath('userData'), 'package-cleanup.json')
+    await writeFile(legacy, '{"unity":true,"unreal":true}')
     await webContents.executeJavaScript(startButton + '.click()')
+    await review(0)
     await waitFor("document.querySelector('#package-cleanup-status').textContent === 'Исходники оставлены.'")
     assert.equal(picks, 2)
     assert.deepEqual(await readFile(first), input)
     assert.equal(prompts.length, 1)
     assert.equal(prompts[0].defaultId, 0)
-    assert.match(prompts[0].checkboxLabel, /Unreal/)
+    assert.equal(prompts[0].checkboxLabel, undefined)
+    assert.match(prompts[0].title, /Unreal/)
+    assert.deepEqual(JSON.parse(await readFile(legacy, 'utf8')), { version: 2, requireConfirmation: true })
     assert.ok(prompts[0].detail.includes(first))
     assert.deepEqual(moved, [])
     const quickIndex = await AssetIndex.open(join(process.env.ASSET_VIEWER_DATA_DIR, 'index.sqlite'))
@@ -138,17 +142,16 @@ export async function verifyPackageCleanup(webContents, waitFor) {
     assert.deepEqual(moved, [first])
 
     const second = await launch('Unreal Cleanup Two')
+    await review(2)
     await waitFor("document.querySelector('#package-cleanup-status').textContent.startsWith('В корзине · 1')")
-    assert.equal(prompts.length, 2)
+    assert.equal(prompts.length, 3)
     assert.deepEqual(moved, [first, second])
     const invalid = await launch('Unreal Export Failure', null)
     await waitFor("document.querySelector('#package-cleanup-status').textContent.startsWith('Выберите папку вне') && !document.querySelector('#package-process-cleanup').disabled")
     assert.deepEqual(await readFile(invalid), input)
-    assert.equal(prompts.length, 2)
+    assert.equal(prompts.length, 3)
     assert.deepEqual(moved, [first, second])
 
-    await webContents.executeJavaScript("document.querySelector('#package-restore-confirmation').click()")
-    await waitFor("document.querySelector('#package-cleanup-status').textContent === 'Подтверждения Unity и Unreal включены.'")
     confirm = false
     exportRoot = join(root, 'Processed')
     await mkdir(exportRoot)
@@ -172,7 +175,7 @@ export async function verifyPackageCleanup(webContents, waitFor) {
     })
     await waitFor("document.querySelector('#package-cleanup-status').textContent.includes('Обработка папки на паузе')")
     assert.deepEqual(await readdir(exportRoot), [])
-    assert.equal(prompts.length, 2)
+    assert.equal(prompts.length, 3)
     assert.deepEqual(await readFile(third), input)
     const reloaded = once(webContents, 'did-finish-load')
     webContents.reload()
@@ -187,14 +190,16 @@ export async function verifyPackageCleanup(webContents, waitFor) {
       const row = Array.from(document.querySelectorAll('#package-jobs > li')).find(node => node.textContent.includes('Unreal Cleanup Three'))
       Array.from(row.querySelectorAll('button')).find(button => button.textContent === 'Продолжить').click()
     }`)
+    await review(3)
     await waitFor("document.querySelector('#package-cleanup-status').textContent === 'Исходники оставлены.'")
-    assert.equal(prompts.length, 3)
+    assert.equal(prompts.length, 4)
     assert.deepEqual(await readFile(third), input)
 
     const priorExports = await readdir(exportRoot)
     await submit(dirname(third), exportRoot)
+    await review(4)
     await waitFor("document.querySelector('#package-cleanup-status').textContent === 'Исходники оставлены. · Использовано готовых экспортов: 1'")
-    assert.equal(prompts.length, 4)
+    assert.equal(prompts.length, 5)
     assert.deepEqual(await readdir(exportRoot), priorExports)
     assert.deepEqual(await readFile(third), input)
 
@@ -203,11 +208,11 @@ export async function verifyPackageCleanup(webContents, waitFor) {
     const unitySource = await writeUnityFixture(join(unityFolder, 'Sample.unitypackage'))
     confirm = true
     await submit(unityFolder, exportRoot)
-    await waitFor("document.querySelector('#package-cleanup-status').textContent.startsWith('В корзине · 1')")
+    await review(5)
+    await waitFor("document.querySelector('#package-cleanup-status').textContent.includes('проверенная архивная копия')")
     assert.equal(prompts.length, 5)
-    assert.match(prompts[4].checkboxLabel, /Unity/)
-    assert.deepEqual(moved, [first, second, unitySource])
-    await assert.rejects(readFile(unitySource), { code: 'ENOENT' })
+    assert.deepEqual(moved, [first, second])
+    assert.ok((await readFile(unitySource)).length)
 
     const mixed = join(root, 'Unity and Unreal')
     await mkdir(mixed)
@@ -217,45 +222,47 @@ export async function verifyPackageCleanup(webContents, waitFor) {
     confirm = false
     exportRoot = undefined
     await submit(mixed, '')
-    await waitFor("document.querySelector('#package-cleanup-status').textContent.startsWith('В корзине · 1')")
+    await review(5)
+    await waitFor("document.querySelector('#package-cleanup-status').textContent.startsWith('Исходники оставлены.')")
     assert.equal(prompts.length, 6)
-    assert.match(prompts[5].checkboxLabel, /Unreal/)
-    assert.deepEqual(moved, [first, second, unitySource, mixedUnity])
+    assert.match(prompts[5].title, /Unreal/)
+    assert.deepEqual(moved, [first, second])
+    assert.ok((await readFile(mixedUnity)).length)
     assert.deepEqual(await readFile(mixedUnreal), input)
 
-    exportRoot = join(root, 'Compact output')
+    exportRoot = join(root, 'Verified output')
     await mkdir(exportRoot)
-    const compactFolder = join(root, 'Compact Unreal')
-    const compactSource = join(compactFolder, 'Step.uasset')
-    await mkdir(compactFolder)
-    await writeFile(compactSource, input)
+    const verifiedFolder = join(root, 'Verify Unreal')
+    const verifiedSource = join(verifiedFolder, 'Step.uasset')
+    await mkdir(verifiedFolder)
+    await writeFile(verifiedSource, input)
     beforeAnswer = wave => writeFile(wave, 'edited after confirmation displayed')
     confirm = true
-    await submit(compactFolder, exportRoot, true)
+    await submit(verifiedFolder, exportRoot)
+    await review(6)
     await waitFor("document.querySelector('#package-cleanup-status').textContent.includes('Экспорт не подтверждён для пакетов: 1')")
     assert.equal(prompts.length, 7)
-    assert.match(prompts[6].detail, /служебные копии/)
-    assert.deepEqual(await readFile(compactSource), input)
+    assert.match(prompts[6].detail, /нативная копия/)
+    assert.deepEqual(await readFile(verifiedSource), input)
 
     beforeAnswer = undefined
-    await submit(compactFolder, exportRoot, true)
-    await waitFor("document.querySelector('#package-cleanup-status').textContent.includes('Удалено служебных копий 1')")
+    await submit(verifiedFolder, exportRoot)
+    await review(7)
+    await waitFor("document.querySelector('#package-cleanup-status').textContent.startsWith('В корзине · 1')")
     assert.equal(prompts.length, 8)
-    assert.deepEqual(moved, [first, second, unitySource, mixedUnity, compactSource])
+    assert.deepEqual(moved, [first, second, verifiedSource])
     const index = await AssetIndex.open(join(process.env.ASSET_VIEWER_DATA_DIR, 'index.sqlite'))
     try {
       const run = index.folderRuns.get()
       const [item] = run.items
-      assert.equal(run.options.compact, true)
-      assert.equal(run.cleanup.retired, 1)
+      assert.equal(run.cleanup.moved, 1)
+      assert.equal(run.cleanup.operations.length, 1)
       const result = index.jobs.get(item.jobId).result
-      await assert.rejects(readFile(join(result.directory, 'Source', 'Content', 'Step.uasset')), { code: 'ENOENT' })
+      assert.deepEqual(await readFile(join(result.directory, 'Source', 'Content', 'Step.uasset')), input)
       assert.deepEqual(await readFile(join(result.directory, 'Audio', 'Step.wav')), sourceWave())
       assert.deepEqual(await readFile(join(item.directory, 'Audio', 'Step.wav')), sourceWave())
     } finally { await index.close() }
 
-    await webContents.executeJavaScript("document.querySelector('#package-restore-confirmation').click()")
-    await waitFor("document.querySelector('#package-cleanup-status').textContent === 'Подтверждения Unity и Unreal включены.'")
     exportRoot = join(root, 'Shared output')
     sharedOutput = true
     const sharedFolder = join(root, 'Shared Unreal')
@@ -272,10 +279,11 @@ export async function verifyPackageCleanup(webContents, waitFor) {
     await waitFor(destinationInput + '.value === ' + JSON.stringify(exportRoot))
     assert.equal(await webContents.executeJavaScript("document.querySelector('#package-process-shared').checked"), true)
     assert.equal(prompts.length, 8)
-    await webContents.executeJavaScript("document.querySelector('#package-process-compact').checked = true; " + startButton + '.click()')
-    await waitFor("document.querySelector('#package-cleanup-status').textContent.includes('Удалено служебных копий 1') && document.querySelector('#package-process-output').textContent.startsWith('Библиотека · ')")
+    await webContents.executeJavaScript(startButton + '.click()')
+    await review(8)
+    await waitFor("document.querySelector('#package-cleanup-status').textContent.startsWith('В корзине · 1') && document.querySelector('#package-process-output').textContent.startsWith('Библиотека · ')")
     assert.equal(prompts.length, 9)
-    assert.deepEqual(moved, [first, second, unitySource, mixedUnity, compactSource, sharedSource])
+    assert.deepEqual(moved, [first, second, verifiedSource, sharedSource])
     const sharedIndex = await AssetIndex.open(join(process.env.ASSET_VIEWER_DATA_DIR, 'index.sqlite'))
     try {
       const run = sharedIndex.folderRuns.get()
@@ -286,7 +294,7 @@ export async function verifyPackageCleanup(webContents, waitFor) {
       assert.equal(result.library.root, item.directory)
       assert.deepEqual(await readdir(exportRoot), [basename(run.storagePath)])
       assert.deepEqual(await readFile(join(item.directory, 'Audio', 'Step.wav')), sourceWave())
-      await assert.rejects(readFile(join(item.directory, 'Source', 'Content', 'Step.uasset')), { code: 'ENOENT' })
+      assert.deepEqual(await readFile(join(item.directory, 'Source', 'Content', 'Step.uasset')), input)
 
       const nextFolder = join(root, 'Shared Unity')
       await mkdir(nextFolder)
@@ -297,10 +305,9 @@ export async function verifyPackageCleanup(webContents, waitFor) {
       await waitFor(sourceInput + '.value === ' + JSON.stringify(nextFolder))
       assert.equal(await webContents.executeJavaScript(destinationInput + '.value'), exportRoot)
       await webContents.executeJavaScript(startButton + '.click()')
-      await waitFor("document.querySelector('#package-cleanup-status').textContent === 'Исходники оставлены.'")
-      assert.equal(prompts.length, 10)
-      assert.match(prompts[9].checkboxLabel, /Unity/)
-      assert.ok(prompts[9].detail.includes(nextSource))
+      await review(9)
+      await waitFor("document.querySelector('#package-cleanup-status').textContent.includes('проверенная архивная копия')")
+      assert.equal(prompts.length, 9)
       assert.ok((await readFile(nextSource)).length)
       const nextRun = sharedIndex.folderRuns.get()
       assert.equal(nextRun.storagePath, run.storagePath)

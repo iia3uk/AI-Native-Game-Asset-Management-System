@@ -2,6 +2,12 @@
 
 The sections describe planned increments. See [STATUS.md](STATUS.md) for shipped work.
 
+## Stabilization priorities
+
+1. Protect active projects and retain native originals throughout import and export. Extend cleanup to explicit, independently verified archives and expose recovery details from the operation journal.
+2. Require self-contained Unity and Unreal worker checks in CI. Keep game-editor integration tests independent from decoder validation.
+3. Require Windows packaging and offline application smoke checks before releases.
+
 - **Viewer:** hardening, visual regression checks, procedural sample library and Windows installer.
 - **Manager:** SQLite libraries, incremental scans, search, backups, metadata, collections and duplicates.
 - **Automation:** directory watching, durable jobs, previews and managed caches, quality profiles and declarative rules.

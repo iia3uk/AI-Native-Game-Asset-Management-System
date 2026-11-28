@@ -86,7 +86,8 @@ test('SoundCue import links exact WAV assets, exports the graph with its WAV and
 
   const imports = join(data, 'imports')
   const cleanup = await planPackageCleanup({ imports, protectedRoots: [data], job, source, signal: AbortSignal.timeout(15_000) })
-  assert.deepEqual(cleanup.files.map(file => file.original.path), [join(sounds, 'Step.uasset')])
+  assert.equal(cleanup.eligibility, 'dependencies-missing')
+  assert.deepEqual(cleanup.files, [])
   assert.deepEqual(await readFile(join(sounds, 'StepCue.uasset')), cueBytes)
   const repeat = await query('package-import', source)
   assert.deepEqual([repeat.job.result.reused, repeat.job.result.directory], [true, directory])

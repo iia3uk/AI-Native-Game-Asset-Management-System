@@ -14,3 +14,9 @@ Baseline `aff0312` contains eight commits. All 22 initial tests passed under Nod
 | Deployment | The package initially offered start and test scripts. Windows/Linux/macOS behavior outside the current host was unverified. | Add separate CI verification and reproducible desktop packaging once core boundaries are stable. |
 
 Further validation includes large and malformed model files, advanced loaders and texture dependencies, live Fab catalogs, Blender imports and long-running viewer sessions.
+
+## Original-file protection
+
+The stabilization audit used GitHub `main` at `2a6b1b9` as the published reference and `develop/asset-core` for implementation. Folder completion previously invoked the cleanup IPC, where saved per-engine preferences could skip confirmation. Compact cleanup could then retire the managed original, including when the remaining export contained only derivatives. Binary archives could be selected for cleanup based on converted children, and a direct Unreal asset or Unity folder could point into a game project.
+
+The current policy requires an explicit review and fresh native confirmation. It distinguishes a successful conversion from verified cleanup eligibility, keeps managed native files, protects project paths, verifies original and output hashes after confirmation, and records interrupted operations. Container archiving, dependency coverage for additional formats and the remaining pathname-based recycle race stay open.

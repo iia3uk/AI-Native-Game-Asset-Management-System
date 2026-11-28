@@ -3,17 +3,25 @@ import { sizeLabel } from '../catalog/format.js'
 export function cleanupMessage(result) {
   const skippedExports = result?.skippedExports
     ? ' · Экспорт не подтверждён для пакетов: ' + result.skippedExports : ''
+  const messages = {
+    protected: 'Файлы проекта или служебной папки защищены',
+    'requires-archive': 'Для исходного пакета нужна проверенная архивная копия',
+    'dependencies-missing': 'Не удалось подтвердить зависимости пакета',
+    partial: 'В пакете есть необработанные ресурсы',
+    'not-eligible': 'Не удалось подтвердить исходники или резервные копии',
+  }
+  const reasons = Object.entries(result?.ineligible ?? {}).map(([code, count]) => messages[code] + ' (' + count + ')')
+  const details = (reasons.length ? ' · ' + reasons.join(' · ') : '') + skippedExports +
+    (result?.interrupted ? ' · Операция прервалась. Число переносов подтверждено журналом.' : '')
   switch (result?.status) {
+    case 'partially-completed':
     case 'completed':
       return 'В корзине · ' + result.moved + ' · ' + sizeLabel(result.bytes) +
-        (result.skipped ? ' · Не удалось перенести ' + result.skipped : '') +
-        (result.retired ? ' · Удалено служебных копий ' + result.retired + ' · ' + sizeLabel(result.retiredBytes) : '') +
-        (result.skippedRetirement ? ' · Служебных копий оставлено ' + result.skippedRetirement : '') +
-        (!result.preferenceSaved ? ' · Настройка подтверждения не сохранилась' : '') + skippedExports
-    case 'cancelled': return 'Исходники оставлены.' + skippedExports
-    case 'empty': return 'Нет исходников с проверенными результатами для очистки.' + skippedExports
+        (result.skipped ? ' · Не удалось перенести ' + result.skipped : '') + details
+    case 'cancelled': return 'Исходники оставлены.' + details
+    case 'empty': return 'Нет исходников с проверенными копиями для переноса.' + details
     case 'busy': return 'Уже выполняется проверка исходников.'
-    default: return 'Не удалось проверить или перенести исходники.'
+    default: return 'Не удалось проверить или перенести исходники.' + details
   }
 }
 

@@ -1,6 +1,15 @@
 # Development status
 
-The current development version is `0.1.0`. The baseline is `aff0312` on `origin/main`. Development is local on `develop/asset-core`.
+The current development version is `0.1.0`. Stabilization uses published `main` at `2a6b1b9` as its reference. Development is local on `develop/asset-core`.
+
+## Active stabilization
+
+- Schema 17 adds a durable journal for original-file cleanup. Every removal batch requires its own confirmation. Folder import retains the originals until the user starts a review. Existing compact settings and prompt opt-outs cannot authorize removal. The desktop verifies the native copy, conversion outputs, dependencies and original path before recycling eligible loose Unreal files.
+- Active project files, incomplete imports and native containers stay in place. Managed native copies remain available to the library and exports. A verified archive workflow for containers, complete per-asset fidelity reports and the independent decoder CI gate are still pending.
+- Windows with Node 24.18.0 passed 164 default tests with 33 optional checks skipped. All seven focused native Unreal decoder tests and all three Unity Editor bridge tests passed separately. The Electron smoke verified an older opt-out, a cancelled and approved review, a destination changed during confirmation and retention of native copies in local and shared storage. File removal in the smoke uses temporary fixture moves in place of the system recycle bin.
+- Unity decoder revision 13 is available in the local development branch. Named curves and streamed Animator tracks were tested with Unity 6000.3.10f1, Blender 5.3 and Electron. The implemented subset and remaining formats are recorded below.
+
+## Earlier milestones
 
 - Existing capabilities include Fab browsing and review, local folders, manual texture overrides, direct model and texture previews and optional Blender conversion.
 - Initial hardening added shared file and metadata guards, origin checks, HTTP regression tests and a bounded Blender queue.

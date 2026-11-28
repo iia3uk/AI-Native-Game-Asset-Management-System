@@ -13,7 +13,7 @@ export async function verifiedCleanupFile(root, path, { size, sha256 }, signal) 
     const file = await fileInfo(root, path)
     if (!file?.info.size || (size !== undefined && file.info.size !== size)) return null
     const verified = await readVerifiedFile(root, file, { signal, changed })
-    return verified.hash === sha256 ? file : null
+    return verified.hash === sha256 ? { ...file, sha256 } : null
   } catch {
     signal.throwIfAborted()
     return null

@@ -138,13 +138,13 @@ test('Pak material import indexes bindings, exports dependency closure and valid
   })
 
 
-test('Pak cleanup requires every member to be recovered as a usable original file', async t => {
+test('Pak cleanup needs the archive itself, even when every member is recovered', async t => {
   const root = await testDirectory(t)
   const source = join(root, 'Native.pak')
   const eligible = { format: 'wav', status: 'extracted', artifact: { path: 'Audio/id/Tone.wav', status: 'extracted' } }
   const candidates = rows => Array.fromAsync(cleanupCandidates('unreal-pak', source,
     { source: { size: 64, sha256: 'a'.repeat(64) } }, rows, false, new AbortController().signal))
-  assert.equal((await candidates([eligible])).length, 1)
+  assert.deepEqual(await candidates([eligible]), [])
   assert.deepEqual(await candidates([eligible, { format: 'wav', status: 'skipped' }]), [])
   assert.deepEqual(await candidates([eligible, { format: 'uasset', status: 'extracted',
     artifact: { path: 'Source/Fixture/Content/Tone.uasset', status: 'extracted' },
