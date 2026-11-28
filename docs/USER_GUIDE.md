@@ -20,6 +20,29 @@ Select a result to edit its metadata or click **Открыть во вьювер
 
 Scans keep running if you close the index dialog. Open it and select the library to see progress or the last result. Use **Отменить сканирование** while a job is active. Use **Повторить задание** after a failure or interruption. Queued jobs persist across restarts.
 
+### Optional embedding search
+
+To use a configured text-embedding model, set these variables before launching Asset Viewer from the same environment. The endpoint should implement the OpenAI-compatible embeddings API.
+
+```powershell
+$env:ASSET_VIEWER_EMBEDDING_URL = 'http://127.0.0.1:11434/v1'
+$env:ASSET_VIEWER_EMBEDDING_MODEL = '<installed embedding model>'
+```
+
+Use the name of an existing model on the provider. If the provider requires a key, supply `ASSET_VIEWER_EMBEDDING_API_KEY` through your environment. Use HTTPS for an external endpoint. Changing the endpoint or model starts a fresh vector cache for that configuration. If you replace a model under the same name, set a new `ASSET_VIEWER_EMBEDDING_REVISION` and reindex. [OpenAI embeddings API](https://developers.openai.com/api/reference/resources/embeddings/methods/create) · [Ollama compatibility](https://docs.ollama.com/api/openai-compatibility#v1embeddings)
+
+Select a library in **Индекс** and choose **С embeddings**. Click **Индексировать для поиска** and follow the progress count. The stop button finishes the current batch and preserves completed vectors. Enter a request and click **Найти**. You can filter by file type or include a measured triangle budget. Search shows when it uses offline results, including when the provider is unavailable. For large libraries, narrow the result set by library, file type or triangle budget. The comparison limit is shown when hit.
+
+An external provider requires confirmation. Indexing sends filenames plus generated descriptions and tags. Searching sends the query text. Asset bytes, thumbnails, full paths and personal notes stay local. Scanning, watching and offline search work without contacting the provider.
+
+```sh
+npm run cli -- embedding-status <library-id> --json
+npm run cli -- embedding-index <library-id> --json
+npm run cli -- search "an evergreen conifer for a snowy slope" --semantic --library <library-id> --json
+```
+
+Repeat `embedding-index` for additional batches. For an external provider add `--allow-remote` to an indexing or search command after reviewing what will be sent.
+
 ### Inspect the parts of an asset
 
 Select an indexed file and expand **Состав ассета**. A local OBJ can link to its MTL and that material's textures. A managed Unity or Unreal import can also link to material descriptions, skeletons, animation files, LOD variants and collisions recorded by the importer. Select a named file to open its card. Verified JSON descriptions open inside the same panel. If a file has changed, rescan the library to refresh its references.

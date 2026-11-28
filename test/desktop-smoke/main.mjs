@@ -7,6 +7,7 @@ import { app } from 'electron'
 import { startDesktop } from '../../desktop/bootstrap.mjs'
 import { generateFixtures } from '../../scripts/generate-fixtures.mjs'
 import { verifyLocalAudio } from './local-audio.mjs'
+import { verifyEmbeddings } from './embeddings.mjs'
 import { verifyUnrealLocalMaterials } from './unreal-local-materials.mjs'
 import { verifyPackageExport } from './package-export.mjs'
 import { verifyPackageCleanup } from './package-cleanup.mjs'
@@ -109,6 +110,9 @@ void launchSmoke().then(async ({ window, origin }) => {
   await waitFor("document.querySelector('#index-count').textContent.includes('10 файлов')")
   await waitFor("document.querySelector('#index-job-status').textContent.includes('Добавлено: 10')")
   await waitFor("document.querySelector('#index-results').textContent.includes('woodland-cabin.glb')")
+  if (process.env.ASSET_VIEWER_SMOKE_EMBEDDINGS === 'paraphrase-MiniLM-L3-v2') {
+    await verifyEmbeddings(webContents, waitFor, process.env.ASSET_VIEWER_SMOKE_EMBEDDINGS_SCREENSHOT)
+  }
   await webContents.executeJavaScript(`{
     document.querySelector('#index-search').value = 'Нужны модели домов до 252 треугольников'
     const mode = document.querySelector('#index-search-mode')

@@ -19,6 +19,7 @@ import { isIoStorePath } from '../core/packages/unreal/iostore/source.mjs'
 import { runPackageFolder } from './cli/package-folder.mjs'
 import { runPackageExport } from './cli/package-export.mjs'
 import { assetGroup, assetGroupDocument } from '../core/catalog/relations/asset-group.mjs'
+import { semanticCatalog } from '../core/catalog/embeddings/search.mjs'
 
 const string = { type: 'string' }
 const flag = { type: 'boolean' }
@@ -30,7 +31,10 @@ const commands = {
   scan: { args: ['library-id'], options: { 'dry-run': flag } },
   watch: { args: ['library-id', 'on|off'], options: {} },
   'watch-packages': { args: ['library-id', 'on|off'], options: { format: string } },
-  search: { args: ['query?'], options: { ...paging, library: string, kind: string, hash: string, smart: flag } },
+  search: { args: ['query?'], options: { ...paging, library: string, kind: string, hash: string, smart: flag,
+    semantic: flag, 'allow-remote': flag } },
+  'embedding-status': { args: ['library-id?'], options: {} },
+  'embedding-index': { args: ['library-id'], options: { limit: string, 'allow-remote': flag } },
   inspect: { args: ['asset-id'], options: { profile: string } },
   related: { args: ['asset-id'], options: { document: string } },
   preview: { args: ['asset-id'], options: { 'dry-run': flag, queue: flag, status: flag } },
@@ -154,8 +158,18 @@ async function execute(index, paths, command, [input, setting], values) {
       }
       return { dryRun: true, files, bytes }
     }
-    case 'search': return index.search({ q: input, mode: values.smart ? 'smart' : 'text', kind: values.kind,
-      libraryId: values.library, hash: values.hash, ...page(values) })
+    case 'search': {
+      if (!values.semantic) return index.search({ q: input, mode: values.smart ? 'smart' : 'text', kind: values.kind,
+        libraryId: values.library, hash: values.hash, ...page(values) })
+      if (values.smart || values.hash !== undefined || values.offset !== undefined) {
+        throw new IndexInputError('Use --semantic without --smart, --hash, or --offset.')
+      }
+      return semanticCatalog(index).search({ q: input, libraryId: values.library, kind: values.kind,
+        limit: page(values).limit, allowRemote: values['allow-remote'] })
+    }
+    case 'embedding-status': return semanticCatalog(index).status(input)
+    case 'embedding-index': return semanticCatalog(index).build({ libraryId: input,
+      limit: values.limit === undefined ? undefined : page(values).limit, allowRemote: values['allow-remote'] })
     case 'profiles': return index.qualityProfiles.list()
     case 'profile': {
       const profile = index.qualityProfiles.get(input)
@@ -301,7 +315,8 @@ async function main([command, ...args]) {
   const queuesPreview = command === 'preview' && !values.status
   const changesJob = command === 'jobs' && Object.keys(jobActions).filter(action => values[action]).length
   if (changesJob && (!input || changesJob > 1)) throw new IndexInputError('Specify a job ID and one action.')
-  const readOnly = (!['connect', 'scan', 'watch', 'watch-packages'].includes(command) && !modifiesProfile && !queuesPreview && !changesJob) ||
+  const readOnly = (!['connect', 'scan', 'watch', 'watch-packages', 'embedding-index'].includes(command) &&
+    !modifiesProfile && !queuesPreview && !changesJob) ||
     Boolean(values['dry-run'])
   const index = readOnly ? new AssetIndex(paths.database, { readOnly }) : await AssetIndex.open(paths.database)
   try {

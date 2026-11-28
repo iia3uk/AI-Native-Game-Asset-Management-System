@@ -11,3 +11,7 @@ Measured on Windows with Node.js 24.18.0 on November 28, 2026. Each latency pair
 - 25,000 assets. Initial scan 43.68 s, unchanged scan 5.23 s. Text search 5.39 and 7.22 ms. Smart search 2.49 and 9.53 ms.
 
 All unchanged scans reused every SHA-256. The previous schema recorded 13.29 s for the initial 10,000-file scan and 1.39 s for the unchanged scan on the same fixture. The new schema adds derived profile and search writes to the initial scan. Repeat runs are needed to quantify filesystem variance and the effect on unchanged scans. The latency samples cover selective searches for one known file and leave broad catalog queries and real library conversions for separate measurements.
+
+## Embedding comparison
+
+The schema 20 vector store compared all 25,000 files in one synthetic library with 384-dimensional cached vectors. Twenty timed comparisons after five warmups took 152.27 ms at p50 and 268.00 ms at p95 on Windows. This measures SQLite reads and cosine ranking. Provider requests, lexical search and Electron rendering were outside the timed section.

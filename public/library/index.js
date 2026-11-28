@@ -4,6 +4,7 @@ import { mountPackageImporter } from '../package-importer/index.js'
 import { mountPackageWatch } from './package-watch.js'
 import { renderClassification } from './classification.js'
 import { mountAssetRelations } from './asset-relations.js'
+import { mountSemanticSearch } from './semantic-search.js'
 
 const $ = id => document.getElementById('index-' + id)
 const number = new Intl.NumberFormat('ru')
@@ -91,6 +92,9 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
   const query = $('search')
   const searchMode = $('search-mode')
   const selection = $('library')
+  const semanticSelected = () => searchMode.value === 'semantic'
+  const semantic = mountSemanticSearch({ panel: $('semantic'), button: $('semantic-build'), status: $('semantic-status'),
+    json, post, library: () => selection.value, selected: semanticSelected })
   let libraries = []
   let asset
   let offset = 0
@@ -129,6 +133,7 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
 
   function buttons() {
     quality.busy(busy)
+    semantic.busy(busy)
     $('connect').querySelector('button:not([type])').disabled = busy
     $('pick').disabled = busy
     $('query').querySelector('button').disabled = busy
@@ -192,10 +197,17 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
     details.elements.tags.value = record.tags.join(', ')
   }
 
-  async function search(from = 0, { preserveAsset = false } = {}) {
-    const params = new URLSearchParams({ q: query.value, library: selection.value, kind: $('kind').value,
-      mode: searchMode.value, offset: from })
-    const page = await json('/api/index/search?' + params)
+  async function search(from = 0, { preserveAsset = false, submitted = false } = {}) {
+    const params = { q: query.value, library: selection.value, kind: $('kind').value,
+      mode: semanticSelected() ? 'smart' : searchMode.value, offset: from }
+    let page
+    if (semanticSelected() && submitted) {
+      page = await semantic.search({ q: params.q, libraryId: params.library, kind: params.kind })
+      if (!page) return
+    } else {
+      void semantic.refresh('Нажмите «Найти», чтобы запустить поиск с embeddings.')
+      page = await json('/api/index/search?' + new URLSearchParams(params))
+    }
     offset = from
     nextOffset = page.nextOffset
     if (!preserveAsset) setAsset(null)
@@ -214,7 +226,7 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
       button.className = 'control'
       button.dataset.id = item.id
       button.textContent = item.name
-      const type = searchMode.value === 'smart' && item.classification?.label.ru
+      const type = searchMode.value !== 'text' && item.classification?.label.ru
       path.textContent = [type, item.library + ' / ' + item.path].filter(Boolean).join(' · ')
       button.append(path)
       entry.append(button)
@@ -307,6 +319,7 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
   dialog.addEventListener('close', () => {
     if (dialog.open) return
     clearTimeout(pollTimer)
+    semantic.stop()
     thumbnail.select(null)
   })
   if (window.assetViewerDesktop) {
@@ -325,15 +338,19 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
       await scan(library.id)
     })
   })
-  $('query').addEventListener('submit', event => { event.preventDefault(); void run(() => search()) })
+  $('query').addEventListener('submit', event => { event.preventDefault(); void run(() => search(0, { submitted: true })) })
   searchMode.addEventListener('change', () => {
-    const smart = searchMode.value === 'smart'
+    const smart = searchMode.value !== 'text'
+    if (!semanticSelected()) semantic.stop()
     query.placeholder = smart ? 'Например, сосны до 5000 треугольников' : ''
     document.querySelector('label[for="index-search"]').textContent = smart
       ? 'Опиши нужный ассет' : 'Имя, путь, формат или метаданные'
     void run(() => search())
   })
-  selection.addEventListener('change', () => void run(async () => { await refreshLibraries(); await search(); await refreshJob() }))
+  selection.addEventListener('change', () => {
+    semantic.stop()
+    void run(async () => { await refreshLibraries(); await search(); await refreshJob() })
+  })
   $('kind').addEventListener('change', () => void run(() => search()))
   $('rescan').addEventListener('click', () => void run(() => scan(selection.value)))
   $('watch').addEventListener('click', () => void run(async () => {
@@ -356,6 +373,7 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
     showJob(current)
   }))
   $('disconnect').addEventListener('click', () => void run(async () => {
+    semantic.stop()
     await json('/api/index/libraries/' + selection.value + '/disconnect', post({}))
     await refreshLibraries('')
     await search()

@@ -3,6 +3,7 @@ import { folderRunsSchema } from './schema/folder-runs.mjs'
 import { packageOutputRoots } from './schema/package-storage.mjs'
 import { packageCleanup, packageCleanupOutcomes } from './schema/package-cleanup.mjs'
 import { assetIntelligenceSchema } from './schema/asset-intelligence.mjs'
+import { assetVectorsSchema } from './schema/asset-vectors.mjs'
 import { IntelligenceRecords } from './intelligence/records.mjs'
 
 const initial = `
@@ -197,7 +198,7 @@ const packageImportPause = `
     CHECK (pause_requested IN (0, 1) AND (type = 'package-import' OR pause_requested = 0));
 `
 
-export const schemaVersion = 19
+export const schemaVersion = 20
 
 export function transaction(db, write) {
   db.exec('BEGIN IMMEDIATE')
@@ -236,8 +237,12 @@ export function migrate(db) {
     if (lockedVersion < 16) db.exec(packageWatchIoStore)
     if (lockedVersion < 17) db.exec(packageCleanup)
     if (lockedVersion < 18) db.exec(packageCleanupOutcomes)
-    if (lockedVersion < 19) {
-      db.exec(assetIntelligenceSchema)
+    if (lockedVersion < 19) db.exec(assetIntelligenceSchema)
+    if (lockedVersion < 20) {
+      if (!db.prepare('PRAGMA table_info(asset_intelligence)').all().some(column => column.name === 'embedding_key')) {
+        db.exec("ALTER TABLE asset_intelligence ADD COLUMN embedding_key TEXT NOT NULL DEFAULT ''")
+      }
+      db.exec(assetVectorsSchema)
       new IntelligenceRecords(db).backfill(db)
     }
     db.exec('PRAGMA user_version = ' + schemaVersion)

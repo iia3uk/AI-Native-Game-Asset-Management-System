@@ -18,6 +18,9 @@ The server binds to IPv4 loopback. Browser writes require the current origin and
 | POST | `/api/index/jobs/:id/retry` | Queues a failed, cancelled or interrupted job with fewer than three started attempts |
 | POST | `/api/index/libraries/:id/disconnect` | Empty object. Hides the library and retains its records |
 | GET | `/api/index/search` | `q`, `library`, `kind`, `mode` (`text` by default or `smart`), `limit` (1–100), `offset`. Returns `assets`, including generated `classification` data, and `nextOffset` |
+| GET | `/api/index/semantic` | Provider status and batch size. Optional `library` adds coverage for that library |
+| POST | `/api/index/semantic/build` | `libraryId`, optional `limit` (1–64), and `allowRemote: true` for an external provider. Returns `written`, provider status and updated coverage |
+| POST | `/api/index/semantic/search` | `q`, `libraryId`, optional `kind` and `limit` (1–100), and `allowRemote: true` for external calls. Returns a result page and `semantic` status including fallback or comparison details |
 | GET | `/api/index/duplicates` | `limit`, `offset`. Hash groups among available files in connected libraries |
 | GET | `/api/index/assets/:id` | Returns `asset`, the latest 100 `versions` and `analysis`. Optional `profile` adds a `validation` report |
 | POST | `/api/index/assets/:id` | Partial update of `category`, `tags`, `note`, `review` or `license` |

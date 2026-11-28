@@ -281,7 +281,11 @@
       </div>
       <div>
         <label for="index-search-mode">Режим поиска</label>
-        <select id="index-search-mode"><option value="text">По тексту</option><option value="smart">По смыслу</option></select>
+        <select id="index-search-mode">
+          <option value="text">По тексту</option>
+          <option value="smart">По смыслу</option>
+          <option value="semantic">С embeddings</option>
+        </select>
       </div>
       <div class="index-query-text">
         <label for="index-search">Имя, путь, формат или метаданные</label>
@@ -291,6 +295,10 @@
         </div>
       </div>
     </form>
+    <div id="index-semantic" class="index-toolbar" hidden>
+      <button id="index-semantic-build" type="button" class="control" disabled>Индексировать для поиска</button>
+      <p id="index-semantic-status" class="notice" role="status"></p>
+    </div>
     <div class="index-toolbar">
       <button id="index-rescan" type="button" class="control" disabled>Пересканировать</button>
       <button id="index-watch" type="button" class="control" aria-pressed="false" title="Автоматически обновлять индекс при изменениях в этой папке" disabled>Следить за папкой</button>

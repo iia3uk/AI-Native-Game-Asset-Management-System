@@ -19,6 +19,7 @@ import { PackageStorage } from '../packages/storage/registry.mjs'
 import { sharedDirectoryAvailable } from '../packages/storage/shared.mjs'
 import { smartQuery } from '../catalog/intelligence/query.mjs'
 import { IntelligenceRecords } from './intelligence/records.mjs'
+import { SemanticVectors } from './intelligence/vectors.mjs'
 
 const readable = 'a.id, a.library_id AS libraryId, l.name AS library, a.path, a.name, a.ext, a.kind,' +
   ' a.size, a.mtime, a.hash, a.first_seen AS firstSeen, a.missing_since AS missingSince,' +
@@ -89,6 +90,7 @@ export class AssetIndex {
       this.folderRuns = new FolderRuns(this.#db)
       this.packageStorage = new PackageStorage(this.#db)
       this.qualityProfiles = new QualityProfiles(this.#db)
+      this.vectors = new SemanticVectors(this.#db)
     } catch (error) {
       this.#db.close()
       throw error

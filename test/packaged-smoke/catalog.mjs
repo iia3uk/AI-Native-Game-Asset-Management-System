@@ -28,5 +28,14 @@ test('the packaged app classifies an indexed file and searches offline in Russia
   assert.ok(assets[0].classification.tags.some(tag => tag.id === 'lowpoly' && tag.source === 'analysis'))
   const group = await query('related', assets[0].id)
   assert.deepEqual(group.members.map(({ name, role, status }) => [name, role, status]), [['Pine.mtl', 'material', 'indexed']])
+  if (env.ASSET_VIEWER_SMOKE_EMBEDDINGS === 'paraphrase-MiniLM-L3-v2') {
+    const { provider, coverage } = await query('embedding-index', id)
+    assert.equal(provider.remote, false)
+    assert.deepEqual(coverage, { total: 2, indexed: 2 })
+    const semantic = await query('search', 'An evergreen conifer for a snowy mountainside', '--semantic',
+      '--library', id, '--kind', 'model')
+    assert.equal(semantic.semantic.used, true)
+    assert.deepEqual(semantic.assets.map(asset => asset.name), ['StylizedPine.obj'])
+  }
   assert.equal(await readFile(source, 'utf8'), geometry)
 })

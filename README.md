@@ -2,6 +2,8 @@
 
 **Asset Viewer — the first desktop application of the AI-Native Game Asset Management System.** It previews 3D models and textures, connects local game asset folders, and builds a searchable SQLite index. The web and desktop versions work with local data and require no AI account or cloud service.
 
+The optional embedding search combines catalog matches with semantic similarity from a local or external OpenAI-compatible model. Indexing starts on request for a selected library. [Provider setup](docs/USER_GUIDE.md#optional-embedding-search).
+
 [Русский README](README.ru.md) · [User guide](docs/USER_GUIDE.md) · [Development status](docs/STATUS.md)
 
 ![Asset Viewer with the procedural woodland cabin demo](docs/screenshots/demo.png)

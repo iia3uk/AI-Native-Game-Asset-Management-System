@@ -16,6 +16,7 @@ import { prepareFolderRun } from '../packages/folder-processing/source.mjs'
 import { folderRunSummary } from '../packages/folder-processing/state.mjs'
 import { sharedDirectoryAvailable } from '../packages/storage/shared.mjs'
 import { assetGroup, assetGroupDocument } from '../catalog/relations/asset-group.mjs'
+import { semanticRoutes } from './semantic-routes.mjs'
 
 export function indexRoutes({ database, thumbnailDirectory, importDirectory, ignoredWatchPaths = [], exportProtectedRoots = [],
   json, body, allowsWrite, openFolder, invalidateFolder, desktop = false }) {
@@ -27,6 +28,7 @@ export function indexRoutes({ database, thumbnailDirectory, importDirectory, ign
   let folderWorker
   const cache = new ThumbnailCache(thumbnailDirectory)
   const shutdown = new AbortController()
+  const semantic = semanticRoutes({ json, body, signal: shutdown.signal })
   const packages = packageRoutes({ json, body, shutdown: shutdown.signal, ignoredPaths: ignoredWatchPaths,
     wake: () => importer?.wake() })
   let currentInventory
@@ -85,6 +87,7 @@ export function indexRoutes({ database, thumbnailDirectory, importDirectory, ign
     }
     try {
       if (packageAction) return await packages(index, request, response, packageAction)
+      if (resource === 'semantic' && !action) return await semantic.handle(index, request, response, id, params.get('library'))
       if (resource === 'folder-run' && desktop) {
         if (method === 'GET' && !id && !action) return json(response, 200, { run: folderRunSummary(index.folderRuns.get(), index.jobs) })
         if (method === 'POST' && !id && !action) {
@@ -260,6 +263,7 @@ export function indexRoutes({ database, thumbnailDirectory, importDirectory, ign
     },
     async close() {
       const index = await pendingIndex
+      await semantic.stop()
       await folderWorker?.stop()
       await watcher?.stop()
       await importer?.stop()
