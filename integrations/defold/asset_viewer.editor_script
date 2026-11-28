@@ -1,0 +1,131 @@
+local M = {}
+local ui = editor.ui
+local origin = "http://127.0.0.1:8177"
+local cli_path
+
+local function action_button(text, result, default)
+    return ui.dialog_button({ text = text, result = result, default = default })
+end
+
+local function present(title, content, accept)
+    return ui.show_dialog(ui.dialog({
+        title = title,
+        content = type(content) == "string" and ui.paragraph({ text = content }) or content,
+        buttons = {
+            ui.dialog_button({ text = accept and "Cancel" or "Close", cancel = true }),
+            accept and action_button(accept, true, true) or false,
+        },
+    }))
+end
+
+local function choose(title, labels, value)
+    local selection = value or labels[1]
+    local confirmed = present(title, ui.select_box({
+        options = labels,
+        value = selection,
+        on_value_changed = function(next_value) selection = next_value end,
+    }), "Continue")
+    if confirmed then return selection end
+end
+
+local function url_encode(text)
+    return (text:gsub("([^%w_.~-])", function(ch) return string.format("%%%02X", ch:byte()) end))
+end
+
+local function request(path)
+    local response = http.request(origin .. path, { as = "json" })
+    if response.status ~= 200 then error("Asset Viewer returned HTTP " .. response.status .. ".") end
+    return response.body
+end
+
+local function search()
+    local query = ""
+    if not present("Find Asset Viewer resources", ui.string_field({
+        value = "",
+        on_value_changed = function(value) query = value end,
+    }), "Search") then return end
+    local result = request("/api/index/search?mode=smart&limit=10&q=" .. url_encode(query))
+    local labels, by_label = {}, {}
+    for i, asset in ipairs(result.assets) do
+        local label = i .. ". " .. asset.name .. " (" .. asset.ext .. ")"
+        labels[i], by_label[label] = label, asset
+    end
+    if #labels == 0 then
+        present("Asset Viewer", "No matching indexed resources.")
+        return
+    end
+    local selected = choose("Search results", labels)
+    if not selected then return end
+    local asset = by_label[selected]
+    local group = request("/api/index/assets/" .. asset.id .. "/related")
+    local lines = { asset.name, asset.path, tostring(asset.size) .. " bytes" }
+    if asset.classification then table.insert(lines, "Type: " .. asset.classification.type) end
+    for i, member in ipairs(group.members or {}) do
+        if i > 16 then break end
+        table.insert(lines, member.role .. " · " .. member.path .. " · " .. member.status)
+    end
+    present("Asset Viewer metadata", table.concat(lines, "\n"))
+end
+
+local function cli(folder, asset, key)
+    local args = { "node", cli_path, "defold-install", folder, "--editor-version", editor.version, "--json" }
+    if asset then
+        table.insert(args, "--asset")
+        table.insert(args, asset)
+    end
+    if key then
+        table.insert(args, "--plan-key")
+        table.insert(args, key)
+    end
+    table.insert(args, { reload_resources = key ~= nil, out = "capture" })
+    return json.decode(editor.execute(table.unpack(args)))
+end
+
+local function import(single)
+    if not cli_path then
+        cli_path = ui.show_external_file_dialog({ title = "Choose the trusted Asset Viewer scripts/asset-viewer.mjs" })
+        if not cli_path then return end
+    end
+    local folder = ui.show_external_directory_dialog({ title = "Choose the exported Defold Handoff folder" })
+    if not folder then return end
+    local plan = cli(folder)
+    local asset_id
+    if single then
+        local labels, by_label = {}, {}
+        for i, asset in ipairs(plan.assets) do
+            local label = i .. ". " .. asset.name
+            labels[i], by_label[label] = label, asset.id
+        end
+        local selected = choose("Import an asset and its dependencies", labels)
+        if not selected then return end
+        asset_id = by_label[selected]
+        plan = cli(folder, asset_id)
+    end
+    local message = string.format("Project: %s\nAssets: %d\nSource files: %d\nMaterials: %s\nA new resource folder will be created.",
+        plan.targetProject, #plan.assets, plan.files, plan.profile)
+    if not present("Confirm Asset Viewer import", message, "Import") then return end
+    local result = cli(folder, asset_id, plan.key)
+    local resource = single and result.objects[1] or result.collection
+    present("Asset Viewer import complete", resource)
+end
+
+local function guarded(run)
+    return function()
+        local success, message = pcall(run)
+        if not success then
+            present("Asset Viewer", tostring(message))
+        end
+    end
+end
+
+function M.get_commands()
+    return {
+        { label = "Asset Viewer: Open library", locations = { "Edit" },
+            run = function() editor.browse(origin .. "/") end },
+        { label = "Asset Viewer: Find resources", locations = { "Edit" }, run = guarded(search) },
+        { label = "Asset Viewer: Import ready game object", locations = { "Edit" }, run = guarded(function() import(true) end) },
+        { label = "Asset Viewer: Import ready collection", locations = { "Edit" }, run = guarded(function() import(false) end) },
+    }
+end
+
+return M

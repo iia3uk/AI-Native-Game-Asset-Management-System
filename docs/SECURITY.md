@@ -4,6 +4,8 @@ The HTTP listener binds to IPv4 loopback, accepts only its active port with `127
 
 Library roots are explicit selections. Paths to child files are checked against the canonical root; symlinks and junctions under it are skipped. Fab metadata and Unity text reads are bounded. Source assets remain read-only. The legacy Fab selection document is an intentional metadata write through atomic replacement.
 
+Defold project connection and resource inspection are read-only. Collection exports protect connected projects and libraries and publish a fresh folder after SHA-256 verification. Bob is enabled by a trusted local launch setting and builds an isolated project. Editor import accepts verified media from a selected handoff, regenerates native resources and requires confirmation bound to the target and contents. It creates a fresh project subdirectory. Scoped MCP export is opt-in and uses a fixed local destination with explicit project and library allowlists.
+
 Desktop drag-and-drop accepts up to 16 native File objects and reads their paths through Electron's File bridge. Text and URLs provide no paths for this workflow. Drops populate the existing forms. Submitting those forms uses their existing path validation.
 
 The technical analyzer only reads files discovered under the chosen root and applies byte limits to headers and source text. Metadata lookup joins dependency paths against the same library's index. Absolute paths, traversal outside the library and external URIs are recorded by status. Remote URLs, absolute references and data URI payloads are omitted from the report.

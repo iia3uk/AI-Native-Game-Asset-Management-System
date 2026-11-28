@@ -1,0 +1,117 @@
+import { createHash } from 'node:crypto'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { dirname, join, posix } from 'node:path'
+import { checkedPath } from '../../files/asset-files.mjs'
+import { IndexConflictError } from '../../index/index-errors.mjs'
+import { verifyExportDestination } from '../../packages/export/plan.mjs'
+import { readModel } from './gltf.mjs'
+import { collisionText, tileSourceText } from './components.mjs'
+import { baseProfile, pbrProfile } from './bob.mjs'
+import { defoldTextureProfile } from './platforms.mjs'
+import { restoreViewerMaterials } from './unreal-materials.mjs'
+
+const generatedLimit = 128 * 1024 ** 2
+const quote = JSON.stringify
+const id = value => value.replaceAll('-', '')
+
+export function defoldLayout(folder, collectionId) {
+  return { profile: baseProfile, collection: folder + '/collections/' + id(collectionId) + '.collection',
+    compatibility: 'bob-not-run' }
+}
+
+function modelText(entry, model, animations, defaultAnimation, resource, usePbr) {
+  const material = '/builtins/materials/' + (usePbr ? 'gltf' : 'model') + (model.skinned ? '_skinned' : '') + '.material'
+  let text = 'mesh: ' + resource(entry) + '\n'
+  if (model.skinned) text += 'skeleton: ' + resource(entry) + '\n'
+  if (animations) text += 'animations: ' + resource(animations) + '\n'
+  if (defaultAnimation) text += 'default_animation: ' + quote(defaultAnimation) + '\n'
+  for (const { name, bindings } of model.materials) {
+    const textures = bindings.map(({ sampler, texture }) =>
+      ' textures { sampler: ' + quote(sampler) + ' texture: ' + resource(texture) + ' }')
+    text += 'materials { name: ' + quote(name) + ' material: ' + quote(material) + textures.join('') + ' }\n'
+  }
+  // Supply a default for glTF meshes with no authored material.
+  if (!model.materials.length) text += 'material: ' + quote(material) + '\n'
+  return text
+}
+
+async function buildObject(entry, stage, base, emit, resource, usePbr) {
+  const ext = entry.source.ext
+  const name = posix.basename(entry.entry, posix.extname(entry.entry))
+  switch (ext) {
+    case 'gltf':
+    case 'glb': {
+      if (entry.unrealMaterials?.length) {
+        entry = await restoreViewerMaterials(stage, entry, base + 'material-bound.gltf', emit)
+      }
+      const model = await readModel(join(stage, entry.entry), entry, emit, usePbr)
+      // In Bob 1.14 an animationset keeps just the longest clip from each source.
+      const animations = model.clipCount === 1 ? await emit('asset.animationset', 'animations { animation: ' +
+        resource(entry.entry) + ' }\n') : model.clipCount > 1 ? entry.entry : null
+      const defaultAnimation = model.clipCount === 1 ? posix.basename(entry.entry, posix.extname(entry.entry)) : null
+      const component = await emit('asset.model', modelText(entry.entry, model, animations, defaultAnimation, resource, usePbr))
+      const collision = entry.defold?.box && await emit('asset.collisionobject', collisionText(entry.defold.box))
+      return { component, type: 'model', ...(animations && { animations }), ...(defaultAnimation && { defaultAnimation }),
+        ...(collision && { collision }), ...(entry.unrealMaterials?.length && { restoredMaterialSlots: entry.unrealMaterials.length }),
+        skinned: model.skinned, clipCount: model.clipCount,
+        limitations: model.limitations }
+    }
+    case 'png':
+    case 'jpg':
+    case 'jpeg': {
+      const atlas = await emit('asset.atlas', 'images { image: ' + resource(entry.entry) + ' }\n')
+      const tilesource = entry.defold?.tile && await emit('asset.tilesource',
+        tileSourceText(resource(entry.entry), entry.defold.tile))
+      const component = await emit('asset.sprite', 'default_animation: ' + quote(tilesource ? 'tile' : name) +
+        '\ntextures { sampler: "tex0" texture: ' + resource(tilesource ?? atlas) + ' }\n')
+      return { component, type: 'sprite', atlas, ...(tilesource && { tilesource }) }
+    }
+    case 'wav':
+    case 'ogg':
+      return { component: await emit('asset.sound', 'sound: ' + resource(entry.entry) + '\n'), type: 'sound' }
+    default: throw new Error('Unknown Defold source format.')
+  }
+}
+
+export async function writeDefoldResources(stage, manifest, signal, prefix = '') {
+  const files = []
+  const objects = []
+  const resource = path => quote('/' + prefix + path)
+  let bytes = 0
+  const emit = async (path, value) => {
+    signal.throwIfAborted()
+    const data = Buffer.isBuffer(value) ? value : Buffer.from(value)
+    bytes += data.length
+    if (bytes > generatedLimit || files.length >= 2000) throw new IndexConflictError('Превышен лимит ресурсов Defold.')
+    await verifyExportDestination(stage)
+    const target = join(stage.path, path)
+    await mkdir(dirname(target), { recursive: true })
+    if (!await checkedPath(stage.path, dirname(target))) throw new IndexConflictError('Путь экспорта Defold изменился.')
+    await writeFile(target, data, { flag: 'wx', signal })
+    files.push({ path, size: data.length, sha256: createHash('sha256').update(data).digest('hex') })
+    return path
+  }
+  let collection = 'name: "AssetViewer"\n'
+  for (const entry of manifest.entries.filter(item => item.entry)) {
+    const sourceId = entry.source.id
+    const base = manifest.folder + '/objects/' + id(sourceId) + '/'
+    const write = (name, value) => emit(base + name, value)
+    const object = await buildObject(entry, stage.path, base, write, resource, manifest.native.profile === pbrProfile)
+    const component = (id, path) => 'components { id: ' + quote(id) + ' component: ' + resource(path) + ' }\n'
+    const prototype = await write('asset.go', component(object.type, object.component) +
+      (object.collision ? component('collision', object.collision) : ''))
+    const position = objects.length
+    const spaced = object.type === 'sprite' ? 96 : 3
+    collection += 'instances { id: ' + quote('asset_' + id(sourceId)) + ' prototype: ' +
+      resource(prototype) + ' position { x: ' + position % 6 * spaced + ' y: ' +
+      Math.floor(position / 6) * spaced + ' } }\n'
+    objects.push({ sourceId, prototype, ...object })
+  }
+  await emit(manifest.native.collection, collection)
+  if (manifest.native.texturePreset) {
+    const profile = defoldTextureProfile(manifest.native.texturePreset, prefix + manifest.folder)
+    if (!profile) throw new Error('Unknown Defold texture profile.')
+    await emit(manifest.native.textureProfiles, profile)
+  }
+  return { ...manifest.native, objects, files }
+}

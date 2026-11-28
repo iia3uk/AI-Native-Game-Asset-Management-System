@@ -1,6 +1,7 @@
 import { mountProjectAssets } from './assets.js'
 import { projectEditor } from './settings.js'
 import { listProjects, projectsUrl as route } from './data.js'
+import { mountDefoldConnection } from './defold/connection.js'
 
 const $ = name => document.getElementById('projects-' + name)
 
@@ -13,6 +14,7 @@ export function mountProjects({ json, post, openAsset, openPreview }) {
   let libraries = []
   let busy = false
   const editor = projectEditor(form, () => libraries)
+  const defold = mountDefoldConnection($('defold'), { form, json, post, run, project: () => project })
   const table = mountProjectAssets({ json, post, run, update,
     inspect: async id => { dialog.close(); await openAsset(id) },
     preview: async id => {
@@ -57,6 +59,7 @@ export function mountProjects({ json, post, openAsset, openPreview }) {
     if (!id) {
       project = null
       editor.show(null)
+      defold.reset()
       if (brief) form.elements.brief.value = brief
       $('archive').hidden = true
       await table.show(null, [])
@@ -66,6 +69,7 @@ export function mountProjects({ json, post, openAsset, openPreview }) {
     const result = await json(route + '/' + id)
     project = result.project
     editor.show(project)
+    defold.reset()
     $('archive').hidden = false
     $('archive').textContent = project.archived ? 'Восстановить' : 'Архивировать'
     await table.show(project, result.collections, collectionId, { collectionsView: Boolean(collectionId) })

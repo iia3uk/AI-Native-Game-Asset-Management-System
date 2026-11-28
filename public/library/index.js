@@ -89,7 +89,7 @@ function renderAnalysis(analysis, { keepOpen = false } = {}) {
   }
 }
 
-export function mountIndex({ json, post, openPreview, currentFolder }) {
+export function mountIndex({ json, post, openPreview, currentFolder, openDefold }) {
   const dialog = $('dialog')
   const details = $('metadata')
   const results = $('results')
@@ -120,7 +120,7 @@ export function mountIndex({ json, post, openPreview, currentFolder }) {
     void vision.refresh()
   } })
   const relations = mountAssetRelations($('relations'), { json, openAsset: selectIndexed })
-  const packages = mountPackageImporter({ dialog, json, post, openIndex,
+  const packages = mountPackageImporter({ dialog, json, post, openIndex, openDefold,
     hasWatchedLibraries: () => libraries.some(library => library.packageWatchFormats.length),
     openLibrary: id => run(async () => {
       await refreshLibraries(id)

@@ -1,0 +1,174 @@
+import { createHash } from 'node:crypto'
+import { dirname, posix } from 'node:path'
+import { fileInfo } from '../../../files/asset-files.mjs'
+import { isWaveArtifact, modelArtifact } from '../../../conversion/artifacts.mjs'
+import { IndexConflictError, IndexInputError } from '../../../index/index-errors.mjs'
+import { exportDestination, verifyExportSpace } from '../../../packages/export/plan.mjs'
+import { packageHashPattern, validPackageSegment } from '../../../packages/source.mjs'
+import { sharedDirectoryAvailable } from '../../../packages/storage/shared.mjs'
+import { projectBudget } from '../recommend.mjs'
+import { libraryScope } from '../settings.mjs'
+import { handoffAssetLimit, handoffProfile } from './profile.mjs'
+import { defoldLayout } from '../../../engines/defold/resources.mjs'
+import { readDefoldProject } from '../../../engines/defold/project.mjs'
+import { defoldComponentOptions } from '../../../engines/defold/components.mjs'
+import { bobPlatform } from '../../../engines/defold/bob.mjs'
+import { defoldPlatform } from '../../../engines/defold/platforms.mjs'
+import { viewerMaterialPlan } from '../../../engines/defold/unreal-materials.mjs'
+
+const fileLimit = 2000
+const byteLimit = 8 * 1024 ** 3
+const portableKey = path => path.normalize('NFC').toLowerCase()
+const safePath = path => path.length <= 2048 && path.split('/').every(segment => validPackageSegment(segment, 255))
+const samePath = (row, asset) => row?.id === asset.id && row.path === asset.path && row.hash === asset.hash && row.size === asset.size
+
+async function indexedFiles(index, asset, paths, folder, signal) {
+  const storage = index.libraryStorage(asset.libraryId)
+  if (storage && !sharedDirectoryAvailable(storage)) return { issue: 'unavailable' }
+  const rows = new Map(index.assetPaths(asset.libraryId, paths).map(row => [row.path, row]))
+  if (!samePath(rows.get(asset.path), asset)) return { issue: 'rescan-required' }
+  const files = []
+  for (const path of paths) {
+    signal.throwIfAborted()
+    const row = rows.get(path)
+    if (!safePath(path)) return { issue: 'unsafe-path' }
+    if (!row || !packageHashPattern.test(row.hash ?? '')) return { issue: 'missing-dependency', path }
+    const file = await fileInfo(asset.root, path)
+    if (!file || file.info.size !== row.size || file.info.mtimeMs !== row.mtime || file.info.ctimeMs !== row.ctime) {
+      return { issue: 'rescan-required', path }
+    }
+    files.push({ root: asset.root, file, id: row.id, libraryId: asset.libraryId, sourcePath: path,
+      path: folder + '/' + asset.libraryId + '/' + path, sha256: row.hash, size: row.size })
+  }
+  return { files }
+}
+
+async function planAsset(index, entry, profile, project, limits, signal, physics, libraryIds) {
+  if (!entry.available || !entry.hash) return { issue: 'unavailable' }
+  const { asset, analysis } = index.inspect(entry.id, { libraryIds }) ?? {}
+  if (!asset || asset.missingSince || asset.libraryId !== entry.libraryId || !samePath(asset, entry)) {
+    return { issue: 'rescan-required' }
+  }
+  const { ext } = asset
+  const formats = asset.kind === 'model' ? profile.models : asset.kind === 'image' ? profile.images : profile.audio
+  if (!formats.includes(ext)) return { issue: 'convert-format', formats }
+  const budget = project.maxFileMiB !== null && asset.size > project.maxFileMiB * 1024 ** 2
+    ? 'fail' : index.projectQuality(asset, limits).status
+  if (budget === 'fail' || budget === 'unknown') return { issue: 'budget-' + budget }
+
+  const paths = new Set([asset.path])
+  if (asset.kind === 'model' && ext !== 'fbx') {
+    for (const link of analysis.dependencies) {
+      if (link.status === 'embedded') continue
+      if (link.status !== 'available') return { issue: 'missing-dependency', path: link.path ?? undefined }
+      const extension = posix.extname(link.path).slice(1).toLowerCase()
+      const allowed = link.role === 'image' ? profile.images.includes(extension) :
+        link.role === 'buffer' ? extension === 'bin' : link.role === 'material-library' && extension === 'mtl'
+      if (!allowed) return { issue: 'dependency-format', path: link.path }
+      if (link.role === 'image' && !(link.dimensions?.width > 0 && link.dimensions?.height > 0)) {
+        return { issue: 'unrecognized-media', path: link.path }
+      }
+      paths.add(link.path)
+    }
+    if (!analysis.dependenciesComplete || !(analysis.metrics.triangles > 0)) {
+      return { issue: 'incomplete-model' }
+    }
+  }
+  if (asset.kind === 'image' && !(analysis.metrics.width > 0 && analysis.metrics.height > 0)) {
+    return { issue: 'unrecognized-media' }
+  }
+  const restored = physics ? await viewerMaterialPlan(index, asset, limits, signal) : []
+  for (const { baseColor, normal } of restored) {
+    paths.add(baseColor)
+    if (normal) paths.add(normal)
+  }
+  const result = await indexedFiles(index, asset, [...paths], profile.folder, signal)
+  if (!result.files) return result
+  const [first] = result.files
+  if (restored.length) {
+    first.path += '.source'
+    if (!safePath(first.path)) return { issue: 'unsafe-path' }
+  }
+  if ((ext === 'wav' && !await isWaveArtifact(first.file)) ||
+      (ext === 'fbx' && !await modelArtifact(asset.root, asset.path, ext, signal))) return { issue: 'unrecognized-media' }
+  const notice = ext === 'fbx' ? 'fbx-materials' : profile.audio.includes(ext) ? 'audio-codec' : undefined
+  const defold = physics && defoldComponentOptions(asset, analysis, physics)
+  const prefix = profile.folder + '/' + asset.libraryId + '/'
+  const unrealMaterials = restored.map(item => ({ ...item, baseColor: prefix + item.baseColor,
+    ...(item.normal && { normal: prefix + item.normal }) }))
+  return { ...result, ...(notice && { notice }), ...(defold && { defold }), ...(restored.length && { unrealMaterials }) }
+}
+
+export async function prepareProjectHandoff(index, projectId, collectionId, destinationPath, protectedRoots, signal, {
+  bob, libraryIds, engine,
+} = {}) {
+  signal.throwIfAborted()
+  const project = index.projects.get(projectId)
+  if (engine && project.engine !== engine) throw new IndexInputError('Проект не использует выбранный движок.')
+  if (bob && bob.stamp.platform !== bobPlatform(project.platform)) throw new IndexConflictError('Платформа проекта изменилась.')
+  const options = { limit: handoffAssetLimit, libraryIds }
+  const scope = libraryScope(project, libraryIds)
+  const { collection, assets, nextOffset } = index.projects.members(projectId, collectionId, options)
+  if (nextOffset !== null) throw new IndexInputError('В одной передаче можно подготовить до 100 ассетов.')
+  const roots = [...protectedRoots, ...index.libraries().map(library => library.root), ...index.packageStorage.paths()]
+  if (project.defoldProject) roots.push(dirname(project.defoldProject))
+  const destination = await exportDestination(destinationPath, roots)
+  const profile = handoffProfile(project.engine)
+  const physics = project.engine === 'defold' ? (project.defoldProject ?
+    (await readDefoldProject(project.defoldProject, { scanResources: false, signal })).physics : '2D') : null
+  const texturePreset = physics && defoldPlatform(project.platform)
+  const limits = projectBudget(project)
+  const files = new Map()
+  const spellings = new Map()
+  const entries = []
+  let bytes = 0
+  for (const asset of assets) {
+    signal.throwIfAborted()
+    const { id, libraryId, name, path, ext } = asset
+    const source = { id, libraryId, name, path, ext }
+    const { files: input, ...details } = await planAsset(index, asset, profile, project, limits, signal, physics, scope)
+    if (!input) {
+      entries.push({ source, ...details })
+      continue
+    }
+    for (const file of input) {
+      const segments = file.path.split('/')
+      let prefix = ''
+      for (const segment of segments) {
+        prefix = prefix ? prefix + '/' + segment : segment
+        const key = portableKey(prefix)
+        const prior = spellings.get(key)
+        if (prior && prior !== prefix) throw new IndexConflictError('Имена файлов совпадают при переносе между платформами.')
+        spellings.set(key, prefix)
+      }
+      const key = portableKey(file.path)
+      const prior = files.get(key)
+      if (prior) {
+        if (prior.id !== file.id || prior.path !== file.path || prior.sha256 !== file.sha256) {
+          throw new IndexConflictError('Имена файлов совпадают при переносе между платформами.')
+        }
+        continue
+      }
+      files.set(key, file)
+      bytes += file.size
+      if (bytes > byteLimit || files.size > fileLimit) throw new IndexInputError('Превышен лимит размера передачи.')
+    }
+    entries.push({ source, entry: input[0].path, files: input.map(file => file.path), ...details })
+  }
+  const snapshot = index.projects.members(projectId, collectionId, options)
+  if (index.projects.get(projectId).revision !== project.revision || snapshot.nextOffset !== null ||
+      JSON.stringify(snapshot.assets.map(asset => asset.id)) !== JSON.stringify(assets.map(asset => asset.id))) {
+    throw new IndexConflictError('Коллекция или проект изменились. Проверьте план снова.')
+  }
+  if (files.size) await verifyExportSpace(destination.path, bytes)
+  const manifest = { version: 1, project: { id: projectId, name: project.name, engine: project.engine, platform: project.platform,
+    revision: project.revision }, collection, folder: profile.folder, entries,
+    files: [...files.values()].map(({ path, sha256, size }) => ({ path, sha256, size })),
+    ...(physics && { native: { ...defoldLayout(profile.folder, collectionId), physics,
+      ...(texturePreset && { texturePreset, textureProfiles: profile.folder + '/asset-viewer.texture_profiles' }),
+      ...(bob && { profile: bob.profile, compatibility: 'bob-build-planned', bob: bob.stamp }) } }) }
+  const key = createHash('sha256').update(JSON.stringify([destination, manifest])).digest('hex')
+  const ready = entries.filter(entry => entry.entry).length
+  const plan = { ...manifest, key, destination: destination.path, ready, skipped: entries.length - ready, bytes }
+  return { plan, manifest, destination, files: [...files.values()] }
+}

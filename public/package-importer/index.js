@@ -42,7 +42,7 @@ function button(text, action) {
   return node
 }
 
-export function mountPackageImporter({ dialog, json, post, openIndex, openLibrary, hasWatchedLibraries }) {
+export function mountPackageImporter({ dialog, json, post, openIndex, openLibrary, hasWatchedLibraries, openDefold }) {
   mountEngineStatus({ json })
   const importOptions = mountImportOptions($)
   const section = $('importer')
@@ -238,6 +238,22 @@ export function mountPackageImporter({ dialog, json, post, openIndex, openLibrar
       const exporter = (!scan || !active(scan)) && mountPackageExport({ record, json, post,
         chooseFolder: bridge?.chooseFolder, element, button })
       if (exporter) details.append(exporter.panel)
+      if (openDefold && scan?.status === 'completed') {
+        const prepare = button('Подготовить коллекцию Defold', async () => {
+          if (busy) return
+          busy = prepare.disabled = true
+          try {
+            const prepared = await json(jobsRoute + '/' + record.id + '/prepare-defold', post({}))
+            $('dialog').close()
+            await openDefold(prepared)
+          } catch (error) {
+            showError(error)
+          } finally {
+            busy = prepare.disabled = false
+          }
+        })
+        details.append(prepare)
+      }
       const archiveControls = packageArchiveControls({ bridge, record, element, button })
       if (archiveControls) details.append(archiveControls)
       if (bridge?.cleanupSource && scan?.status === 'completed' &&

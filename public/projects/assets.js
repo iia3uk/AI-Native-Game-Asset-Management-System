@@ -1,4 +1,5 @@
 import { collectionMembersUrl, projectsUrl } from './data.js'
+import { mountProjectHandoff } from './handoff/index.js'
 
 const $ = name => document.getElementById('projects-' + name)
 const route = projectsUrl + '/'
@@ -28,6 +29,7 @@ export function mountProjectAssets({ json, post, run, update, inspect, preview }
   const collectionId = () => $('collection').value
   const collection = () => collections.find(entry => entry.id === collectionId())
   const membersUrl = () => collectionMembersUrl(project.id, collectionId())
+  const handoff = mountProjectHandoff($('handoff'), { json, post, run, chooseFolder: window.assetViewerDesktop?.chooseFolder })
 
   function bulkButtons() {
     const count = selected.size
@@ -61,6 +63,7 @@ export function mountProjectAssets({ json, post, run, update, inspect, preview }
     const details = [
       asset.classification?.description.ru,
       asset.available ? '' : 'Файл недоступен',
+      asset.defoldFormat === 'conversion-required' ? 'Для Defold нужна конвертация' : '',
       ...((asset.reasons ?? []).slice(0, 3).map(reason => (reason.label?.ru ?? reason.term) + ' (' + reasonSource[reason.source] + ')')),
     ].filter(Boolean)
     evidence.textContent = details.join(' · ')
@@ -108,6 +111,7 @@ export function mountProjectAssets({ json, post, run, update, inspect, preview }
     const page = await json(membersUrl() + '&limit=' + pageSize + '&offset=' + from)
     if (from > 0 && !page.assets.length) return readMembers(Math.max(0, from - pageSize))
     const total = collection()?.count
+    handoff.select(total ? project.id : null, collectionId())
     render(page.assets, total ? 'В коллекции ' + format.format(total) : 'Добавьте файлы из результатов подбора.', from, page.nextOffset)
   }
 
@@ -118,6 +122,7 @@ export function mountProjectAssets({ json, post, run, update, inspect, preview }
     search.hidden = !comparing
     $('collection-form').hidden = comparing || project?.archived
     $('plan').hidden = comparing
+    if (comparing) handoff.select(null, null)
   }
 
   async function show(record, available, active, { collectionsView = false } = {}) {
@@ -125,7 +130,11 @@ export function mountProjectAssets({ json, post, run, update, inspect, preview }
     const fresh = record?.id !== project?.id
     project = record
     collections = available
-    if (!project) return
+    handoff.reset()
+    if (!project) {
+      handoff.select(null, null)
+      return
+    }
     if (fresh) {
       mode = 'recommend'
       search.reset()

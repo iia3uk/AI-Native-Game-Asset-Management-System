@@ -207,13 +207,26 @@
               <option value="other">Другое</option>
             </select>
           </label>
-          <label>Платформа <input name="platform" maxlength="80" placeholder="ПК, Android…"></label>
+          <label>Платформа <input name="platform" maxlength="80" placeholder="Desktop" list="project-platforms"></label>
+          <datalist id="project-platforms">
+            <option value="Desktop"></option><option value="Mobile"></option><option value="HTML5"></option>
+          </datalist>
           <label>Жанр <input name="genre" maxlength="80"></label>
           <label>Стиль <input name="style" maxlength="80"></label>
         </div>
         <label>Описание игры
           <textarea name="brief" maxlength="1200" rows="3" placeholder="Стилизованная рыбалка у озера в сосновом лесу"></textarea>
         </label>
+        <details id="projects-defold" class="projects-fold">
+          <summary>Проект Defold</summary>
+          <label>Путь к game.project <input name="defoldProject" maxlength="2048" autocomplete="off"></label>
+          <div class="projects-actions">
+            <button class="control" type="button" data-browse hidden>Выбрать папку проекта…</button>
+            <button class="control" type="button" data-scan disabled>Проверить ресурсы</button>
+          </div>
+          <p class="notice" data-status role="status"></p>
+          <ul data-types></ul>
+        </details>
         <details id="projects-scope" class="projects-fold">
           <summary id="projects-scope-summary">Библиотеки</summary>
           <p class="notice">Без отметок используется весь подключённый каталог.</p>
@@ -263,6 +276,29 @@
           <button id="projects-bulk" class="control primary-control" type="button" disabled>Добавить в коллекцию</button>
           <button id="projects-plan" class="control" type="button" hidden>План экспорта · JSON</button>
         </div>
+        <details id="projects-handoff" class="projects-fold projects-handoff" hidden>
+          <summary data-label="title">Передать файлы в движок</summary>
+          <div class="projects-actions projects-handoff-language">
+            <label for="projects-handoff-language" data-label="language">Язык</label>
+            <select id="projects-handoff-language" data-language>
+              <option value="ru">Русский</option><option value="en">English</option>
+            </select>
+          </div>
+          <form>
+            <label><span data-label="destination">Папка назначения</span><input name="destination" required maxlength="4096" autocomplete="off"></label>
+            <div class="projects-actions">
+              <button class="control" type="button" data-browse data-label="browse" hidden>Обзор…</button>
+              <button class="control" type="submit" data-label="preview">Проверить коллекцию</button>
+              <button class="control primary-control" type="button" data-publish data-label="publish" hidden>Копировать файлы</button>
+            </div>
+          </form>
+          <p class="notice" role="status" data-status></p>
+          <p class="notice" data-native hidden></p>
+          <details data-listing hidden>
+            <summary data-label="heading">Файлы и замечания</summary>
+            <ul data-entries></ul>
+          </details>
+        </details>
         <ul id="projects-results" class="projects-results" aria-label="Ассеты проекта"></ul>
         <nav class="projects-actions" aria-label="Страницы коллекции">
           <button id="projects-prev" class="control" type="button" hidden>Назад</button>

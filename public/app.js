@@ -615,6 +615,7 @@ async function openIndexedPreview({ folder: info, groupId, fileId }) {
 const indexed = mountIndex({ json, post,
   currentFolder: () => state.folder?.demo ? null : state.folder?.root,
   openPreview: openIndexedPreview,
+  openDefold: ({ project, collections }) => projects.open({ id: project.id, collectionId: collections[0]?.id }),
 })
 mountDesktopDrop(window.assetViewerDesktop, {
   library: ([path]) => indexed.stageLibrary(path),

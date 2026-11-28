@@ -34,6 +34,13 @@ The current development version is `0.1.0`. Product and Beta development starts 
 - Collections retain indexed asset IDs across rescans and renames. Bulk updates, local JSON export plans and project archival are available in the workspace. Export plans include dependency evidence and the existing selective package export reference when an artifact can be matched to its import manifest. Read-only MCP project tools require explicit project access as well as the library scope.
 - The bilingual Asset Assistant finds local matches for up to six tasks, displays evidence and coverage, and saves selected files into an existing project collection. It can also start a new project with the draft brief. CLI and the scoped MCP tool share the same read-only planner. Desktop smoke covers starting a project and reopening a saved collection. The unpacked Windows build completes a shortlist with one match and one gap and saves the selected file.
 
+## Defold pipeline
+
+- Defold editor discovery reads local version and engine SHA metadata. Connecting a `game.project` lists its native resources and project physics settings without changing the project.
+- A completed Unity or Unreal job prepares a scoped Defold project and collections. The handoff stages verified GLB/glTF, images and audio, creates native resources and records compatibility and content hashes. CLI, the project panel, completed automation runs and opt-in scoped MCP use the same handoff.
+- The Windows demo builds and runs with Bob 1.14.0 and 1.14.1. The 1.14.1 run binds five PBR texture roles. The demo checks an animated skinned model alongside static geometry, sprites, an atlas, a tile source, sound and a 2D collider. The installed editor exposes search and import commands, and the command-line importer verifies a new prototype in an isolated project. [Defold usage and verification](DEFOLD.md).
+- Bob 1.14.1 compiled Windows, Android and HTML5 exports with their texture profiles. Real Unity AssetBundle and Unreal cooked mesh imports reached native objects. Two legacy UE Viewer models from the local StylizedCraftAssets pack compiled after resolving their exact material textures and repairing invalid bounds and shading vectors in derivative files.
+
 ## Active stabilization
 
 - Schema 25 adds saved AI endpoint and model preferences for the desktop, server and CLI. The system workspace also reports decoder and engine discovery, profile and cache status, and SQLite integrity. It creates online index backups through the existing backup routine. The diagnostics routes remain available for empty, damaged and incompatible indexes.

@@ -40,8 +40,8 @@ export async function startMcp(database, env = process.env) {
   const index = new AssetIndex(database, { readOnly: true })
   const server = new McpServer({ name: 'Asset Viewer', version: '0.1.0' })
   const audit = env.ASSET_VIEWER_MCP_LOG === '1'
-  const tool = (name, description, inputSchema, run, serialize = result) =>
-    server.registerTool(name, { description: description + ' ' + fileText, inputSchema, annotations }, async args => {
+  const tool = (name, description, inputSchema, run, serialize = result, toolAnnotations = annotations) =>
+    server.registerTool(name, { description: description + ' ' + fileText, inputSchema, annotations: toolAnnotations }, async args => {
       try {
         const output = serialize(await run(args))
         if (audit) console.error(JSON.stringify({ tool: name, ok: true }))
@@ -117,7 +117,7 @@ export async function startMcp(database, env = process.env) {
     })
   tool('find_identical_assets', 'Find available indexed files with exactly this SHA-256.', { ...paging, hash },
     args => page(index.search({ ...args, libraryIds })))
-  registerProjectTools(tool, index, { libraryIds, importDirectory: paths.imports, env, summary })
+  registerProjectTools(tool, index, { libraryIds, paths, env, summary })
   const transport = new StdioServerTransport()
   server.server.onclose = () => void index.close()
   try {

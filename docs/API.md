@@ -37,6 +37,10 @@ The server binds to IPv4 loopback. Browser writes require the current origin and
 | POST | `/api/index/projects/:id/collections` | Create one named collection with `name` |
 | GET / POST | `/api/index/projects/:id/members?collection=<id>` | Page collection members, or atomically update up to 100 IDs with `assetIds` and `action` (`add` or `remove`) |
 | GET | `/api/index/projects/:id/export-plan?collection=<id>` | Read-only plan with budget checks, dependency evidence and optional managed package reference. Accepts `offset` and `limit` (1–20) |
+| POST | `/api/index/projects/:id/defold-resources` | Inspect the saved `defoldProject` path. Returns resource counts and the first 20 relative paths |
+| POST | `/api/index/projects/:id/handoff-plan?collection=<id>` | Preview an export to the explicit absolute `destination` folder. The plan key binds the project, destination and indexed files |
+| POST | `/api/index/projects/:id/handoff?collection=<id>` | Publish the verified preview with `{ destination, key }`. Defold returns native collection details and Bob validation status |
+| POST | `/api/index/jobs/:id/prepare-defold` | Prepare scoped Defold collections from a completed and indexed Unity or Unreal import. Reopening an existing project returns 200 |
 | GET | `/api/index/semantic` | Provider status and batch size. Optional `library` adds coverage for that library |
 | POST | `/api/index/semantic/build` | `libraryId`, optional `limit` (1–64), and for an external provider `allowRemote: true` plus the `confirmation` from status for the same library. Returns `written`, provider status and updated coverage |
 | POST | `/api/index/semantic/search` | `q`, `libraryId`, optional `kind` and `limit` (1–100). External calls require `allowRemote: true` and the current `confirmation`. Returns a result page and `semantic` status |
@@ -72,7 +76,7 @@ The server binds to IPv4 loopback. Browser writes require the current origin and
 | GET | `/api/index/jobs/:id/manifest?limit=50&offset=0` | Returns `assets`, `total`, `nextOffset` and a `recovery` array in the same order as `assets`. Each recovery row reports `processing`, `fidelity`, `original` and `cleanup`. The maximum limit is 100 |
 | POST | `/api/index/jobs/:id/export-plan` | `{"destination":"<absolute local folder>"}` previews a whole package export. Optional `asset` selects one item by zero-based manifest offset |
 | POST | `/api/index/jobs/:id/export` | Send the same destination and selection with the plan's `key`. Returns 201 and the new `directory` |
-| GET | `/api/index/engines` | Lists detected Unity, Unreal and Blender executables and available version metadata without starting an editor |
+| GET | `/api/index/engines` | Lists detected Defold, Unity, Unreal and Blender executables and available version metadata without starting an editor |
 | POST | `/api/demo` | Creates and opens a separate procedural demo session on demand |
 
 Structured search uses `.` for a package at the selected folder itself. A returned `root` and `path` can be used together for inspection and import. The structured list can include both Unreal sources and Unity archives from the same folder.

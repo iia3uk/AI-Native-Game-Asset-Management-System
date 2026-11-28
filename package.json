@@ -52,6 +52,7 @@
       "!core/engines/unreal/decoder/worker/**",
       "!core/engines/unity/bundle/worker/**",
       "desktop/**",
+      "integrations/defold/**",
       "public/**",
       "scripts/export-blend.py",
       "scripts/*.mjs",
@@ -66,6 +67,7 @@
     ],
     "asarUnpack": [
       "scripts/export-blend.py",
+      "integrations/defold/*.editor_script",
       "core/engines/blender/scripts/*.py"
     ],
     "win": {

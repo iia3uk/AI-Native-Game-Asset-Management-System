@@ -5,12 +5,14 @@ import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { promisify } from 'node:util'
 import { startServer, testDirectory } from '../server-fixture.mjs'
-import { fixtureTexture, unityEntries, writeUnityFixture } from '../fixtures/unitypackage.mjs'
+import { unityEntries, writeUnityFixture } from '../fixtures/unitypackage.mjs'
+import { encodePngScanlines } from '../../core/files/png.mjs'
 
 const execute = promisify(execFile)
 const release = resolve(process.env.ASSET_VIEWER_TEST_PACKAGED_DIR || 'release/win-unpacked')
 const executable = join(release, 'Asset Viewer.exe')
 const cli = join(release, 'resources', 'app.asar', 'scripts', 'asset-viewer.mjs')
+const fixtureTexture = encodePngScanlines(2, 2, Buffer.alloc(14, 0))
 
 test('the packaged app classifies an indexed file and searches offline in Russian', { timeout: 30_000 }, async t => {
   const root = await testDirectory(t)
@@ -78,6 +80,13 @@ test('the packaged app classifies an indexed file and searches offline in Russia
     [['Selected/allowed.unitypackage', 'glb']])
   assert.equal((await query('search', 'selected-texture.png')).assets[0].classification.type, 'texture')
   assert.deepEqual((await query('search', 'ignored-texture.png')).assets, [])
+  const destination = join(root, 'defold')
+  await mkdir(destination)
+  const exported = await query('automation-defold', run.id, '--destination', destination)
+  assert.deepEqual(exported.issues, [])
+  const [{ directory, collection, objects }] = exported.projects[0].exports
+  assert.equal(objects, 1)
+  assert.match(await readFile(join(directory, collection), 'utf8'), /prototype:.*\.go"/)
   const project = await query('project-save', '--set-json', JSON.stringify({
     name: 'Pine lakeside game', brief: 'Нужны сосны', engine: 'defold', platform: 'Desktop', libraryIds: [id],
     limits: { maxTriangles: 1 },

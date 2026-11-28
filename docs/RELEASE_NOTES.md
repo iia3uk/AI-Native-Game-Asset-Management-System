@@ -19,6 +19,7 @@
 - Repeat an IoStore import containing only textures, audio and other files without convertible geometry across Blender installations. The importer reuses the verified output in the same format configuration.
 - Save engine and platform budgets in game projects, shortlist local matches and plan exports from named collections.
 - Use **Asset Assistant** to match several game tasks offline, see the reasons and gaps, and save selected results to a project collection.
+- Prepare a native Defold collection from a completed Unity or Unreal package, check it with the selected Bob build and import a game object or collection from the optional editor extension. [Defold workflow](DEFOLD.md).
 - Configure AI providers, check the SQLite index, back it up and discover local editors and decoders from **Settings**.
 - Use **Overview** to open a connected library, inspect a recent job or follow an automation run from one screen.
 

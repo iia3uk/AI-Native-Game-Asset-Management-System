@@ -18,6 +18,8 @@ Library automation can run after file changes or on an interval. It scans and cl
 
 Game projects save design briefs and technical budgets. Asset Assistant finds local matches for several tasks, shows remaining gaps and saves selected files into collections with export plans. [Project workflow](docs/USER_GUIDE.md#plan-a-game-project).
 
+Defold is the primary engine target. Prepare native objects and collections from indexed Unity and Unreal outputs, check an export with Bob, or import it with the optional editor extension. [Defold pipeline](docs/DEFOLD.md).
+
 [Русский README](README.ru.md) · [User guide](docs/USER_GUIDE.md) · [Format matrix](docs/SUPPORTED_FORMATS.md) · [Release notes](docs/RELEASE_NOTES.md) · [Development status](docs/STATUS.md)
 
 ![Asset Viewer with the procedural woodland cabin demo](docs/screenshots/demo.png)
@@ -49,7 +51,7 @@ Use `npm run desktop` for the Electron app. Use `npm run build:windows` to creat
 - Indexed tags, categories, notes, review decisions and license text.
 - Offline classification and ranked search with English and Russian terms and measured triangle budgets. File cards show how suggested tags were inferred.
 - Related asset cards connect models, textures, materials, skeletons, animation, LODs and collisions where verified file or import evidence is available.
-- JSON CLI commands for asset search, export, scans, backups and diagnostics. A read-only local [MCP server](docs/MCP.md) exposes paginated metadata access.
+- JSON CLI commands for asset search, export, scans, backups and diagnostics. The local [MCP server](docs/MCP.md) exposes paginated metadata and an optional scoped Defold export.
 
 Blender is optional. The viewer uses it to prepare GLB previews for BLEND, USD and Alembic. See the [user guide](docs/USER_GUIDE.md) for formats and settings.
 

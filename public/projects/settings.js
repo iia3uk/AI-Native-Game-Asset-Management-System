@@ -27,7 +27,7 @@ export function projectEditor(form, libraries) {
       return label
     }))
     summary()
-    for (const field of ['name', 'engine', 'genre', 'style', 'platform', 'brief', 'maxFileMiB']) {
+    for (const field of ['name', 'engine', 'genre', 'style', 'platform', 'brief', 'maxFileMiB', 'defoldProject']) {
       fields[field].value = project?.[field] ?? (field === 'engine' ? 'defold' : '')
     }
     for (const key of numericLimits) fields[key].value = project?.limits[key] ?? ''
@@ -43,7 +43,8 @@ export function projectEditor(form, libraries) {
       if (fields[key].value !== '') limits[key] = fields[key].valueAsNumber
     }
     limits.requireVerifiedDependencies = fields.requireVerifiedDependencies.checked
-    return { ...result, libraryIds: values(), limits, maxFileMiB: fields.maxFileMiB.valueAsNumber || null,
+    return { ...result, defoldProject: fields.defoldProject.value.trim(), libraryIds: values(), limits,
+      maxFileMiB: fields.maxFileMiB.valueAsNumber || null,
       archived: project?.archived ?? false, ...(project && { revision: project.revision }) }
   }
 

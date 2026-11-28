@@ -101,6 +101,20 @@ test('a change rule resumes after restart, imports a scoped package and prepares
     const cliStatus = await promisify(execFile)(process.execPath, [cli, 'automation-status', library.id, '--json'],
       { windowsHide: true, env: { ...process.env, ASSET_VIEWER_DATA_DIR: join(directory, 'data') } })
     assert.equal(JSON.parse(cliStatus.stdout).runs[0].id, initial.id)
+    const destination = join(directory, 'defold-export')
+    await mkdir(destination)
+    const { stdout } = await promisify(execFile)(process.execPath,
+      [cli, 'automation-defold', initial.id, '--destination', destination, '--json'], {
+        windowsHide: true, env: { ...process.env, ASSET_VIEWER_DATA_DIR: join(directory, 'data'),
+          ASSET_VIEWER_DEFOLD_BOB: '' },
+      })
+    const defold = JSON.parse(stdout)
+    assert.deepEqual(defold.issues, [])
+    assert.equal(defold.projects.length, expectedImports.length)
+    for (const project of defold.projects) {
+      assert.equal(project.exports[0].objects, 1)
+      assert.ok((await readFile(join(project.exports[0].directory, project.exports[0].collection), 'utf8')).includes('prototype:'))
+    }
 
     await writeFile(join(root, 'new-during-watch.obj'), '# new file\n' + fixtureModel)
     const next = await settled(status, result => result.runs[0]?.trigger === 'change' && result.runs[0]?.finishedAt)

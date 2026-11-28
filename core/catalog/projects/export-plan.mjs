@@ -2,6 +2,7 @@ import { IndexConflictError } from '../../index/index-errors.mjs'
 import { assetGroup } from '../relations/asset-group.mjs'
 import { libraryScope, pageSize } from './settings.mjs'
 import { projectBudget } from './recommend.mjs'
+import { handoffProfile } from './handoff/profile.mjs'
 
 export async function projectExportPlan(index, projectId, collectionId, {
   importDirectory, libraryIds, limit = 12, offset = 0,
@@ -40,5 +41,5 @@ export async function projectExportPlan(index, projectId, collectionId, {
     throw new IndexConflictError('Параметры проекта изменились. Постройте план снова.')
   }
   return { version: 1, project: { id: project.id, name: project.name, engine: project.engine, platform: project.platform },
-    collection: page.collection, offset, nextOffset: page.nextOffset, assets }
+    handoffProfile: handoffProfile(project.engine), collection: page.collection, offset, nextOffset: page.nextOffset, assets }
 }

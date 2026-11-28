@@ -1,0 +1,60 @@
+# Defold asset pipeline
+
+Defold is the primary game engine target. Asset Viewer extracts Unity and Unreal inputs through the existing format-specific importers and uses the shared catalog and project budgets. Native resource generation lives under `core/engines/defold/`.
+
+## From a package to game objects
+
+1. Import a supported Unity or Unreal package with GLB selected and wait for the output library scan.
+2. Open the completed job and choose **Подготовить коллекцию Defold**. The importer selects eligible indexed artifacts from that job, prioritizes recovered model derivatives and places the assets in collections of up to 100 members. Preparing the same job again opens the existing project.
+3. In Projects, choose **Передать файлы в движок** and select a staging destination outside your game project and asset libraries. Review the collection, then publish the files.
+4. Open the generated collection or import it with the optional editor extension. The manifest lists resource files, skipped assets, SHA-256 hashes, material limitations and the Bob build status.
+
+The export contains models, prototypes and a collection. An animated model with one clip receives an animationset and a default animation named after the file. A model with multiple clips references the glTF directly so the builder can load all of them. PNG and JPEG assets receive sprites and atlases. WAV and Ogg assets receive sound components. Existing glTF geometry, UVs, skins, animations and linked buffers retain their original bytes.
+
+For a legacy UE Viewer glTF missing base color, the exporter can resolve a unique material dump and its exact named textures within the same indexed pack. It creates a separate bound glTF and repairs invalid legacy position bounds, normals and tangents where possible. The source glTF and its geometry buffer are preserved, and the manifest records restored slots.
+
+Use the indexed file's manual tags to describe the intended Defold component. `defold-tiles-32x32` specifies a 32 by 32 pixel tile grid. Use the actual width and height for other sheets. `defold-box` requests a static box collider where the imported static mesh has valid scene bounds. The connected project's 2D or 3D physics setting determines which bounds apply. The collider uses group `asset` and mask `actor`.
+
+## Project connection and platform
+
+In **Проекты**, select Defold and save the path to `game.project`. **Проверить ресурсы** reads the project settings and shows counts by resource type. Use `defold-project` in the CLI for the relative resource paths. The application treats connected project files as read-only during inspection and export.
+
+The platform field recognizes `Desktop`, `Mobile`, `Android`, `iOS` and `HTML5`. Presets supply default limits of 100,000 triangles and 4096 px for Desktop, or 20,000 triangles and 2048 px for Mobile and HTML5. Project-specific limits take precedence. The local assistant uses those budgets and prioritizes directly exportable formats among equally relevant matches.
+
+Named platforms generate an `asset-viewer.texture_profiles` resource for the exported files. Mobile and HTML5 apply Basis Universal to generated atlases and tile sources. Model maps use RGBA. Bob applies the profile in its isolated validation build. A destination project can merge the generated path settings and profiles into its existing profile, or select the generated profile in Graphics settings. Geometry simplification is outside this flow. [Texture profiles](https://defold.com/manuals/texture-profiles/).
+
+## Verify with Bob
+
+Set `ASSET_VIEWER_DEFOLD_BOB` to the absolute path of a trusted official `bob.jar` before launching Asset Viewer or its CLI. Java must be on PATH. The optional JDK `jar` executable lets Asset Viewer detect the glTF shader resources in that exact builder. When configured, the builder compiles the export in a staging project. The manifest records the Bob version, engine SHA and target. The build must succeed before publication.
+
+Defold 1.14.0 uses the base-color material profile. A Bob distribution with `gltf.material` and `gltf_skinned.material` enables glTF PBR, with bindings for base color, metallic and roughness, normal, occlusion and emissive. The manifest flags associated maps that could not be bound and UV transforms or material features that need review. Missing builder configuration yields `bob-not-run`. [Bob](https://defold.com/manuals/bob/) · [Defold model import](https://defold.com/manuals/importing-models/) · [PBR](https://defold.com/manuals/physically-based-rendering/).
+
+## Optional editor commands
+
+Copy [asset_viewer.editor_script](../integrations/defold/asset_viewer.editor_script) into your Defold project and reload editor scripts. The **Edit** menu adds four Asset Viewer commands. Run the standalone Asset Viewer service with `npm start` at `http://127.0.0.1:8177` for opening the library, searching and inspecting metadata.
+
+For import, choose **Import ready game object** or **Import ready collection** and select the trusted checkout's `scripts/asset-viewer.mjs`. The commands require Node on PATH. Select a published `Handoff` folder, review the project and file count, then confirm. The installer checks source hashes, regenerates the resources and writes them under a fresh `asset-viewer-import-*/content/` folder. It leaves existing resources and project settings in place. The selected model includes its verified dependencies. A matching editor version preserves the export's verified PBR profile. [Editor scripts](https://defold.com/manuals/editor-scripts/) · [Editor API](https://defold.com/ref/editor-lua/).
+
+## CLI, automation and MCP
+
+```text
+asset-viewer engines --json
+asset-viewer defold-project "C:/games/MyGame/game.project" --json
+asset-viewer project-from-package IMPORT_JOB_ID --json
+asset-viewer project-handoff PROJECT_ID COLLECTION_ID --destination "C:/exports" --json
+asset-viewer project-handoff PROJECT_ID COLLECTION_ID --destination "C:/exports" --plan-key PLAN_KEY --json
+asset-viewer automation-defold FINISHED_RUN_ID --destination "C:/exports" --json
+asset-viewer defold-install "C:/exports/AssetViewer-defold-XXXXXX/Handoff" "C:/games/MyGame/game.project" --json
+```
+
+Without `--destination`, `automation-defold` prepares projects from completed package jobs in that workflow run. With an explicit destination it publishes reviewed-format collections to new folders and reports failures and skipped assets. `defold-install` previews by default. Pass the returned `--plan-key` to install. Use `--asset` with an indexed asset ID for one object or omit it for a collection.
+
+The local MCP server exposes `plan_defold_collection` and `export_defold_collection` only when the operator configures an existing folder via `ASSET_VIEWER_MCP_DEFOLD_EXPORT` and explicitly allows both project and library IDs. Preview yields a collection-specific key. A user-approved export creates a new folder inside the configured destination. See [MCP scopes](MCP.md).
+
+## Reproduce the Windows demo
+
+```powershell
+node scripts/verify-defold-demo.mjs C:/path/to/bob.jar release --run
+```
+
+The verifier creates a new demo workspace, indexes authored test media, invokes the real export CLI, assembles the project, builds a Windows bundle and runs it when `--run` is provided. The scene contains textured static and skinned models, a skeleton animation, an atlas sprite, a tile source, audio and a static collider. Runtime verifies animation playback and writes `DEFOLD_ASSET_VIEWER_READY`. The project and bundle paths are printed and recorded in the workspace's `verification.json`.

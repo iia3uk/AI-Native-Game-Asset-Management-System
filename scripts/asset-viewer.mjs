@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { AssetIndex, IndexInputError } from '../core/index/asset-index.mjs'
 import { discoverAssets, folderPath } from '../core/files/asset-files.mjs'
@@ -11,18 +12,21 @@ import { inspectPackage, packageOptions } from '../core/packages/dispatch.mjs'
 import { importSource } from '../core/packages/source.mjs'
 import { importUnityBundle } from '../core/packages/unity/bundle/import.mjs'
 import { engineInventory } from '../core/engines/inventory.mjs'
+import { readDefoldProject } from '../core/engines/defold/project.mjs'
+import { installDefoldHandoff } from '../core/engines/defold/editor/install.mjs'
 import { inspectUnreal } from '../core/packages/unreal/inspect.mjs'
 import { exportUnrealWithEditor } from '../core/packages/unreal/export.mjs'
 import { extractUnrealPak } from '../core/packages/unreal/pak/import.mjs'
 import { processIoStore } from '../core/packages/unreal/iostore/import.mjs'
 import { isIoStorePath } from '../core/packages/unreal/iostore/source.mjs'
 import { runPackageFolder } from './cli/package-folder.mjs'
-import { runPackageExport } from './cli/package-export.mjs'
+import { cliExportRoots, runPackageExport } from './cli/package-export.mjs'
 import { assetGroup, assetGroupDocument } from '../core/catalog/relations/asset-group.mjs'
 import { semanticCatalog } from '../core/catalog/embeddings/search.mjs'
 import { queueSimilarity, similarAssets, similarityBatch } from '../core/catalog/similarity/catalog.mjs'
 import { waitForAutomation } from './cli/automation.mjs'
 import { automationPreset } from '../core/processing/automation/preset.mjs'
+import { automationDefold } from '../core/processing/automation/defold.mjs'
 import { runProjectCommand } from './cli/projects.mjs'
 import { visionCatalog } from '../core/catalog/vision/catalog.mjs'
 
@@ -58,6 +62,9 @@ const commands = {
   'unreal-export': { args: ['absolute-path'], options: { 'unreal-version': string } },
   'unreal-extract': { args: ['absolute-path'], options: { inspect: flag, fbx: flag } },
   engines: { args: [], options: { 'unity-project': string, 'unreal-project': string } },
+  'defold-project': { args: ['absolute-game.project'], options: {} },
+  'defold-install': { args: ['absolute-handoff-folder', 'absolute-game.project?'],
+    options: { asset: string, 'plan-key': string, 'editor-version': string } },
   'thumbnail-cache': { args: [], options: { clear: flag, 'dry-run': flag } },
   profiles: { args: [], options: {} },
   profile: { args: ['profile-id'], options: { 'set-json': string, reset: flag } },
@@ -71,6 +78,7 @@ const commands = {
   'automation-retry': { args: ['run-id'], options: { queue: flag } },
   'automation-cancel': { args: ['run-id'], options: {} },
   'automation-jobs': { args: ['run-id'], options: paging },
+  'automation-defold': { args: ['completed-run-id'], options: { destination: string } },
   projects: { args: [], options: paging },
   project: { args: ['project-id'], options: {} },
   'project-save': { args: ['project-id?'], options: { 'set-json': string } },
@@ -79,6 +87,8 @@ const commands = {
   'project-recommend': { args: ['project-id', 'query?'], options: { type: string, limit: string } },
   'project-shortlist': { args: ['project-id', 'brief'], options: {} },
   'project-export-plan': { args: ['project-id', 'collection-id'], options: paging },
+  'project-handoff': { args: ['project-id', 'collection-id'], options: { destination: string, 'plan-key': string } },
+  'project-from-package': { args: ['completed-package-job-id'], options: {} },
   export: { args: [], options: { library: string } },
   doctor: { args: [], options: {} },
   backup: { args: [], options: { 'dry-run': flag } },
@@ -295,6 +305,14 @@ async function execute(index, paths, command, [input, setting], values) {
       const { limit, offset } = page(values)
       return index.automations.jobs(input, limit, offset)
     }
+    case 'automation-defold': {
+      const result = await automationDefold(index, input, {
+        importDirectory: paths.imports, destination: values.destination,
+        protectedRoots: await cliExportRoots(paths), signal: AbortSignal.timeout(600_000),
+      })
+      if (result.issues.length) process.exitCode = 1
+      return result
+    }
     case 'export': return index.exportMetadata(values.library)
     case 'doctor': return { node: process.version, platform: process.platform, database: paths.database, ...index.integrity() }
     case 'backup': return { path: await index.backup(paths.backups) }
@@ -328,6 +346,11 @@ async function main([command, ...args]) {
   const paths = dataPaths()
   if (command === 'engines') return print(await engineInventory({
     unityProject: values['unity-project'], unrealProject: values['unreal-project'],
+  }), values.json)
+  if (command === 'defold-project') return print(await readDefoldProject(input, { signal: AbortSignal.timeout(30_000) }), values.json)
+  if (command === 'defold-install') return print(await installDefoldHandoff(input, setting ?? resolve('game.project'), {
+    asset: values.asset, key: values['plan-key'], editorVersion: values['editor-version'],
+    protectedRoots: await cliExportRoots(paths), signal: AbortSignal.timeout(300_000),
   }), values.json)
   if (command === 'unreal-inspect') {
     return print(await inspectUnreal(input, { signal: AbortSignal.timeout(120_000) }), values.json)
@@ -395,8 +418,8 @@ async function main([command, ...args]) {
   const queuesPreview = command === 'preview' && !values.status
   const changesJob = command === 'jobs' && Object.keys(jobActions).filter(action => values[action]).length
   if (changesJob && (!input || changesJob > 1)) throw new IndexInputError('Specify a job ID and one action.')
-  const modifiesAutomation = ['automation-set', 'automation-run', 'automation-retry', 'automation-cancel'].includes(command)
-  const modifiesProject = ['project-save', 'project-collection'].includes(command) ||
+  const modifiesAutomation = ['automation-set', 'automation-run', 'automation-retry', 'automation-cancel', 'automation-defold'].includes(command)
+  const modifiesProject = ['project-save', 'project-collection', 'project-from-package'].includes(command) ||
     (command === 'project-members' && (values.add !== undefined || values.remove !== undefined))
   const readOnly = (!['connect', 'scan', 'watch', 'watch-packages', 'embedding-index', 'similarity-build', 'vision'].includes(command) &&
     !modifiesAutomation && !modifiesProject &&

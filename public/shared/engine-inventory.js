@@ -1,9 +1,9 @@
-const labels = { unity: 'Unity Editor', unreal: 'Unreal Editor', blender: 'Blender' }
+const labels = { defold: 'Defold Editor', unity: 'Unity Editor', unreal: 'Unreal Editor', blender: 'Blender' }
 
 export function renderEngineInventory(list, inventory, { missing = 'Установка не обнаружена', unknown = 'Версия неизвестна' } = {}) {
   list.replaceChildren()
   for (const [engine, label] of Object.entries(labels)) {
-    const candidates = inventory[engine]
+    const candidates = inventory[engine] ?? []
     if (!candidates.length) {
       const row = document.createElement('li')
       row.textContent = label + ' · ' + missing

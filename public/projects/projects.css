@@ -35,6 +35,12 @@
 .projects-new-collection { display: flex; gap: 8px; align-items: end; margin-top: 10px; }
 .projects-new-collection > label { flex: 1 1 220px; }
 .projects-result-toolbar { margin-block: 8px; }
+.projects-handoff { margin-block: 8px; overflow-wrap: anywhere; }
+.projects-handoff-language select { width: auto; margin: 0; }
+.projects-handoff form { display: grid; gap: 6px; margin-top: 8px; }
+.projects-handoff ul { max-height: 190px; overflow: auto; padding-inline-start: 20px; margin-block: 6px; }
+.projects-handoff li { font-size: 13px; margin-bottom: 5px; }
+.projects-handoff small { display: block; color: var(--muted); }
 .projects-results { list-style: none; display: grid; gap: 5px; margin: 0 0 8px; padding: 0; max-height: min(54vh, 500px); overflow: auto; }
 .projects-results li {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 9px;

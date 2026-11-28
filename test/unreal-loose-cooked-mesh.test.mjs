@@ -188,6 +188,16 @@ test('versioned cooked StaticMesh import preserves two LODs and publishes a text
       assert.ok(indexed.some(item => item.path === previewCollision.path))
       const asset = manifest.assets.indexOf(panel)
       const route = jobs + job.id
+      const defold = await post(server, route + '/prepare-defold', {}, 201)
+      const handoff = '/api/index/projects/' + defold.project.id
+      const collection = '?collection=' + defold.collections[0].id
+      const defoldPlan = await post(server, handoff + '/handoff-plan' + collection, { destination })
+      assert.ok(defoldPlan.entries.some(entry => entry.source.path === products[0].path && entry.entry))
+      assert.ok(!defoldPlan.entries.some(entry => [products[1].path, previewCollision.path].includes(entry.source.path)))
+      const native = await post(server, handoff + '/handoff' + collection, { destination, key: defoldPlan.key }, 201)
+      const converted = native.native.objects.find(object => object.sourceId === base.id)
+      assert.equal(converted.type, 'model')
+      assert.match(await readFile(join(native.directory, converted.component), 'utf8'), /color-0\.png/)
       const plan = await post(server, route + '/export-plan', { destination, asset })
       assert.equal(plan.unresolved, 0)
       const exported = await post(server, route + '/export', { destination, asset, key: plan.key }, 201)

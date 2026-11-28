@@ -62,15 +62,45 @@ export class GameProjectCatalog {
       }
       const now = timeNow()
       const key = id ?? randomUUID()
-      this.#db.prepare(`INSERT INTO game_projects (id, name, settings, revision, archived, created_at, updated_at)
-        VALUES (?, ?, ?, 1, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, settings = excluded.settings,
-          revision = revision + 1, archived = excluded.archived, updated_at = excluded.updated_at`)
-        .run(key, name, JSON.stringify(settings), Number(archived), now, now)
-      this.#db.prepare('DELETE FROM game_project_libraries WHERE project_id = ?').run(key)
-      const insert = this.#db.prepare('INSERT INTO game_project_libraries VALUES (?, ?)')
-      for (const library of libraryIds) insert.run(key, library)
+      this.#writeProject(key, name, { ...settings, ...(stored?.packageJobId && { packageJobId: stored.packageJobId }) },
+        archived, libraryIds, now)
       if (!stored) this.#insertCollection(key, 'Отбор', now)
       return this.get(key)
+    })
+  }
+
+  #writeProject(id, name, settings, archived, libraryIds, now) {
+    this.#db.prepare(`INSERT INTO game_projects (id, name, settings, revision, archived, created_at, updated_at)
+      VALUES (?, ?, ?, 1, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, settings = excluded.settings,
+        revision = revision + 1, archived = excluded.archived, updated_at = excluded.updated_at`)
+      .run(id, name, JSON.stringify(settings), Number(archived), now, now)
+    this.#db.prepare('DELETE FROM game_project_libraries WHERE project_id = ?').run(id)
+    const insert = this.#db.prepare('INSERT INTO game_project_libraries VALUES (?, ?)')
+    for (const library of libraryIds) insert.run(id, library)
+  }
+
+  fromDefoldPackage(id, libraryId, name, members, collectionSize) {
+    const validated = projectSettings({ name, engine: 'defold', libraryIds: [libraryId] })
+    return transaction(this.#db, () => {
+      const prior = this.#db.prepare('SELECT settings FROM game_projects WHERE id = ?').get(projectId(id))
+      if (prior) {
+        if (JSON.parse(prior.settings).packageJobId !== id) throw new IndexConflictError('Идентификатор проекта уже занят.')
+        return { project: this.get(id), collections: this.collections(id), reused: true }
+      }
+      const available = this.#db.prepare(`SELECT 1 FROM assets a JOIN libraries l ON l.id = a.library_id
+        WHERE a.id = ? AND a.hash = ? AND a.library_id = ? AND a.missing_since IS NULL AND l.enabled = 1`)
+      if (!members.length || members.some(({ id, hash }) => !available.get(id, hash, libraryId))) {
+        throw new IndexConflictError('Файлы импорта изменились. Пересканируйте библиотеку.')
+      }
+      const now = timeNow()
+      this.#writeProject(id, validated.name, { ...validated.settings, packageJobId: id }, false, [libraryId], now)
+      const insert = this.#db.prepare('INSERT INTO game_collection_assets VALUES (?, ?, ?)')
+      for (let offset = 0; offset < members.length; offset += collectionSize) {
+        const name = members.length <= collectionSize ? 'Ассеты пакета' : 'Ассеты пакета ' + (offset / collectionSize + 1)
+        const collection = this.#insertCollection(id, name, now)
+        for (const asset of members.slice(offset, offset + collectionSize).reverse()) insert.run(collection.id, asset.id, now)
+      }
+      return { project: this.get(id), collections: this.collections(id), reused: false }
     })
   }
 

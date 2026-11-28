@@ -24,6 +24,7 @@ import { projectRoute } from './project-routes.mjs'
 import { visionRoutes } from './vision-routes.mjs'
 import { diagnosticsRoutes } from './diagnostics-routes.mjs'
 import { planShortlist } from '../catalog/assistant/shortlist.mjs'
+import { prepareDefoldPackage } from '../catalog/projects/handoff/package.mjs'
 
 export function indexRoutes({ paths, ignoredWatchPaths = [], exportProtectedRoots = [],
   json, body, allowsWrite, openFolder, invalidateFolder, desktop = false }) {
@@ -104,7 +105,9 @@ export function indexRoutes({ paths, ignoredWatchPaths = [], exportProtectedRoot
         return json(response, 200, method === 'GET' ? index.settings.get() : index.settings.save(await body(request).catch(() => null)))
       }
       if (resource === 'semantic' && !action) return await semantic.handle(index, request, response, id, params.get('library'))
-      if (resource === 'projects') return await projectRoute(index, request, response, id, action, params, { json, body, importDirectory })
+      if (resource === 'projects') return await projectRoute(index, request, response, id, action, params, {
+        json, body, importDirectory, protectedRoots: exportProtectedRoots, signal: shutdown.signal,
+      })
       if (method === 'POST' && resource === 'assistant' && !id && !action) {
         return json(response, 200, planShortlist(index, await body(request).catch(() => null)))
       }
@@ -191,6 +194,10 @@ export function indexRoutes({ paths, ignoredWatchPaths = [], exportProtectedRoot
           const result = await exportPackageResult(importDirectory, roots, index.jobs.get(id), input,
             { preview: action === 'export-plan', signal: shutdown.signal, jobSource: index.jobs.importSource(id) })
           if (result) return json(response, action === 'export-plan' ? 200 : 201, result)
+        }
+        if (method === 'POST' && id && action === 'prepare-defold') {
+          const result = await prepareDefoldPackage(index, id, importDirectory, shutdown.signal)
+          return json(response, result.reused ? 200 : 201, result)
         }
         if (method === 'POST' && id && action === 'cancel') {
           const job = index.jobs.cancel(id)
