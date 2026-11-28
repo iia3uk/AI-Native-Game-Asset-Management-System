@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { IndexConflictError, IndexInputError } from '../../index/index-errors.mjs'
 import { thumbnailCurrent } from '../../thumbnails/thumbnail-input.mjs'
+import { observeThumbnail } from '../../thumbnails/thumbnail-service.mjs'
 
 function reportView(row) {
   if (!row) return null
@@ -37,10 +38,16 @@ export function visionCatalog(index, cache, provider = index.settings.provider('
       const { status, plan, digest, row } = context
       const result = { status, language, provider: providerStatus, report: reportView(row) }
       if (status !== 'ready' || provider.state !== 'ready') return result
-      if (await cache.readVerified(plan.key, digest)) {
-        return { ...result, preview: 'available', confirmation: provider.remote ? confirmation(plan, digest, language) : undefined }
+      const { cached, job } = await observeThumbnail(index, plan, async () => {
+        const currentDigest = index.similarity.previewDigest(plan)
+        return await cache.readVerified(plan.key, currentDigest) ? { digest: currentDigest } : null
+      })
+      if (cached) {
+        const report = cached.digest === digest ? result.report :
+          reportView(index.previewReports.read(plan, language, cached.digest))
+        return { ...result, report, preview: 'available',
+          confirmation: provider.remote ? confirmation(plan, cached.digest, language) : undefined }
       }
-      const job = index.jobs.latestThumbnail(id, plan.key)
       return { ...result, preview: ['pending', 'running', 'failed'].includes(job?.status) ? job.status : 'missing' }
     },
 

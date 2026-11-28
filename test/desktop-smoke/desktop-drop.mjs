@@ -33,6 +33,7 @@ export async function verifyLibraryDrop(webContents, waitFor, fixtures) {
   await mkdir(destination)
   await dragPaths(webContents, [fixtures], '#package-process-folder-quick', 'quick')
   await waitFor("document.querySelector('#index-dialog').open && document.querySelector('#package-source-cleanup').open && " +
+    "document.querySelector('#index-results').getAttribute('aria-busy') === 'false' && " +
     "document.querySelector('#package-process-source').value === " + JSON.stringify(fixtures))
   await dragPaths(webContents, [destination], '#package-process-destination', 'destination')
   assert.equal(await evaluate("document.querySelector('#package-process-destination').value"), destination)

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { once } from 'node:events'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
@@ -10,6 +11,8 @@ import { visionCatalog, savedPreviewReport } from '../core/catalog/vision/catalo
 import { visionProvider } from '../core/catalog/vision/provider.mjs'
 import { AssetIndex } from '../core/index/asset-index.mjs'
 import { ThumbnailCache } from '../core/thumbnails/thumbnail-cache.mjs'
+import { assetThumbnail } from '../core/thumbnails/thumbnail-service.mjs'
+import { fixtureTexture } from './fixtures/unitypackage.mjs'
 import { startServer, testDirectory } from './server-fixture.mjs'
 
 const obj = 'v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n'
@@ -68,7 +71,10 @@ test('vision sends only a current verified thumbnail on request and saves a scop
       do {
         const result = await inspect()
         if (result.preview === 'available') return
-        assert.ok(['pending', 'running'].includes(result.preview), JSON.stringify({ job, result }))
+        if (!['pending', 'running'].includes(result.preview)) {
+          const current = await (await server.request('/api/index/jobs/' + job.id)).json()
+          assert.fail(JSON.stringify({ job: current.job, result }))
+        }
         await delay(50)
       } while (Date.now() < deadline)
       assert.fail('Verified thumbnail was not published')
@@ -172,4 +178,57 @@ test('vision provider requires HTTPS for external hosts and rejects credentials 
   assert.equal(config('https://example.invalid/v1?secret=key').state, 'invalid')
   assert.equal(config('https://example.invalid/v1').status.remote, true)
   assert.equal(config('http://localhost:1234/v1').status.host, '127.0.0.1:1234')
+})
+
+test('preview status observes a completed publication after reading the old cache state', async t => {
+  const directory = await testDirectory(t)
+  const root = join(directory, 'models')
+  await mkdir(root)
+  await writeFile(join(root, 'sample.obj'), obj)
+  const index = await AssetIndex.open(join(directory, 'index.sqlite'))
+  const cache = new ThumbnailCache(join(directory, 'cache'))
+  const imageHash = createHash('sha256').update(fixtureTexture).digest('hex')
+  try {
+    const { id } = await index.connect(root)
+    await index.scan(id)
+    const { assets: [asset] } = index.search({ kind: 'model' })
+    const plan = index.thumbnailSource(asset.id)
+    async function duringCacheRead(check, lookup) {
+      await cache.clear()
+      const job = index.jobs.enqueueThumbnail(plan)
+      assert.equal(index.jobs.claim('status-publisher', 'thumbnail').id, job.id)
+      let reads = 0
+      const result = await check(async (...args) => {
+        const old = await lookup(...args)
+        if (++reads === 1) {
+          assert.equal(old, null)
+          await cache.put(plan.key, fixtureTexture, undefined, rename =>
+            index.jobs.completeThumbnail(job.id, 'status-publisher', () => {
+              index.similarity.save(plan, { imageHash, visualHash: 'a'.repeat(64), descriptor: Buffer.alloc(576) })
+              rename()
+            }))
+        }
+        return old
+      })
+      assert.equal(reads, 2)
+      assert.equal(index.jobs.latestThumbnail(asset.id, plan.key).id, job.id)
+      return result
+    }
+
+    const provider = { state: 'ready', remote: true, key: 'b'.repeat(64) }
+    const vision = await duringCacheRead(readVerified => visionCatalog(index, { readVerified }, provider).status(asset.id),
+      (key, hash) => cache.readVerified(key, hash))
+    assert.equal(vision.preview, 'available')
+    assert.equal(vision.confirmation, createHash('sha256').update(
+      JSON.stringify([asset.id, plan.key, imageHash, provider.key, 'ru'])).digest('hex'))
+    const normal = await duringCacheRead(get => assetThumbnail(index, { get }, asset.id, { enqueue: true }),
+      key => cache.get(key))
+    assert.equal(normal.status, 'available')
+    assert.equal(normal.size, fixtureTexture.length)
+    await cache.clear()
+    assert.equal((await assetThumbnail(index, cache, asset.id, { verified: true })).status, 'missing')
+    assert.equal((await visionCatalog(index, cache, provider).status(asset.id)).preview, 'missing')
+  } finally {
+    await index.close()
+  }
 })

@@ -1,8 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { renameSync } from 'node:fs'
 import { lstat, lutimes, mkdir, open, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { checkedPath } from '../files/asset-files.mjs'
+import { publishThumbnail } from './cache-publication.mjs'
 
 const maxAge = 30 * 24 * 60 * 60_000
 const pngSizeLimit = 128 * 1024
@@ -64,7 +64,7 @@ export class ThumbnailCache {
     return data && createHash('sha256').update(data).digest('hex') === expectedHash ? data : null
   }
 
-  async put(key, image, signal, publish = rename => rename()) {
+  async put(key, image, signal, publish = rename => rename(), { beforeRetry } = {}) {
     if (!/^[a-f\d]{64}$/.test(key) || image.length > pngSizeLimit ||
         !signature.equals(image.subarray(0, signature.length))) throw new Error('Invalid thumbnail cache entry.')
     await mkdir(this.directory, { recursive: true })
@@ -72,8 +72,7 @@ export class ThumbnailCache {
     const temporary = join(this.directory, '.' + randomUUID() + '.partial')
     try {
       await writeFile(temporary, image, { flag: 'wx', signal })
-      signal?.throwIfAborted()
-      publish(() => renameSync(temporary, join(this.directory, name)))
+      await publishThumbnail(temporary, join(this.directory, name), { publish, beforeRetry, signal })
       await this.#prune(name)
     } finally {
       await rm(temporary, { force: true })

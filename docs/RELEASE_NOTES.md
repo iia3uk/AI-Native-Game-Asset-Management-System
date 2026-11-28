@@ -7,6 +7,7 @@
 - Select files across catalog pages, edit their tags, category and review together, or send the whole selection to a project collection.
 - Follow model, material and texture chains in the interactive dependency graph. Inspect related skeletons, animation clips, LODs and collisions, open linked cards and return to the source.
 - Run optional visual analysis on a verified thumbnail. Each external request requires confirmation.
+- Windows preview generation now waits briefly for an active reader before replacing a thumbnail. The index and AI analysis panels recheck the cache when publication finishes during a status request.
 
 ## Import and daily workflow
 

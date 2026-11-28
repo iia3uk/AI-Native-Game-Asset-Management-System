@@ -96,6 +96,7 @@ export default async function verifyPackagedViewer({ appOutDir, electronPlatform
     'public/preview/materials/unity-preview.js',
     'public/styles/viewer.css',
     'core/thumbnails/thumbnail-render.mjs',
+    'core/thumbnails/cache-publication.mjs',
     'core/packages/unity/import.mjs',
     'core/packages/unity/folder/inspect.mjs',
     'core/packages/dispatch.mjs',

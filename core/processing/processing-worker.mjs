@@ -147,11 +147,15 @@ export class ProcessingWorker {
     }
     if (await this.cache.readVerified(plan.key, this.index.similarity.previewDigest(plan))) return publish()
     const { image, ...fingerprint } = await generateThumbnail(plan, signal)
-    const current = this.index.thumbnailSource(job.assetId)
-    if (current?.key !== plan.key || !await thumbnailCurrent(current)) throw sourceChanged()
-    advance(85)
+    const checkPublication = async () => {
+      const current = this.index.thumbnailSource(job.assetId)
+      if (current?.key !== plan.key || !await thumbnailCurrent(current)) throw sourceChanged()
+      advance(85)
+    }
+    await checkPublication()
     const imageHash = createHash('sha256').update(image).digest('hex')
-    await this.cache.put(plan.key, image, signal, cacheFile => publish(cacheFile, { ...fingerprint, imageHash }))
+    await this.cache.put(plan.key, image, signal, cacheFile => publish(cacheFile, { ...fingerprint, imageHash }),
+      { beforeRetry: checkPublication })
   }
 }
 

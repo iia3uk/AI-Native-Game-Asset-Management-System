@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { mkdir, readFile, symlink, utimes, writeFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { mkdir, open, readFile, readdir, symlink, utimes, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { inflateSync } from 'node:zlib'
@@ -8,6 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { AssetIndex } from '../core/index/asset-index.mjs'
 import { removeAutomationSchema, removePackageWatchSchema, removePackageOutputStorageSchema } from './fixtures/index-schema.mjs'
 import { ThumbnailCache } from '../core/thumbnails/thumbnail-cache.mjs'
+import { ProcessingWorker } from '../core/processing/processing-worker.mjs'
 import { generateFixtures } from '../scripts/generate-fixtures.mjs'
 import { startServer, testDirectory } from './server-fixture.mjs'
 
@@ -261,3 +263,100 @@ test('thumbnail cache evicts by use and expires old entries without touching oth
   assert.deepEqual(await cache.clear(), { entries: 0, bytes: 0, limit: 128 * 1024 })
   assert.equal(await readFile(join(directory, 'other.png'), 'utf8'), 'preserved')
 })
+
+test('Windows thumbnail publication retries an open destination without exposing partial data', { skip: process.platform !== 'win32' }, async t => {
+  const directory = await testDirectory(t)
+  const cache = new ThumbnailCache(directory)
+  const key = '1'.repeat(64)
+  const original = Buffer.concat([signature, Buffer.from('original')])
+  const replacement = Buffer.concat([signature, Buffer.from('replacement')])
+  await cache.put(key, original)
+  const { path } = await cache.get(key)
+  const held = await open(path, 'r')
+  let closing
+  let conflicts = 0
+  try {
+    await cache.put(key, replacement, undefined, rename => {
+      try {
+        rename()
+      } catch (error) {
+        assert.equal(error.syscall, 'rename')
+        assert.ok(['EPERM', 'EACCES', 'EBUSY'].includes(error.code), error.message)
+        if (conflicts++ === 0) closing = held.close()
+        throw error
+      }
+    })
+  } finally {
+    await (closing ?? held.close())
+  }
+  assert.ok(conflicts > 0)
+  assert.deepEqual(await cache.read(key, { touch: false }), replacement)
+  assert.deepEqual(await readdir(directory), [key + '.png'])
+})
+
+test('thumbnail jobs roll back a blocked publication and recheck source and cancellation before retry',
+  { skip: process.platform !== 'win32' }, async t => {
+    const directory = await testDirectory(t)
+    const root = join(directory, 'models')
+    await mkdir(root)
+    const triangle = 'v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n'
+    const outcomes = { completed: 'completed', edited: 'failed', cancelled: 'cancelled' }
+    for (const mode of Object.keys(outcomes)) {
+      await writeFile(join(root, mode + '.obj'), triangle + '# ' + mode + '\n')
+    }
+    const index = await AssetIndex.open(join(directory, 'index.sqlite'))
+    const cache = new ThumbnailCache(join(directory, 'cache'))
+    const oldImage = Buffer.concat([signature, Buffer.from('outdated image')])
+    try {
+      const { id } = await index.connect(root)
+      await index.scan(id)
+      for (const [mode, expected] of Object.entries(outcomes)) {
+        const { assets: [asset] } = index.search({ q: mode + '.obj' })
+        const plan = index.thumbnailSource(asset.id)
+        await cache.put(plan.key, oldImage)
+        const { path } = await cache.get(plan.key)
+        let reader = await open(path, 'r')
+        let retried = false
+        const job = index.jobs.enqueueThumbnail(plan)
+        const worker = new ProcessingWorker(index, {
+          type: 'thumbnail', targetId: job.id,
+          cache: {
+            readVerified: (key, hash) => cache.readVerified(key, hash),
+            put: (key, image, signal, publish, { beforeRetry }) => cache.put(key, image, signal, publish, {
+              async beforeRetry() {
+                retried = true
+                assert.equal(index.jobs.get(job.id).status, 'running')
+                assert.equal(index.similarity.previewDigest(plan), undefined)
+                assert.deepEqual(await cache.read(key, { touch: false }), oldImage)
+                await reader.close()
+                reader = null
+                if (mode === 'edited') await writeFile(join(root, asset.path), triangle + '# changed source after rendering\n')
+                if (mode === 'cancelled') index.jobs.cancel(job.id)
+                await beforeRetry()
+              },
+            }),
+          },
+        })
+        try {
+          const finished = await worker.wait(job.id, AbortSignal.timeout(8000))
+          assert.equal(finished.status, expected, finished.error)
+          assert.equal(retried, true)
+          if (expected === 'completed') {
+            const preview = await cache.read(plan.key, { touch: false })
+            assertThumbnail(preview)
+            assert.equal(index.similarity.previewDigest(plan), createHash('sha256').update(preview).digest('hex'))
+          } else {
+            assert.equal(index.similarity.previewDigest(plan), undefined)
+            assert.deepEqual(await cache.read(plan.key, { touch: false }), oldImage)
+            if (mode === 'edited') assert.match(finished.error, /Исходный файл или буфер изменился/)
+          }
+        } finally {
+          await worker.stop()
+          await reader?.close()
+        }
+      }
+      assert.ok((await readdir(cache.directory)).every(name => name.endsWith('.png')))
+    } finally {
+      await index.close()
+    }
+  })

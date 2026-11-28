@@ -35,6 +35,8 @@ The current development version is `0.1.0`. Product and Beta development starts 
 ## Active stabilization
 
 - Schema 25 adds saved AI endpoint and model preferences for the desktop, server and CLI. The system workspace also reports decoder and engine discovery, profile and cache status, and SQLite integrity. It creates online index backups through the existing backup routine. The diagnostics routes remain available for empty, damaged and incompatible indexes.
+- Windows thumbnail publication retries a rename when the cache file is temporarily open. A failed attempt rolls back its SQLite changes before waiting. Thumbnail status and AI preview status recheck the cache if publication completed during their read. Regression tests cover replacement, cancellation, a modified source and the status change from running to complete.
+- After both fixes, the vision suite passed 20 consecutive runs. The final Portable EXE regenerated a damaged 160 × 160 PNG after a reader released its handle and displayed that image in the index. Setup and Portable checksums match the files in `release/`. The Setup payload passed its archive and binary digest checks.
 
 ## Beta packaging
 

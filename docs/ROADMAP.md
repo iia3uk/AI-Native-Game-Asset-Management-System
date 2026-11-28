@@ -15,6 +15,7 @@ The sections describe planned increments. See [STATUS.md](STATUS.md) for shipped
 1. Protect active projects and retain native originals throughout import and export. Expose recovery details from the operation journal and establish the conditions for a separate archive-backed cleanup action.
 2. Require self-contained Unity and Unreal worker checks in CI. Keep game-editor integration tests independent from decoder validation.
 3. Require Windows packaging and offline application smoke checks before releases.
+4. Keep the Windows preview publication regression in the default suite. Verify replacement while readers hold a cache file and verify cancellation before retry.
 
 - **Viewer:** hardening, visual regression checks, procedural sample library and Windows installer.
 - **Manager:** SQLite libraries, incremental scans, search, backups, metadata, collections and duplicates.
