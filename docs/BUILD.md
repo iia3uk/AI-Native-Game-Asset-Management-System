@@ -36,6 +36,8 @@ To run the full Windows package smoke suite after building, use `node --test tes
 
 Run `npm run build:unity-bundle` with the .NET 10 SDK. As with the Pak worker, you can explicitly select `win-x64` or `linux-x64`. The self-contained output is in `release/unity-bundle/<target>/`. Keep the published files together, including `Notices/`. The source CLI discovers the worker automatically, or you can set `ASSET_VIEWER_UNITY_BUNDLE` to its absolute executable path. The Windows installer and portable app already include the worker and run it without Unity or a separate .NET installation.
 
+Both `build` scripts publish with the same pinned .NET 10.0.15 runtime. The Windows packaging hook verifies the included framework and target runtime pack for both workers before producing Setup and Portable. [Microsoft .NET 10 servicing](https://dotnet.microsoft.com/en-us/download/dotnet/10.0).
+
 ## Isolated desktop smoke
 
 On Windows, from PowerShell:

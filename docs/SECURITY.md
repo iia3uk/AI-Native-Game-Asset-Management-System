@@ -12,6 +12,8 @@ Defold reads authored Unreal shapes only from the recorded import that produced 
 
 Unity collision descriptions apply the same hash and ownership checks. The worker resolves class-checked references, caps each mesh at 64 shapes and accepts up to 4,096 shapes in a worker response. Collider dimensions and capsule direction are validated again before writing source metadata and before Defold generation.
 
+The self-contained decoder builds pin .NET 10.0.15. The package hook rejects outdated runtime metadata in either Windows worker. This includes the fix for the .NET Brotli vulnerability CVE-2026-111497. [Microsoft advisory](https://github.com/dotnet/runtime/security/advisories/GHSA-p3jp-9v83-76w9).
+
 Desktop drag-and-drop accepts up to 16 native File objects and reads their paths through Electron's File bridge. Text and URLs provide no paths for this workflow. Drops populate the existing forms. Submitting those forms uses their existing path validation.
 
 The technical analyzer only reads files discovered under the chosen root and applies byte limits to headers and source text. Metadata lookup joins dependency paths against the same library's index. Absolute paths, traversal outside the library and external URIs are recorded by status. Remote URLs, absolute references and data URI payloads are omitted from the report.

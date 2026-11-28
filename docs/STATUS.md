@@ -54,6 +54,8 @@ The current development version is `0.1.0`. Product and Beta development starts 
 
 ## Beta packaging
 
+- The standalone Unity and Unreal workers are published with .NET 10.0.15. Windows packaging rejects the prior 10.0.11 runtime and checks both packaged runtime manifests. Both Linux x64 workers also built with the pinned runtime and answered their decoder probes under Ubuntu on WSL. Release-level decoder and packaged CLI tests passed on Windows. [Microsoft servicing release](https://dotnet.microsoft.com/en-us/download/dotnet/10.0).
+
 - The local Windows x64 setup and portable executables were built with the bundled Unity and Unreal decoders. Both SHA-256 values were verified separately. The build is unsigned.
 - The Portable EXE and the application extracted from the NSIS payload each opened the 3D demo, indexed a local fixture and passed the SQLite check in a fresh application profile. Both tests set the child process search path to Windows system executables. The NSIS executable, application archive and decoder files matched the unpacked build by SHA-256.
 - The drag-and-drop build verified that the Portable EXE opens the demo, stages a dropped folder and analyzes two dropped Unity packages after submission.

@@ -29,6 +29,7 @@
 ## Windows distribution
 
 - The Windows x64 setup and portable executable include Electron, their own Node.js runtime and both independent decoders.
+- Both decoders include the .NET 10.0.15 security servicing update.
 - Supported engine-free imports run without installing Unity, Unreal Editor or the .NET SDK. Blender and the engine editors are optional for their respective conversion paths.
 - The installer uses the current Windows account. App data stays in the profile when the app is uninstalled. [Build and installation details](BUILD.md).
 - Verify both artifacts against `SHA256SUMS.txt`. See the [format matrix](SUPPORTED_FORMATS.md) before processing an unfamiliar package.
