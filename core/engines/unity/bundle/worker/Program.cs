@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using AssetViewer.UnityBundle.Objects.Collision;
 using AssetViewer.UnityBundle.Objects.Materials;
 using AssetViewer.UnityBundle.Serialized;
 using AssetViewer.UnityBundle.UnityFs;
@@ -8,7 +9,7 @@ namespace AssetViewer.UnityBundle;
 
 internal static class Program
 {
-    public const int DecoderRevision = 23;
+    public const int DecoderRevision = 24;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { MaxDepth = 10 };
 
     public static int Main(string[] args)
@@ -58,7 +59,8 @@ internal sealed record Asset(string Member, string PathId, int ClassId, string? 
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SkinSummary? Skin = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AnimationSummary? Animation = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ClipReference[]? Clips = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int UnboundClips = 0);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int UnboundClips = 0,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ColliderBinding? Collision = null);
 internal sealed record Product(string Name, string Format, byte[] Bytes,
     int? Width = null, int? Height = null, int? Vertices = null, int? Triangles = null,
     string? TextureEncoding = null, string? TextureStorage = null, SpriteSource? Sprite = null, AudioSource? Audio = null,

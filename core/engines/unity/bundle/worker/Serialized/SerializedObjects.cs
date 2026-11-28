@@ -2,6 +2,7 @@ using System.Globalization;
 using AssetsTools.NET;
 using AssetViewer.UnityBundle.Objects.Animation;
 using AssetViewer.UnityBundle.Objects.Audio;
+using AssetViewer.UnityBundle.Objects.Collision;
 using AssetViewer.UnityBundle.Objects.Materials;
 using AssetViewer.UnityBundle.Objects.Mesh;
 using AssetViewer.UnityBundle.Objects.Mesh.Skin;
@@ -36,7 +37,9 @@ internal static class SerializedObjects
                 else materialBudget -= slots.Length;
             }
             var skin = bindings.Skins.GetValueOrDefault(address);
-            entries.Add(ReadObject(member, info, row, resources, sprites, materials, binding, skin, tables, bindings.Animations, inspectOnly,
+            var collision = bindings.Collisions.GetValueOrDefault(address);
+            entries.Add(ReadObject(member, info, row, resources, sprites, materials, binding, skin,
+                collision?.Status is not (null or "none") && skin == null ? collision : null, tables, bindings.Animations, inspectOnly,
                 entries.Count, ref outputLimit, ref materialBudget, allowPlayerLayout));
         }
 
@@ -50,7 +53,8 @@ internal static class SerializedObjects
 
     private static Asset ReadObject(SerializedMember member, AssetFileInfo info,
         Asset row, SerializedResources resources, SpriteReader sprites, MaterialReader materials, MeshBindings? binding,
-        SkinBinding? skin, ObjectTables tables, AnimationCatalog animations, bool inspectOnly, int output, ref long outputLimit, ref int materialBudget,
+        SkinBinding? skin, ColliderBinding? collision, ObjectTables tables, AnimationCatalog animations, bool inspectOnly,
+        int output, ref long outputLimit, ref int materialBudget,
         bool allowPlayerLayout)
     {
         if (row.ClassId == SpriteAtlasReader.ClassId)
@@ -102,6 +106,7 @@ internal static class SerializedObjects
             TextureEncoding = product.TextureEncoding, TextureStorage = product.TextureStorage, Sprite = product.Sprite,
             TextureColorSpace = product.TextureColorSpace, Sampler = product.Sampler,
             MeshMaterials = binding, Skin = product.Skin, Animation = product.Animation, Clips = product.Clips, UnboundClips = product.UnboundClips,
+            Collision = collision,
             Vertices = product.Vertices, Triangles = product.Triangles, Audio = product.Audio, Status = "available", Issue = null };
         if (inspectOnly) return available;
         var size = product.Streamed?.Bytes ?? product.Bytes.Length;

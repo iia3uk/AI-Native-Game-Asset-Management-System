@@ -15,7 +15,7 @@ import { defoldComponentOptions } from '../../../engines/defold/components.mjs'
 import { bobPlatform } from '../../../engines/defold/bob.mjs'
 import { defoldPlatform } from '../../../engines/defold/platforms.mjs'
 import { viewerMaterialPlan } from '../../../engines/defold/unreal-materials.mjs'
-import { defoldCollisionLookup, unrealPackageJob } from './collisions.mjs'
+import { defoldCollisionLookup, packageUses3d } from './collisions.mjs'
 
 const fileLimit = 2000
 const byteLimit = 8 * 1024 ** 3
@@ -122,9 +122,9 @@ export async function prepareProjectHandoff(index, projectId, collectionId, dest
   const destination = await exportDestination(destinationPath, roots)
   const profile = handoffProfile(project.engine)
   const packageJob = project.engine === 'defold' && project.packageJobId ? index.jobs.get(project.packageJobId) : null
-  const isUnreal = unrealPackageJob(packageJob) && (scope === undefined || scope.includes(packageJob.result.library?.id))
+  const use3d = packageUses3d(packageJob) && (scope === undefined || scope.includes(packageJob.result.library?.id))
   const physics = project.engine === 'defold' ? (project.defoldProject ?
-    (await readDefoldProject(project.defoldProject, { scanResources: false, signal })).physics : isUnreal ? '3D' : '2D') : null
+    (await readDefoldProject(project.defoldProject, { scanResources: false, signal })).physics : use3d ? '3D' : '2D') : null
   const authoredCollision = physics && defoldCollisionLookup(index, importDirectory, packageJob, signal)
   const texturePreset = physics && defoldPlatform(project.platform)
   const limits = projectBudget(project)

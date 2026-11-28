@@ -13,6 +13,11 @@ export function buildLargeTextureFixture(root, editor) {
   return buildFixture(root, editor, ['BuildLargeTextures.cs'], 'AssetViewerLargeTextures.Build', 'large-textures.bundle')
 }
 
+export function buildCollisionFixture(root, editor) {
+  return buildFixture(root, editor, ['BuildCollision.cs'], 'AssetViewerCollisionFixture.Build', 'collision.bundle',
+    { 'com.unity.modules.physics': '1.0.0' })
+}
+
 export function buildLargeAtlasFixture(root, editor) {
   return buildFixture(root, editor, ['BuildAtlas.cs'], 'AssetViewerAtlasFixture.BuildLarge', 'Atlas/large-atlas.bundle')
 }

@@ -19,6 +19,8 @@ Unreal package handoffs reuse authored box, sphere, capsule and convex collision
 
 The handoff reports unavailable shapes and source settings that require review. Query-only or disabled shapes, complex-as-simple settings and nonunit BodySetup build scales lack an automatic mapping in this flow. The editor extension requires the same physics type as the handoff when installing game objects with collisions. [Defold collision shapes](https://defold.com/manuals/physics-shapes/).
 
+UnityFS AssetBundles and supported standalone serialized Unity files with embedded type trees supply box, sphere and capsule colliders. The decoder follows each collider's GameObject and its MeshFilter to the exact static mesh. The Defold export preserves model-local centers, dimensions and capsule axis. Conflicting uses of the same mesh are reported for review. Disabled colliders are excluded. Trigger, MeshCollider, layer overrides and Rigidbody on the owning GameObject require review. A package project with transferable Unity shapes defaults to 3D physics. [Unity box collider](https://docs.unity3d.com/Manual/class-BoxCollider.html) · [Unity capsule collider](https://docs.unity3d.com/Manual/class-CapsuleCollider.html).
+
 ## Project connection and platform
 
 In **Проекты**, select Defold and save the path to `game.project`. **Проверить ресурсы** reads the project settings and shows counts by resource type. Use `defold-project` in the CLI for the relative resource paths. The application treats connected project files as read-only during inspection and export.
@@ -70,3 +72,5 @@ node scripts/verify-defold-demo.mjs C:/path/to/bob.jar release --run
 The verifier creates a new demo workspace, indexes authored test media, invokes the real export CLI, assembles the project, builds a Windows bundle and runs it when `--run` is provided. The scene contains textured static and skinned models, a skeleton animation, an atlas sprite, a tile source, audio and a static collider. Runtime verifies animation playback and writes `DEFOLD_ASSET_VIEWER_READY`. The project and bundle paths are printed and recorded in the workspace's `verification.json`.
 
 With `ASSET_VIEWER_DEFOLD_BOB` configured on Windows, set `ASSET_VIEWER_TEST_DEFOLD=1` and run `node --test test/defold-native-collision.test.mjs` to verify the Unreal collision flow. The test imports a generated IoStore fixture, publishes the collection through a saved automation, installs the resulting model into an isolated Defold project, and runs four engine raycasts. Set `ASSET_VIEWER_TEST_PACKAGED_DIR` to the unpacked Windows build to test its bundled CLI and decoder.
+
+Use `ASSET_VIEWER_TEST_UNITY_COLLISION=1` with the same command to run the Unity AssetBundle case. It builds the fixture in the installed Unity Editor. `ASSET_VIEWER_TEST_UNITY_COLLISION_BUNDLE` accepts a bundle previously built by that fixture.

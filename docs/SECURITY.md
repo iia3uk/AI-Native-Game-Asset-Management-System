@@ -10,6 +10,8 @@ Automated Defold export requires an explicitly saved local staging destination. 
 
 Defold reads authored Unreal shapes only from the recorded import that produced the exact model. It verifies the bounded shape document against the package artifact hash and rejects stale publication keys when the shape evidence changes. Editor import validates the embedded shapes and the destination's physics mode.
 
+Unity collision descriptions apply the same hash and ownership checks. The worker resolves class-checked references, caps each mesh at 64 shapes and accepts up to 4,096 shapes in a worker response. Collider dimensions and capsule direction are validated again before writing source metadata and before Defold generation.
+
 Desktop drag-and-drop accepts up to 16 native File objects and reads their paths through Electron's File bridge. Text and URLs provide no paths for this workflow. Drops populate the existing forms. Submitting those forms uses their existing path validation.
 
 The technical analyzer only reads files discovered under the chosen root and applies byte limits to headers and source text. Metadata lookup joins dependency paths against the same library's index. Absolute paths, traversal outside the library and external URIs are recorded by status. Remote URLs, absolute references and data URI payloads are omitted from the report.

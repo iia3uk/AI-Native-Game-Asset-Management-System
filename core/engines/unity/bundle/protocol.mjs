@@ -3,11 +3,12 @@ import { materialSource, meshMaterialSlots } from './material-protocol.mjs'
 import { bundleMemberPattern } from './member.mjs'
 import { animationReferences, animationSummary } from './animation-protocol.mjs'
 import { maximumBundleOutput } from './budget.mjs'
+import { bundleColliders } from './collision-protocol.mjs'
 
 const issuePattern = /^unity-bundle-[a-z0-9-]{1,64}$/
 const versionPattern = /^\d{1,4}\.\d{1,3}\.\d{1,4}[abfp]\d{1,4}$/
 const pathIdPattern = /^-?\d{1,19}$/
-export const bundleDecoderRevision = 23
+export const bundleDecoderRevision = 24
 const maximumDimension = 8192
 const pixelDimension = value => Number.isInteger(value) && value >= 1 && value <= maximumDimension
 const validCount = (value, max) => Number.isSafeInteger(value) && value > 0 && value <= max
@@ -45,6 +46,7 @@ export function bundleResult(report, inspectOnly, serialized = false, dependency
   const members = new Map()
   const assets = []
   let materialBudget = 8192
+  let collisionBudget = 4096
   let decodedBytes = 0
   for (const [index, asset] of report.assets.entries()) {
     if (!asset || typeof asset.member !== 'string' || !bundleMemberPattern.test(asset.member) ||
@@ -52,7 +54,8 @@ export function bundleResult(report, inspectOnly, serialized = false, dependency
         typeof asset.pathId !== 'string' || !pathIdPattern.test(asset.pathId) ||
         !Number.isInteger(asset.classId)) return null
     if (((asset.skin !== undefined || asset.clips !== undefined || asset.unboundClips !== undefined) && asset.classId !== 43) ||
-        (asset.animation !== undefined && asset.classId !== 74)) return null
+        (asset.animation !== undefined && asset.classId !== 74) ||
+        (asset.collision !== undefined && (asset.classId !== 43 || asset.skin !== undefined))) return null
     const sourceArchive = asset.sourceArchive ?? 0
     const memberKey = asset.member.toLowerCase()
     const previous = members.get(memberKey)
@@ -117,6 +120,11 @@ export function bundleResult(report, inspectOnly, serialized = false, dependency
         const slots = meshMaterialSlots(asset.meshMaterials)
         if (!slots || (materialBudget -= slots.slots?.length ?? 0) < 0) return null
         metrics.meshMaterials = slots
+      }
+      if (asset.collision !== undefined) {
+        const collision = bundleColliders(asset.collision)
+        if (!collision || (collisionBudget -= collision.shapes.length) < 0) return null
+        metrics.collision = collision
       }
       size = asset.bytes
       if (!inspectOnly && (!validCount(size, 16 * 1024 ** 2) || size < 52)) return null

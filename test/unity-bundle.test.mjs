@@ -107,6 +107,17 @@ test('UnityFS validates decoder reports and rejects non-bundle sources without t
   for (const bad of [null, { ...skin, joints: 1025 }, { ...skin, maxInfluences: 8 }, { ...skin, maxInfluences: 0 }]) {
     assert.equal(skinReport({ ...rig, skin: bad }), null)
   }
+  const collider = { type: 'capsule', center: [-1, 2, 3], size: [0.25, 2], direction: 0 }
+  const collision = { status: 'linked', shapes: [collider] }
+  const { skin: _skin, ...staticMesh } = rig
+  assert.deepEqual(skinReport({ ...staticMesh, collision }).assets[0].collision, collision)
+  for (const invalid of [{ ...row, collision }, { ...rig, collision },
+    { ...staticMesh, collision: { ...collision, status: 'ambiguous' } },
+    { ...staticMesh, collision: { ...collision, shapes: Array(65).fill(collider) } },
+    { ...staticMesh, collision: { ...collision, shapes: [{ ...collider, size: [-1, 2] }] } },
+    { ...staticMesh, collision: { ...collision, shapes: [{ ...collider, direction: 3 }] } }]) {
+    assert.equal(skinReport(invalid), null)
+  }
   assert.equal(bundleResult({ ...report, assets: [row, { ...row, output: 1 }] }, false), null)
   const sprite = { ...row, pathId: '-502', classId: 213, output: 1, width: 3, height: 2, bytes: 24,
     sprite: { texturePathId: row.pathId, x: 1, y: 2 } }

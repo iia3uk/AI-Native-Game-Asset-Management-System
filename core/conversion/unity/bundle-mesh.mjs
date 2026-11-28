@@ -5,6 +5,7 @@ import { modelArtifact } from '../artifacts.mjs'
 import { bundleIdentity } from './bundle-names.mjs'
 import { applyBundleMaterials } from './materials/bundle-glb.mjs'
 import { unityAnimationFbxInput } from './animation/fbx-input.mjs'
+import { saveBundleCollision } from './bundle-collision.mjs'
 
 async function exportFbx(artifact, relative, stage, store, options, { materials, animated }, signal) {
   const format = 'fbx'
@@ -50,7 +51,7 @@ async function exportFbx(artifact, relative, stage, store, options, { materials,
 }
 
 export async function saveBundleMesh(asset, stage, store, { method, converterVersion }, fbx, { objects, budget }, signal) {
-  const { file: staged, size, ...entry } = asset
+  const { file: staged, size, collision, ...entry } = asset
   let file = await modelArtifact(stage, staged, 'glb', signal)
   if (!file || file.info.size !== size) return { ...entry, status: 'failed', issue: 'unity-bundle-mesh-output' }
   const materials = entry.meshMaterials && await applyBundleMaterials(file, entry, store.root, objects, budget, signal)
@@ -64,11 +65,17 @@ export async function saveBundleMesh(asset, stage, store, { method, converterVer
   const artifact = await store.save('Previews/' + id + '/' + filename + '.glb', file, {
     status: 'converted', format: 'glb', method: method + (entry.skin ? '-skinned-mesh' : '-static-mesh'), converterVersion,
   })
-  const outputs = fbx && artifact.status === 'converted' &&
-    [await exportFbx(artifact, 'Models/' + id + '/' + filename + '.fbx', stage, store, fbx,
-      { materials, animated: !!entry.clips?.length }, signal)]
+  const outputs = []
+  if (artifact.status === 'converted' && fbx) {
+    outputs.push(await exportFbx(artifact, 'Models/' + id + '/' + filename + '.fbx', stage, store, fbx,
+      { materials, animated: !!entry.clips?.length }, signal))
+  }
+  if (artifact.status === 'converted' && collision) {
+    outputs.push(await saveBundleCollision(entry, id, collision, stage, store, { method, converterVersion }, signal))
+  }
   return { ...entry, id, status: artifact.status, artifact, ...(materialPreview && { materialPreview }),
+    ...(outputs.some(file => file.role === 'collision-shapes' && !file.path) && { collisionIssue: 'unity-bundle-collision-output' }),
     ...(materials?.issues?.length && { materialIssues: materials.issues }),
     ...(materials?.channels?.length && { materialChannels: materials.channels }),
-    ...(outputs && { exports: outputs }) }
+    ...(outputs.length && { exports: outputs }) }
 }

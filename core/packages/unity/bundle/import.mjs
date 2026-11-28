@@ -56,10 +56,14 @@ async function saveOutputs(workspace, source, fingerprint, recipe, report, { met
   const counts = {}
   for (const { status } of assets) counts[status] = (counts[status] ?? 0) + 1
   const converted = counts.converted ?? 0
+  const collisionOutputs = assets.flatMap(asset => asset.exports?.filter(file =>
+    file.role === 'collision-shapes' && file.path) ?? [])
   const summary = { status: converted ? 'completed' : 'no-compatible-inputs', method,
     converterVersion: assetsToolsVersion, format: report.format, unityVersion: report.unityVersion,
     decoderRevision: report.decoderRevision,
-    total: assets.length, converted, skipped: assets.length - converted, counts, outputLimit }
+    total: assets.length, converted, skipped: assets.length - converted, counts, outputLimit,
+    ...(collisionOutputs.length && { collisions: { assets: collisionOutputs.length,
+      shapes: collisionOutputs.reduce((sum, file) => sum + file.shapes, 0) } }) }
   const documents = {
     manifest: { version: bundleVersion, recipe, source: { name: source.name, size: source.file.info.size, ...fingerprint, license: null },
       method: summary.method, converterVersion: assetsToolsVersion, decoderRevision: report.decoderRevision, assets },
