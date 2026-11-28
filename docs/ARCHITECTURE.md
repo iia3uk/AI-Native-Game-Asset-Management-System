@@ -27,6 +27,8 @@ The automation controller in `core/processing/automation/` advances persisted wo
 
 Package conditions constrain indexed formats, relative folder prefixes and the combined size of a primary file and its verified companions. Import dispatch and legacy-job adoption use the same eligibility query. The export recipe is snapshotted with the run. Existing saved runs use the default behavior for omitted settings. A changed compound fingerprint is recorded in the scan result and can trigger a run when the watched package's primary file has unchanged bytes.
 
+Automation applies exact manual category, tag and review conditions through shared metadata predicates for preview batches, preview coverage and duplicate reports. These conditions are read from the run snapshot. Presets use the same rule validator and store only versioned settings. The browser loads them into a draft. Saving checks the destination rule revision and the library policy.
+
 `public/processing-queue/` groups scan, import and thumbnail jobs in one workspace. The list route reads a bounded summary from the durable processing table, with one asset or library name lookup per row and no manifest payloads. Job controls call the same cancel, retry, pause and resume routes as the package and library views.
 
 The Overview workspace in `public/dashboard/` fetches totals and bounded recent records from the index. A single read transaction captures library, queue and automation data from the same SQLite snapshot. Queue counters share the state predicates used by the processing queue filter. Overview links open the existing library, queue job or automation run. Polling stops when the workspace closes.

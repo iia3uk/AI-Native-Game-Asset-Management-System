@@ -113,6 +113,84 @@ test('a change rule resumes after restart, imports a scoped package and prepares
   }
 })
 
+test('automation presets reuse scoped metadata filters across libraries and preserve a run snapshot', { timeout: 30_000 }, async t => {
+  const directory = await testDirectory(t)
+  const first = join(directory, 'forest')
+  const second = join(directory, 'village')
+  await Promise.all([mkdir(first), mkdir(second)])
+  const outside = fixtureModel.replace('v 1 0 0', 'v 2 0 0')
+  const files = new Map([
+    ['MatchA.obj', fixtureModel], ['MatchB.obj', fixtureModel],
+    ['WrongCategory.obj', outside], ['WrongTag.obj', outside], ['WrongReview.obj', outside],
+  ])
+  await Promise.all([...files].map(([name, data]) => writeFile(join(first, name), data)))
+  await writeFile(join(second, 'MatchOther.obj'), fixtureModel)
+  const app = await startServer(directory)
+  try {
+    async function read(path, status = 200) {
+      const response = await app.request(path)
+      assert.equal(response.status, status, await response.clone().text())
+      return response.json()
+    }
+    async function write(path, input, status = 200, headers) {
+      const response = await app.post(path, input, headers)
+      assert.equal(response.status, status, await response.clone().text())
+      return response.json()
+    }
+    const connect = async root => {
+      const { library } = await write('/api/index/libraries', { path: root }, 201)
+      await write('/api/index/libraries/' + library.id + '/scan', {})
+      return library.id
+    }
+    const forest = await connect(first)
+    const village = await connect(second)
+    const { assets } = await read('/api/index/search')
+    for (const asset of assets) {
+      await write('/api/index/assets/' + asset.id, {
+        category: asset.name === 'WrongCategory.obj' ? 'Деревня' : 'Лес',
+        tags: [asset.name === 'WrongTag.obj' ? 'не готово' : 'готово'],
+        review: asset.name === 'WrongReview.obj' ? 'later' : 'candidate',
+      })
+    }
+    const assetFilter = { category: 'Лес', tag: 'готово', review: 'candidate' }
+    const input = { version: 1, settings: { trigger: 'interval', intervalMinutes: 90,
+      imports: false, kind: 'model', assetFilter } }
+    const normalizer = route + '/preset'
+    await write(normalizer, input, 403, { Origin: 'https://example.invalid' })
+    await write(normalizer, { ...input, version: 2 }, 400)
+    await write(normalizer, { ...input, enabled: true }, 400)
+    await write(normalizer, { ...input, settings: { assetFilter: { review: '' } } }, 400)
+    await write(normalizer, { ...input, settings: { assetFilter: { tag: 'x'.repeat(61) } } }, 400)
+    const preset = await write(normalizer, input)
+    assert.deepEqual(preset.settings.assetFilter, assetFilter)
+    assert.deepEqual((await read(route + '?library=' + forest)).runs, [])
+    await write(route, { libraryId: forest, enabled: false, revision: 0, settings: {}, preset }, 400)
+    await write(route, { libraryId: forest, enabled: false, revision: 0, preset })
+    const { stdout } = await promisify(execFile)(process.execPath, [cli, 'automation-preset', forest, '--json'],
+      { windowsHide: true, env: { ...process.env, ASSET_VIEWER_DATA_DIR: join(directory, 'data') } })
+    assert.deepEqual(JSON.parse(stdout), preset)
+    const copied = await write(route, { libraryId: village, enabled: false, revision: 0, preset: JSON.parse(stdout) })
+    assert.equal(copied.enabled, false)
+    assert.deepEqual(copied.runs, [])
+    assert.equal(copied.nextAt, null)
+    const { run: original } = await write(route + '/' + forest + '/start', {}, 202)
+    await write(route, { libraryId: forest, enabled: false, revision: 1,
+      settings: { ...preset.settings, assetFilter: { category: 'Другая' } } })
+    const { run: secondRun } = await write(route + '/' + village + '/start', {}, 202)
+
+    for (const [run, names, duplicates] of [[original, ['MatchA.obj', 'MatchB.obj'], 1], [secondRun, ['MatchOther.obj'], 0]]) {
+      const { run: settledRun } = await settled(() => read(route + '/' + run.id), result => result.run.finishedAt)
+      assert.equal(settledRun.phase, 'complete', JSON.stringify(settledRun))
+      assert.deepEqual(settledRun.settings.assetFilter, assetFilter)
+      assert.deepEqual(settledRun.report.previews, { eligible: names.length, indexed: names.length })
+      assert.deepEqual(settledRun.report.duplicates, { bytes: duplicates, geometry: duplicates, visual: duplicates })
+      const { jobs } = await read(route + '/' + run.id + '/jobs')
+      assert.deepEqual(jobs.filter(job => job.type === 'thumbnail').map(job => job.assetName).sort(), names)
+    }
+    assert.deepEqual(await Promise.all([...files.keys()].map(name => readFile(join(first, name), 'utf8'))), [...files.values()])
+  } finally { await app.close() }
+})
+
 test('standalone Unity companion changes start a new run and count toward the package limit', async t => {
   const directory = await testDirectory(t)
   const source = Buffer.alloc(128)

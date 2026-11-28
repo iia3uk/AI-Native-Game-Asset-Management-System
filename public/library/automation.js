@@ -1,5 +1,6 @@
 import { automationForm } from './automation/form.js'
 import { phaseLabels } from './automation/labels.js'
+import { mountAutomationPreset } from './automation/preset.js'
 
 const endpoint = '/api/index/automation'
 const triggers = { initial: 'Первый запуск', change: 'Изменение файлов', interval: 'По расписанию', manual: 'Вручную' }
@@ -35,6 +36,20 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
   let requestedRun
   const visible = () => dialog.open && panel.open
   const currentRun = () => state?.runs.find(run => run.id === $('runs').value)
+  const preset = mountAutomationPreset($('preset'), {
+    validate: input => json(endpoint + '/preset', post(input)),
+    readSettings: () => ruleForm.get().settings,
+    applySettings(settings) {
+      ruleForm.set({ enabled: form.elements.enabled.checked, settings })
+      markDirty()
+    },
+  })
+
+  function markDirty() {
+    dirty = true
+    $('start').disabled = true
+    ruleForm.toggle()
+  }
 
   function setForm() {
     draftRevision = state.revision
@@ -63,6 +78,7 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
 
   function paint() {
     form.hidden = !state
+    preset.update(Boolean(state), busy)
     $('history').hidden = !state?.runs.length
     if (!state) return
     const select = $('runs')
@@ -137,18 +153,23 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
       if (libraryId === id) $('status').textContent = error.message
     } finally {
       busy = false
+      preset.update(Boolean(state), false)
       $('start').disabled = dirty || !state?.revision || state.runs.some(run => !run.finishedAt)
       form.querySelector('button[type="submit"]').disabled = false
       renderRun()
     }
   }
 
-  form.addEventListener('input', () => { dirty = true; $('start').disabled = true; ruleForm.toggle() })
+  form.addEventListener('input', markDirty)
   form.addEventListener('submit', event => {
     event.preventDefault()
     if (!state) return
     const payload = { libraryId: id, revision: draftRevision, ...ruleForm.get() }
-    void write(async () => { await json(endpoint, post(payload)); await onSaved() })
+    void write(async () => {
+      await json(endpoint, post(payload))
+      if (id === payload.libraryId) preset.reset()
+      await onSaved()
+    })
   })
   for (const action of ['start', 'retry', 'cancel']) {
     $(action).addEventListener('click', () => {
@@ -169,6 +190,7 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
     clearTimeout(timer)
     request++
     jobRequest++
+    preset.reset()
   }
   function sync() {
     if (id !== library()) {

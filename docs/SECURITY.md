@@ -42,6 +42,8 @@ Automatic import reads package candidates from explicitly enabled library roots.
 
 Library workflows use the same confinement and verification. A package subfolder is a relative filter on indexed path components and cannot select an external path. The size condition uses recorded package bytes and companions. Each run uses an allowlisted conversion recipe and the established import and thumbnail worker budgets. Retry keeps the recorded source fingerprint. Automation actions write their records to the application index and publish derivatives to managed storage. Stopping a run stops new workflow dispatches. Child jobs can be managed separately through the queue.
 
+The version 1 workflow preset allowlist permits rule settings and relative package filters. An upload validates the JSON without modifying the index. The destination library ID, revision and enabled state come from the explicit save request. Asset metadata conditions are passed as bound query values.
+
 One-time folder discovery bounds traversal to 20,000 entries and 500 candidates. It skips child filesystem links and managed cache, backup and import directories. Inspection and import recheck relative file paths against the selected canonical root. The worker verifies the stored canonical path and inspected SHA-256 before processing, including after a queue restart.
 
 Structured discovery checks the Unreal package signature before grouping loose inputs. Discovery identifies candidates and the format-specific importers validate their contents. Recognized Unity projects use the existing mount allowlist for package contents.

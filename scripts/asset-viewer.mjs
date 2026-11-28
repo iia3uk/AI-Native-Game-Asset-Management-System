@@ -22,6 +22,7 @@ import { assetGroup, assetGroupDocument } from '../core/catalog/relations/asset-
 import { semanticCatalog } from '../core/catalog/embeddings/search.mjs'
 import { queueSimilarity, similarAssets, similarityBatch } from '../core/catalog/similarity/catalog.mjs'
 import { waitForAutomation } from './cli/automation.mjs'
+import { automationPreset } from '../core/processing/automation/preset.mjs'
 import { runProjectCommand } from './cli/projects.mjs'
 import { visionCatalog } from '../core/catalog/vision/catalog.mjs'
 
@@ -64,6 +65,7 @@ const commands = {
   similar: { args: ['asset-id'], options: { limit: string, library: string } },
   'similarity-build': { args: ['library-id'], options: { limit: string, after: string, queue: flag } },
   'automation-status': { args: ['library-id'], options: {} },
+  'automation-preset': { args: ['library-id'], options: {} },
   'automation-set': { args: ['library-id'], options: { 'set-json': string } },
   'automation-run': { args: ['library-id'], options: { queue: flag } },
   'automation-retry': { args: ['run-id'], options: { queue: flag } },
@@ -272,10 +274,11 @@ async function execute(index, paths, command, [input, setting], values) {
       return { ...batch, results }
     }
     case 'automation-status': return index.automations.status(input)
+    case 'automation-preset': return automationPreset({ version: 1, settings: index.automations.status(input).settings })
     case 'automation-set': {
       let payload
       try { payload = JSON.parse(values['set-json']) } catch {
-        throw new IndexInputError('Use --set-json with enabled, revision and settings.')
+        throw new IndexInputError('Use --set-json with enabled, revision and either settings or preset.')
       }
       return index.automations.save(input, payload, [paths.cache, paths.backups, paths.imports])
     }

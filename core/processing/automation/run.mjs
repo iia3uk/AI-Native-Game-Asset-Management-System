@@ -93,7 +93,8 @@ export class AutomationRun {
     }
     let next = null
     if (target.enabled && target.status === 'completed') {
-      const page = queueSimilarity(this.index, { libraryId: target.libraryId, after: target.cursor, kind: this.settings.kind }, true)
+      const { kind, assetFilter } = this.settings
+      const page = queueSimilarity(this.index, { libraryId: target.libraryId, after: target.cursor, kind, assetFilter }, true)
       for (const id of [...page.jobIds, ...page.existingIds]) this.attach(id)
       next = page.nextCursor
     }
@@ -123,9 +124,10 @@ export class AutomationRun {
       const { libraryId, enabled, status } = target
       let report = { skipped: true }
       if (enabled && status === 'completed') {
-        const coverage = this.index.similarity.coverage(libraryId, this.settings.kind)
+        const { kind, assetFilter } = this.settings
+        const coverage = this.index.similarity.coverage(libraryId, kind, assetFilter)
         const groups = this.settings.duplicates ? Object.fromEntries(['bytes', 'geometry', 'visual']
-          .map(mode => [mode, this.index.similarity.groupCount(mode, libraryId)])) : {}
+          .map(mode => [mode, this.index.similarity.groupCount(mode, libraryId, assetFilter)])) : {}
         report = { coverage, groups }
       }
       this.db.prepare('UPDATE automation_run_targets SET report = ? WHERE run_id = ? AND library_id = ?')

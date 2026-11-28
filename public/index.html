@@ -528,6 +528,20 @@
           </div>
         </fieldset>
         <fieldset>
+          <legend>Метаданные для миниатюр и дубликатов</legend>
+          <div class="automation-asset-filters">
+            <label>Категория <input name="assetCategory" maxlength="80" placeholder="Любая" autocomplete="off"></label>
+            <label>Ручной тег <input name="assetTag" maxlength="60" placeholder="Любой" autocomplete="off"></label>
+            <label>Отбор <select name="assetReview">
+              <option value="any">Любая отметка</option>
+              <option value="unreviewed">Без отметки</option>
+              <option value="candidate">Подходит</option>
+              <option value="later">Позже</option>
+              <option value="excluded">Исключить</option>
+            </select></label>
+          </div>
+        </fieldset>
+        <fieldset>
           <legend>Действия после индексации</legend>
           <div class="index-toolbar">
             <label><input type="checkbox" name="imports" checked> Импортировать пакеты</label>
@@ -555,6 +569,12 @@
           <button class="control" type="button" data-start disabled>Запустить сейчас</button>
         </div>
       </form>
+      <div data-preset class="index-toolbar" hidden>
+        <button class="control" type="button" data-download>Скачать шаблон</button>
+        <button class="control" type="button" data-upload>Загрузить шаблон…</button>
+        <input type="file" accept=".json,application/json" hidden>
+        <p class="notice" role="status"></p>
+      </div>
       <section data-history hidden>
         <div class="index-toolbar">
           <label>Запуски <select data-runs></select></label>

@@ -2,6 +2,7 @@ import { pathKey } from '../../files/asset-files.mjs'
 import { thumbnailFormats } from '../../thumbnails/thumbnail-input.mjs'
 import { visualDistance } from '../../catalog/similarity/visual.mjs'
 import { IndexInputError } from '../index-errors.mjs'
+import { assetMetadataFilter } from './metadata-filter.mjs'
 
 const active = 'l.enabled = 1 AND a.missing_since IS NULL'
 const assets = 'assets a JOIN libraries l ON l.id = a.library_id'
@@ -76,31 +77,34 @@ export class SimilarityRecords {
       .get(plan.id, plan.key, pathKey(plan.path))?.image_sha256
   }
 
-  coverage(libraryId, kind = 'all') {
+  coverage(libraryId, kind = 'all', assetFilter) {
     const { where, args } = scope({ libraryId })
+    const filter = assetMetadataFilter(assetFilter)
     return this.#db.prepare(`SELECT count(*) AS total, count(s.asset_id) AS indexed FROM ${assets}
       LEFT JOIN asset_similarity s ON ${current} WHERE ${where} AND ${eligible}
-      AND (? = 'all' OR a.kind = ?)`).get(...args, kind, kind)
+      AND (? = 'all' OR a.kind = ?)${filter.clause}`).get(...args, kind, kind, ...filter.args)
   }
 
-  batch(libraryId, after, limit, kind = 'all') {
+  batch(libraryId, after, limit, kind = 'all', assetFilter) {
     if (!validId(libraryId) || !this.#db.prepare('SELECT 1 FROM libraries WHERE id = ? AND enabled = 1').get(libraryId)) {
       throw new IndexInputError('Выберите подключённую библиотеку.')
     }
     pagination(limit, after)
     if (!['all', 'model', 'image'].includes(kind)) throw new IndexInputError('Некорректный тип ассетов.')
+    const filter = assetMetadataFilter(assetFilter)
     return this.#db.prepare(`SELECT a.id, a.rowid AS cursor FROM ${assets} LEFT JOIN asset_similarity s ON ${current}
       WHERE ${active} AND ${eligible} AND a.library_id = ? AND a.rowid > ? AND s.asset_id IS NULL
-      AND (? = 'all' OR a.kind = ?) ORDER BY a.rowid LIMIT ?`).all(libraryId, after, kind, kind, limit)
+      AND (? = 'all' OR a.kind = ?)${filter.clause} ORDER BY a.rowid LIMIT ?`).all(libraryId, after, kind, kind, ...filter.args, limit)
   }
 
-  groupCount(mode, libraryId) {
+  groupCount(mode, libraryId, assetFilter) {
     const { source, key } = groupSource(mode)
     const { where, args } = scope({ libraryId })
     const kind = mode === 'bytes' ? '' : ', a.kind'
+    const filter = assetMetadataFilter(assetFilter)
     return this.#db.prepare(`SELECT COUNT(*) AS count FROM (
-      SELECT 1 FROM ${source} WHERE ${where} AND ${key} IS NOT NULL GROUP BY ${key}${kind} HAVING count(*) > 1
-    )`).get(...args).count
+      SELECT 1 FROM ${source} WHERE ${where} AND ${key} IS NOT NULL${filter.clause} GROUP BY ${key}${kind} HAVING count(*) > 1
+    )`).get(...args, ...filter.args).count
   }
 
   groups({ mode = 'bytes', libraryId, libraryIds, limit = 30, offset = 0 } = {}) {

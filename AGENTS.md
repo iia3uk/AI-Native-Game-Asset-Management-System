@@ -13,7 +13,7 @@
 - Keep similarity fingerprints tied to verified thumbnail inputs. Treat matches as inspection results and keep source cleanup in its existing confirmed workflow.
 - Retry transient Windows thumbnail rename failures outside the SQLite transaction. Check the current source and lease again before publication.
 - Run visual AI only from an explicit request. Send the verified PNG and require consent bound to that image, locale and provider for external endpoints. Keep visual reports separate from source metadata and agent tools read-only.
-- Reuse scan, import and thumbnail jobs for automation. Commit run links with queued jobs and retain source verification on retries.
+- Reuse scan, import and thumbnail jobs for automation. Commit run links with queued jobs and retain source verification on retries. Keep reusable presets limited to validated rule settings. Require an explicit save against the destination library's revision.
 - Apply the same package eligibility filters when dispatching work and linking existing watcher jobs. Keep active rule snapshots and account for companion bytes in package size conditions.
 - Keep the processing queue workspace on the existing durable job records and actions. Use a bounded summary for job lists and open individual manifests on demand.
 - Keep Overview on read-only index snapshots and route its actions to the existing workspaces. Use the same queue state predicates for overview counters and queue filters.

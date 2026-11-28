@@ -21,6 +21,9 @@ export function automationForm(form) {
       fields.previews.checked = settings.previews
       fields.kind.value = settings.kind
       fields.duplicates.checked = settings.duplicates
+      fields.assetCategory.value = settings.assetFilter.category
+      fields.assetTag.value = settings.assetFilter.tag
+      fields.assetReview.value = settings.assetFilter.review
       for (const option of fields.format) option.checked = settings.formats.includes(option.value)
       toggle()
     },
@@ -32,6 +35,7 @@ export function automationForm(form) {
         maxPackageMiB: fields.maxPackageMiB.value === '' ? null : fields.maxPackageMiB.valueAsNumber,
         imports: fields.imports.checked, exportFormats: fields.exportFormats.value,
         previews: fields.previews.checked, kind: fields.kind.value, duplicates: fields.duplicates.checked,
+        assetFilter: { category: fields.assetCategory.value, tag: fields.assetTag.value, review: fields.assetReview.value },
       } }
     },
   }

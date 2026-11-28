@@ -1,9 +1,12 @@
 import { IndexInputError } from '../../index/index-errors.mjs'
 import { watchedPackageFormats } from '../../packages/watch-formats.mjs'
+import { stringField } from '../../index/asset-metadata.mjs'
+
+const defaultAssetFilter = Object.freeze({ category: '', tag: '', review: 'any' })
 
 export const defaultAutomation = Object.freeze({
   trigger: 'change', intervalMinutes: 30, formats: [], packageFolder: '', maxPackageMiB: null,
-  imports: true, exportFormats: 'fbx,glb', previews: true, kind: 'all', duplicates: true,
+  imports: true, exportFormats: 'fbx,glb', previews: true, kind: 'all', duplicates: true, assetFilter: defaultAssetFilter,
 })
 
 export const storedAutomation = json => ({ ...defaultAutomation, ...JSON.parse(json) })
@@ -20,11 +23,23 @@ function relativeFolder(value) {
   return folder
 }
 
+function validateAssetFilter(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input) ||
+      Object.keys(input).some(key => !Object.hasOwn(defaultAssetFilter, key))) {
+    throw new IndexInputError('Некорректные условия для ассетов.')
+  }
+  const { category, tag, review } = { ...defaultAssetFilter, ...input }
+  if (!['any', 'unreviewed', 'candidate', 'later', 'excluded'].includes(review)) {
+    throw new IndexInputError('Некорректная отметка отбора.')
+  }
+  return { category: stringField(category, 80), tag: stringField(tag, 60), review }
+}
+
 export function automationSettings(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     throw new IndexInputError('Укажите настройки сценария.')
   }
-  const { trigger, intervalMinutes, formats, packageFolder, maxPackageMiB, imports, exportFormats, previews, kind, duplicates } =
+  const { trigger, intervalMinutes, formats, packageFolder, maxPackageMiB, imports, exportFormats, previews, kind, duplicates, assetFilter } =
     { ...defaultAutomation, ...input }
   if (!['change', 'interval'].includes(trigger) || !Number.isSafeInteger(intervalMinutes) ||
       intervalMinutes < 1 || intervalMinutes > 10080 || !Array.isArray(formats) || formats.length > watchedPackageFormats.length ||
@@ -35,7 +50,7 @@ export function automationSettings(input) {
     throw new IndexInputError('Некорректные настройки сценария.')
   }
   return { trigger, intervalMinutes, formats: [...new Set(formats)].sort(), packageFolder: relativeFolder(packageFolder),
-    maxPackageMiB, imports, exportFormats, previews, kind, duplicates }
+    maxPackageMiB, imports, exportFormats, previews, kind, duplicates, assetFilter: validateAssetFilter(assetFilter) }
 }
 
 export const nextAutomationAt = (settings, time) => settings.trigger === 'interval' ? time + settings.intervalMinutes * 60_000 : null

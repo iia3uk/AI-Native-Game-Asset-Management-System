@@ -4,6 +4,7 @@ import { IndexConflictError, IndexInputError } from '../../index/index-errors.mj
 import { inside } from '../../files/asset-files.mjs'
 import { automationSettings, defaultAutomation, nextAutomationAt, storedAutomation } from './rule.mjs'
 import { AutomationRun } from './run.mjs'
+import { automationPreset } from './preset.mjs'
 
 const identifier = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/
 const checkId = id => {
@@ -59,7 +60,10 @@ export class AutomationCatalog {
     if (!input || typeof input.enabled !== 'boolean' || !Number.isSafeInteger(input.revision) || input.revision < 0) {
       throw new IndexInputError('Укажите состояние и версию сценария.')
     }
-    const settings = automationSettings(input.settings)
+    if (Object.hasOwn(input, 'settings') && Object.hasOwn(input, 'preset')) {
+      throw new IndexInputError('Укажите настройки или шаблон сценария.')
+    }
+    const settings = Object.hasOwn(input, 'preset') ? automationPreset(input.preset).settings : automationSettings(input.settings)
     if (settings.imports && settings.formats.length && (library.output_root_id ||
         [...ignoredPaths, ...this.#index.packageStorage.paths()].some(path => inside(path, library.root)))) {
       throw new IndexInputError('Для автоимпорта выберите папку исходных пакетов.')

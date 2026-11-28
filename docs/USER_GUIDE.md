@@ -112,18 +112,23 @@ Under **Действия после индексации**, choose whether to im
 
 Each run scans and indexes the source library. Selected new packages use the existing managed import, material reconstruction and GLB/FBX conversion paths where supported. The run then indexes the results, prepares the requested previews and records work and duplicate counts for the source and output libraries. The report totals groups computed within each library. The files in the source library remain in place.
 
+Under **Метаданные для миниатюр и дубликатов**, enter a saved manual category or tag exactly as shown on the indexed file and optionally choose a review status. All filled conditions must match. They apply to thumbnails, preview coverage and duplicate reports in the connected library and any indexed import output. Newly imported files typically have empty manual metadata. Use **Без отметки** to include items that have no review status.
+
+Use **Скачать шаблон** to download the current form settings as JSON. In another library, use **Загрузить шаблон**, review the settings and save the workflow. The destination retains its own **Запускать автоматически** setting. A preset can include an import subfolder relative to the selected library.
+
 The app or local server processes schedules while it is running. Reopening the app resumes unfinished workflow steps and processes one missed interval. The history shows linked jobs, failed items and their messages. **Повторить ошибки** reuses the records of eligible failed jobs. **Остановить запуск** stops adding work from that run. Queued jobs have their own controls. Clear **Запускать автоматически** and save to turn off future automatic runs.
 
 An active run retains the settings it started with. If the separate automatic package toggles are enabled, they continue to use their own format selection and default conversion settings. Both paths record the processed package version in the same ledger. Use manual import to process an existing version with a different conversion recipe.
 
 ```sh
 npm run cli -- automation-status <library-id> --json
+npm run cli -- automation-preset <library-id> --json
 npm run cli -- automation-run <library-id> --json
 npm run cli -- automation-jobs <run-id> --json
 npm run cli -- automation-retry <run-id> --json
 ```
 
-Use `automation-set --set-json` to save the configuration in the same shape as the API. A CLI run advances only its linked jobs. Use `--queue` to leave the run to the next running application or server.
+Use `automation-set --set-json` with `enabled`, `revision` and either `settings` or a `preset` object from `automation-preset`. Retain UTF-8 encoding when saving the JSON to a file. A CLI run advances only its linked jobs. Use `--queue` to leave the run to the next running application or server.
 
 ### Monitor the processing queue
 

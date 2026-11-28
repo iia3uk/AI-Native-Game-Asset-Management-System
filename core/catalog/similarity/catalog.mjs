@@ -3,9 +3,9 @@ import { thumbnailCurrent } from '../../thumbnails/thumbnail-input.mjs'
 
 export const similarityBatch = 64
 
-export function queueSimilarity(index, { libraryId, after = 0, limit = similarityBatch, kind = 'all' }, automation = false) {
+export function queueSimilarity(index, { libraryId, after = 0, limit = similarityBatch, kind = 'all', assetFilter }, automation = false) {
   if (limit > similarityBatch) throw new IndexInputError('За раз можно обработать до ' + similarityBatch + ' файлов.')
-  const batch = index.similarity.batch(libraryId, after, limit, kind)
+  const batch = index.similarity.batch(libraryId, after, limit, kind, assetFilter)
   const plans = batch.map(({ id }) => index.thumbnailSource(id) ?? { status: 'unavailable' })
   const { examined, jobIds, existingIds } = index.jobs.enqueueThumbnailBatch(plans,
     { withinTransaction: automation, adopt: automation })

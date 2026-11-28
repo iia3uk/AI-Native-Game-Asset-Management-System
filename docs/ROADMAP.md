@@ -6,7 +6,7 @@ The sections describe planned increments. See [STATUS.md](STATUS.md) for shipped
 
 1. Keep source protection, queue recovery and independent decoder CI as release gates.
 2. Extend the assistant from task coverage and collection saves to reviewing saved visual suggestions for selected files.
-3. Extend workflows with asset metadata conditions and reusable presets. Extend localization across the remaining workspaces.
+3. Extend localization across the remaining workspaces, including workflow configuration, history and presets.
 4. Extend the game project workspace with engine-specific export preparation and controlled agent operations.
 5. Validate the complete Windows install, portable workflow, performance and documentation for the first public Beta.
 
@@ -19,7 +19,7 @@ The sections describe planned increments. See [STATUS.md](STATUS.md) for shipped
 
 - **Viewer:** hardening, visual regression checks, procedural sample library and Windows installer.
 - **Manager:** SQLite libraries, incremental scans, search, backups, metadata, collections and duplicates.
-- **Automation:** directory watching, durable jobs, previews and managed caches, quality profiles and declarative rules.
+- **Automation:** directory watching, durable jobs, previews, managed caches, quality profiles, asset metadata conditions and reusable JSON presets.
 - **Intelligence:** deterministic classification, optional providers, reviewable suggestions and hybrid search.
 - **Agent integration:** CLI and read-only MCP over stdio, with controlled writes introduced separately.
 - **Pipeline:** staged export plans, dependency manifests, project profiles and engine adapters.

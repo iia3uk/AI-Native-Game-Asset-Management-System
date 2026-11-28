@@ -1,3 +1,5 @@
+import { automationPreset } from '../processing/automation/preset.mjs'
+
 export async function automationRoute(index, request, response, id, action, params, { json, body, ignoredPaths, refresh }) {
   const automation = index.automations
   if (request.method === 'GET') {
@@ -10,6 +12,9 @@ export async function automationRoute(index, request, response, id, action, para
     }
   }
   if (request.method === 'POST') {
+    if (id === 'preset' && !action) {
+      return json(response, 200, automationPreset(await body(request).catch(() => null)))
+    }
     if (!id) {
       const input = await body(request).catch(() => null)
       const state = automation.save(input?.libraryId, input, ignoredPaths)

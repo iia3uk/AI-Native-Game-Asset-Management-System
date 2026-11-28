@@ -124,7 +124,20 @@ test('the packaged app classifies an indexed file and searches offline in Russia
       providers: { vision: { url: 'http://127.0.0.1:34/v1', model: 'packaged-test-model' } } })
     assert.equal(saved.status, 200)
     assert.equal((await saved.json()).providers.vision.saved.model, 'packaged-test-model')
+    const reviewed = await server.post('/api/index/assets/' + assets[0].id, { review: 'candidate' })
+    assert.equal(reviewed.status, 200)
   } finally {
     await server.close()
   }
+  const preset = await query('automation-preset', id)
+  assert.equal(preset.version, 1)
+  assert.equal(preset.settings.packageFolder, 'Selected')
+  preset.settings.imports = false
+  preset.settings.previews = true
+  preset.settings.assetFilter = { tag: 'packaged-selection', review: 'candidate' }
+  await query('automation-set', id, '--set-json', JSON.stringify({ enabled: false, revision: 1, preset }))
+  const filtered = await query('automation-run', id)
+  assert.equal(filtered.phase, 'complete')
+  assert.deepEqual(filtered.report.previews, { eligible: 1, indexed: 1 })
+  assert.equal(filtered.report.duplicates.geometry, 0)
 })
