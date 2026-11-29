@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { promisify } from 'node:util'
@@ -11,9 +11,10 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { fileURLToPath } from 'node:url'
 import { encodePngScanlines } from '../core/files/png.mjs'
 import { startServer, testDirectory } from './server-fixture.mjs'
-import { model } from '../examples/defold-demo/media.mjs'
+import { checker, model } from '../examples/defold-demo/media.mjs'
 import { restoreViewerMaterials } from '../core/engines/defold/unreal-materials.mjs'
 import { defoldPackageBatches } from '../core/catalog/projects/handoff/package-batches.mjs'
+import { linkedUnrealModel } from '../core/catalog/projects/handoff/unreal-linked.mjs'
 import { unityEntries, writeUnityFixture } from './fixtures/unitypackage.mjs'
 
 const cli = fileURLToPath(new URL('../scripts/asset-viewer.mjs', import.meta.url))
@@ -29,6 +30,43 @@ test('Defold package collections keep model sizes and object counts within each 
     .map(group => group.map(asset => asset.id)), [['A'], ['B', 'C']])
   assert.deepEqual(defoldPackageBatches(images).map(group => group.length), [100, 1])
   assert.deepEqual(defoldPackageBatches([model('large', 120), model('small', 1)]).map(group => group.length), [1, 1])
+})
+
+test('Defold chooses the exact linked Unreal model only while its recorded dependencies match the library', async t => {
+  const root = await testDirectory(t)
+  const packed = { path: 'Previews/Panel.glb', role: 'model', format: 'glb', lod: 0, method: 'unreal-source-mesh' }
+  const linked = { path: 'Models/Panel-materials.gltf', role: 'model', format: 'gltf', lod: 0,
+    method: 'unreal-source-mesh-material-binding' }
+  const buffer = { path: 'Models/Panel.bin' }
+  const image = { path: 'Textures/Paint.png' }
+  packed.from = linked.path
+  await Promise.all(['Models', 'Textures', 'Previews'].map(folder => mkdir(join(root, folder))))
+  const rows = new Map(await Promise.all([packed, linked, buffer, image].map(async file => {
+    const bytes = Buffer.from(file.path)
+    const hash = digest(bytes)
+    file.sha256 = hash
+    await writeFile(join(root, file.path), bytes)
+    const { size, mtimeMs: mtime, ctimeMs: ctime } = await stat(join(root, file.path))
+    return [file.path, { id: file.path, path: file.path, size, mtime, ctime, hash }]
+  })))
+  const metrics = { vertices: 3, triangles: 1, meshes: 1, materials: 1, textures: 1, hasUV: true, skins: 0, animations: 0, bones: 0 }
+  const dependencies = [{ role: 'buffer', status: 'available', path: buffer.path },
+    { role: 'image', status: 'available', path: image.path, dimensions: { width: 1, height: 1 } }]
+  const index = {
+    assetPaths: (_, paths) => paths.map(path => rows.get(path)).filter(Boolean),
+    inspect: id => ({ analysis: { metrics, dependenciesComplete: true, dependencies: id === linked.path ? dependencies : [] } }),
+  }
+  const managed = { directory: root, assets: [{ exports: [packed, linked, buffer] }, { exports: [image] }] }
+  const library = { id: 'fixture', root }
+  const select = (candidate = packed) => linkedUnrealModel(index, managed, library, new AbortController().signal)(candidate, [linked])
+  assert.equal(await select(), linked)
+  const unrelated = { ...packed, from: 'Models/Other-materials.gltf' }
+  assert.equal(await select(unrelated), unrelated)
+  image.sha256 = digest('different texture')
+  assert.equal(await select(), packed)
+  image.sha256 = rows.get(image.path).hash
+  await writeFile(join(root, image.path), 'changed since scan')
+  assert.equal(await select(), packed)
 })
 
 test('Defold repairs a legacy UE Viewer copy using verified texture paths and original geometry bytes', async t => {
@@ -176,6 +214,7 @@ test('a completed Unity import prepares a scoped Defold collection once and expo
   const path = await writeUnityFixture(join(root, 'Ready.unitypackage'), [
     ...unityEntries('1'.repeat(32), 'Assets/Mascot.glb', mesh),
     ...unityEntries('2'.repeat(32), 'Assets/Tile.png', png),
+    ...unityEntries('3'.repeat(32), 'Assets/Twin.glb', mesh),
   ])
   const original = await readFile(path)
   const app = await startServer(root, { ASSET_VIEWER_DEFOLD_BOB: '' })
@@ -206,24 +245,29 @@ test('a completed Unity import prepares a scoped Defold collection once and expo
     const prepared = await post(endpoint, {}, 201)
     assert.equal(prepared.project.engine, 'defold')
     assert.deepEqual(prepared.project.libraryIds, [completed.result.library.id])
-    assert.equal(prepared.collections[0].count, 2)
+    assert.equal(prepared.collections[0].count, 3)
     assert.equal((await post(endpoint, {})).collections[0].id, prepared.collections[0].id)
     const route = '/api/index/projects/' + prepared.project.id
     const query = '?collection=' + prepared.collections[0].id
     const plan = await post(route + '/handoff-plan' + query, { destination })
-    assert.equal(plan.ready, 2, JSON.stringify(plan.entries))
+    assert.equal(plan.ready, 3, JSON.stringify(plan.entries))
     const publish = await post(route + '/handoff' + query, { destination, key: plan.key }, 201)
-    assert.deepEqual(publish.native.objects.map(item => item.type).sort(), ['model', 'sprite'])
-    const avatar = publish.native.objects.find(item => item.type === 'model')
+    assert.deepEqual(publish.native.objects.map(item => item.type).sort(), ['model', 'model', 'sprite'])
+    const artifact = publish.entries.find(item => item.source.name === 'Mascot.glb')
+    const avatar = publish.native.objects.find(item => item.sourceId === artifact.source.id)
+    const twin = publish.native.objects.find(item => item.type === 'model' && item !== avatar)
     assert.equal(avatar.skinned, true)
     assert.equal(avatar.defaultAnimation, 'Mascot')
     const text = await readFile(join(publish.directory, avatar.component), 'utf8')
     assert.match(text, /model_skinned\.material/)
     assert.match(text, /asset\.animationset/)
-    assert.match(text, /color-0\.png/)
+    const shared = publish.native.files.filter(file => file.path.includes('/shared-textures/'))
+    assert.deepEqual(shared.map(file => file.path), [publish.folder + '/shared-textures/' + digest(checker()) + '.png'])
+    for (const model of [text, await readFile(join(publish.directory, twin.component), 'utf8')]) {
+      assert.ok(model.includes('texture: "/' + shared[0].path + '"'))
+    }
     for (const file of publish.native.files) assert.equal(digest(await readFile(join(publish.directory, file.path))), file.sha256)
     assert.deepEqual(await readFile(path), original)
-    const artifact = publish.entries.find(item => item.source.ext === 'glb')
     assert.deepEqual(await readFile(join(publish.directory, artifact.entry)), mesh)
     const game = join(root, 'game')
     await mkdir(game)
@@ -254,9 +298,9 @@ test('a completed Unity import prepares a scoped Defold collection once and expo
         return JSON.parse(result.content[0].text)
       }
       const { key, ready } = await call('plan_defold_collection', target)
-      assert.equal(ready, 2)
+      assert.equal(ready, 3)
       const result = await call('export_defold_collection', { ...target, key })
-      assert.equal(result.objects, 2)
+      assert.equal(result.objects, 3)
       const manifest = JSON.parse(await readFile(join(result.directory, 'asset-viewer-handoff.json'), 'utf8'))
       assert.equal(manifest.project.id, prepared.project.id)
     } finally {

@@ -7,6 +7,7 @@ import { isUnrealArchive } from '../../../packages/unreal/containers.mjs'
 import { readPackageResult } from '../../../packages/manifest-page.mjs'
 import { handoffProfile } from './profile.mjs'
 import { defoldPackageBatches } from './package-batches.mjs'
+import { linkedUnrealModel } from './unreal-linked.mjs'
 
 const { models, images, audio } = handoffProfile('defold')
 const formats = new Set([...models, ...images, ...audio])
@@ -29,6 +30,7 @@ export async function prepareDefoldPackage(index, id, importDirectory, signal) {
   }
   const candidates = new Map()
   const completePrefabs = new Set()
+  const useLinked = (isUnrealLoose(format) || isUnrealArchive(format)) && linkedUnrealModel(index, managed, library, signal)
   for (const asset of managed.assets) {
     signal.throwIfAborted()
     const seen = new Set()
@@ -43,9 +45,10 @@ export async function prepareDefoldPackage(index, id, importDirectory, signal) {
     const replaced = new Set(artifacts.filter(file => models.includes(extension(file.path)) &&
         (!Number.isInteger(file.lod) || file.lod === best) && file.from !== file.path).map(file => file.from))
     artifacts.sort((a, b) => models.indexOf(extension(a.path)) - models.indexOf(extension(b.path)))
-    for (const file of artifacts) {
-      if (models.includes(extension(file.path)) &&
-          ((Number.isInteger(file.lod) && file.lod !== best) || replaced.has(file.path))) continue
+    for (const output of artifacts) {
+      if (models.includes(extension(output.path)) &&
+          ((Number.isInteger(output.lod) && output.lod !== best) || replaced.has(output.path))) continue
+      const file = useLinked ? await useLinked(output, artifacts) : output
       const absolute = join(managed.directory, file.path)
       if (!inside(library.root, absolute)) continue
       const path = portablePath(relative(library.root, absolute))

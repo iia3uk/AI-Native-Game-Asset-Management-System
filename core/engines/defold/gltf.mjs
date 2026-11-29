@@ -74,7 +74,7 @@ const pbrMaps = [
   ['PbrMaterial_emissiveTexture', material => material.emissiveTexture],
 ]
 
-export async function readModel(path, entry, emit, usePbr) {
+export async function readModel(path, entry, writeTexture, usePbr) {
   const handle = await open(path, 'r')
   try {
     const { document, binary } = await inspectGltf(handle, entry.source.ext)
@@ -103,8 +103,8 @@ export async function readModel(path, entry, emit, usePbr) {
         if (link.path && entry.files.includes(link.path)) texture = link.path
         else if (link.location === 'embedded') {
           const bytes = await embeddedImage(handle, document, binary, image)
-          if (bytes?.subarray(0, 8).equals(pngMagic)) texture = await emit('color-' + textureId + '.png', bytes)
-          else if (bytes?.[0] === 0xff && bytes[1] === 0xd8) texture = await emit('color-' + textureId + '.jpg', bytes)
+          if (bytes?.subarray(0, 8).equals(pngMagic)) texture = await writeTexture('png', bytes)
+          else if (bytes?.[0] === 0xff && bytes[1] === 0xd8) texture = await writeTexture('jpg', bytes)
         }
         if (texture) textures.set(textureId, texture)
       }
@@ -127,7 +127,7 @@ export async function readModel(path, entry, emit, usePbr) {
         let texture = await imagePath(colorMap)
         if (!texture) {
           if (colorMap) limitations.add('unavailable-base-color')
-          texture = await emit('solid-' + materials.length + '.png', solidColor(pbr.baseColorFactor))
+          texture = await writeTexture('png', solidColor(pbr.baseColorFactor))
         } else if (pbr.baseColorFactor?.some?.(value => value !== 1)) limitations.add('base-color-tint')
         if (colorMap?.texCoord > 0 || colorMap?.extensions) limitations.add('material-map-uv')
         bindings.push({ sampler: 'tex0', texture })

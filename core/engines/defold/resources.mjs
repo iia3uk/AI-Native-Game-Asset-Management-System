@@ -37,7 +37,7 @@ function modelText(entry, model, animations, defaultAnimation, resource, usePbr)
   return text
 }
 
-async function buildObject(entry, stage, base, emit, resource, usePbr) {
+async function buildObject(entry, stage, base, emit, writeTexture, resource, usePbr) {
   const ext = entry.source.ext
   const name = posix.basename(entry.entry, posix.extname(entry.entry))
   switch (ext) {
@@ -46,7 +46,7 @@ async function buildObject(entry, stage, base, emit, resource, usePbr) {
       if (entry.unrealMaterials?.length) {
         entry = await restoreViewerMaterials(stage, entry, base + 'material-bound.gltf', emit)
       }
-      const model = await readModel(join(stage, entry.entry), entry, emit, usePbr)
+      const model = await readModel(join(stage, entry.entry), entry, writeTexture, usePbr)
       // In Bob 1.14 an animationset keeps just the longest clip from each source.
       const animations = model.clipCount === 1 ? await emit('asset.animationset', 'animations { animation: ' +
         resource(entry.entry) + ' }\n') : model.clipCount > 1 ? entry.entry : null
@@ -87,7 +87,7 @@ export async function writeDefoldResources(stage, manifest, signal, prefix = '')
   const objects = []
   const resource = path => quote('/' + prefix + path)
   let bytes = 0
-  const emit = async (path, value) => {
+  const emit = async (path, value, digest) => {
     signal.throwIfAborted()
     const data = Buffer.isBuffer(value) ? value : Buffer.from(value)
     bytes += data.length
@@ -97,7 +97,17 @@ export async function writeDefoldResources(stage, manifest, signal, prefix = '')
     await mkdir(dirname(target), { recursive: true })
     if (!await checkedPath(stage.path, dirname(target))) throw new IndexConflictError('Путь экспорта Defold изменился.')
     await writeFile(target, data, { flag: 'wx', signal })
-    files.push({ path, size: data.length, sha256: createHash('sha256').update(data).digest('hex') })
+    files.push({ path, size: data.length, sha256: digest ?? createHash('sha256').update(data).digest('hex') })
+    return path
+  }
+  const textures = new Set()
+  const writeTexture = async (ext, data) => {
+    const digest = createHash('sha256').update(data).digest('hex')
+    const path = manifest.folder + '/shared-textures/' + digest + '.' + ext
+    if (!textures.has(path)) {
+      await emit(path, data, digest)
+      textures.add(path)
+    }
     return path
   }
   let collection = 'name: "AssetViewer"\n'
@@ -105,7 +115,7 @@ export async function writeDefoldResources(stage, manifest, signal, prefix = '')
     const sourceId = entry.source.id
     const base = manifest.folder + '/objects/' + id(sourceId) + '/'
     const write = (name, value) => emit(base + name, value)
-    const object = await buildObject(entry, stage.path, base, write, resource, manifest.native.profile === pbrProfile)
+    const object = await buildObject(entry, stage.path, base, write, writeTexture, resource, manifest.native.profile === pbrProfile)
     const component = (id, path) => 'components { id: ' + quote(id) + ' component: ' + resource(path) + ' }\n'
     const prototype = await write('asset.go', component(object.type, object.component) +
       (object.collision ? component('collision', object.collision) : ''))

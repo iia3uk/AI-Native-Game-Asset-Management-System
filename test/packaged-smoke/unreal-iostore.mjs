@@ -65,10 +65,10 @@ test('the packaged workflow publishes a textured Unreal IoStore model for Defold
   const model = native.objects.find(object => object.type === 'model')
   assert.ok(model, 'a native model is generated')
   const component = await readFile(join(directory, model.component), 'utf8')
-  assert.match(component, /mesh: ".*\.glb"/)
+  assert.match(component, /mesh: ".*\.(?:gltf|glb)"/)
   const paint = component.split('\n').find(line => line.startsWith('materials { name: "Paint"'))
   assert.ok(paint, 'the original material slot is retained')
-  assert.match(paint, /sampler: "(?:tex0|PbrMetallicRoughness_baseColorTexture)" texture: "\/[^"]+\/color-0\.png"/)
+  assert.match(paint, /sampler: "(?:tex0|PbrMetallicRoughness_baseColorTexture)" texture: "\/[^"]+\.png"/)
   if (native.profile === 'defold-gltf-pbr-v1') {
     for (const sampler of ['PbrMetallicRoughness_metallicRoughnessTexture', 'PbrMaterial_normalTexture',
       'PbrMaterial_occlusionTexture']) assert.ok(paint.includes('sampler: "' + sampler + '"'))
