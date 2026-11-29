@@ -1,4 +1,15 @@
-# Asset Viewer 0.1.0 Beta
+# Asset Viewer 0.1.1 Beta
+
+- Legacy UE Viewer skeletal meshes now play compatible PSA sidecars directly in Local folders. The four StylizedElementals expose 47 verified clips.
+- Shadow Elemental retains its base color on the head and arms. Linked UE Viewer materials can show their normal and emissive maps.
+- Both legacy SM_Tree_2 variants show the linked bark map and authored foliage colors while retaining the original alpha cutout.
+- Static UE Viewer meshes with placeholder materials now explain why the export has no clips or effect material.
+
+Close Asset Viewer and run the new Setup to upgrade an existing installation. Portable uses the same catalog profile when launched in place of the earlier executable. Check both downloads against `SHA256SUMS.txt`.
+
+[Русская инструкция](https://github.com/iia3uk/AI-Native-Game-Asset-Management-System/blob/main/README.ru.md) · [Previous 0.1.0 release](https://github.com/iia3uk/AI-Native-Game-Asset-Management-System/releases/tag/v0.1.0)
+
+## Asset Viewer 0.1.0 Beta
 
 The first public Windows x64 Beta includes a local catalog, Unity and Unreal importers, and a Defold export workflow.
 

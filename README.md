@@ -2,7 +2,7 @@
 
 Asset Viewer is a local-first library for game models, textures, animation and audio. Preview files, search a persistent SQLite catalog, and turn supported Unity and Unreal assets into native Defold resources. Browsing, indexing and offline search work without an AI account.
 
-[Windows x64 Beta](https://github.com/iia3uk/AI-Native-Game-Asset-Management-System/releases/tag/v0.1.0) · [Русская версия](README.ru.md) · [User guide](docs/USER_GUIDE.md) · [Defold pipeline](docs/DEFOLD.md) · [Format matrix](docs/SUPPORTED_FORMATS.md)
+[Windows x64 Beta](https://github.com/iia3uk/AI-Native-Game-Asset-Management-System/releases/tag/v0.1.1) · [Русская версия](README.ru.md) · [User guide](docs/USER_GUIDE.md) · [Defold pipeline](docs/DEFOLD.md) · [Format matrix](docs/SUPPORTED_FORMATS.md)
 
 ## Demo video
 
@@ -14,7 +14,7 @@ https://github.com/user-attachments/assets/8a589e35-a361-4a91-b7b8-0b8d8baaba21
 
 ## Quick start
 
-1. On the [0.1.0 Beta release page](https://github.com/iia3uk/AI-Native-Game-Asset-Management-System/releases/tag/v0.1.0), download **Setup** to install for your Windows account or **Portable** to launch directly. Use the included `SHA256SUMS.txt` to check the download.
+1. On the [0.1.1 Beta release page](https://github.com/iia3uk/AI-Native-Game-Asset-Management-System/releases/tag/v0.1.1), download **Setup** to install or update the app for your Windows account, or **Portable** to launch directly. Use the included `SHA256SUMS.txt` to check the download.
 2. Open **Demo library** to try the included sample assets. Orbit with the mouse, zoom with the wheel and press **Play** on an animated model. Select an audio file from your own library to use the player and **Loop**.
 3. Use **Local folders** to browse an existing folder. Use **Asset Index → Connect and scan** when you want persistent search, tags, notes and analysis. Drag a folder from File Explorer or choose its path.
 4. In **Asset Index → Import Unity and Unreal packages**, choose a supported file or folder and select **Inspect**. Review the plan, leave **GLB** selected for Defold, then select **Process and add to asset library**. Use the finished job's report to check recovered files and unresolved dependencies.
