@@ -70,6 +70,7 @@ export async function verifySystemSettings(webContents, waitFor, screenshot) {
   } finally {
     dialog.showOpenDialog = openDialog
   }
+  if (process.platform === 'win32') await verifyUnrealEditor(webContents, waitFor)
   const showItemInFolder = shell.showItemInFolder
   let shown
   try {
@@ -82,4 +83,39 @@ export async function verifySystemSettings(webContents, waitFor, screenshot) {
   }
   await webContents.executeJavaScript("document.querySelector('#system-close').click()")
   console.log('Desktop settings: opened diagnostics, checked and backed up the index, and displayed engine inventory.')
+}
+
+async function verifyUnrealEditor(webContents, waitFor) {
+  const choose = "document.querySelector('#system-unreal-editor [data-unreal=choose]')"
+  const clear = "document.querySelector('#system-unreal-editor [data-unreal=clear]')"
+  const path = "document.querySelector('#system-unreal-editor [data-unreal-path]')"
+  const editor = process.env.ASSET_VIEWER_SMOKE_UNREAL_EDITOR
+  const show = dialog.showOpenDialog
+  let prompted = false
+  try {
+    let selection = () => editor ? { canceled: false, filePaths: [editor] } : { canceled: true, filePaths: [] }
+    dialog.showOpenDialog = async (_window, options) => {
+      assert.equal(options.title, 'Choose Unreal Editor')
+      assert.deepEqual(options.properties, ['openFile'])
+      assert.deepEqual(options.filters[0].extensions, ['exe'])
+      prompted = true
+      return selection()
+    }
+    assert.equal(await webContents.executeJavaScript(choose + '.textContent'), 'Choose Unreal Editor file…')
+    await webContents.executeJavaScript(choose + '.click()')
+    await waitFor('!' + choose + '.disabled')
+    assert.equal(prompted, true)
+    if (editor) await waitFor('!' + clear + '.hidden && ' + path + '.textContent.endsWith("UnrealEditor.exe")')
+    selection = () => ({ canceled: false, filePaths: [process.execPath] })
+    await webContents.executeJavaScript(choose + '.click()')
+    await waitFor("document.querySelector('#system-unreal-editor [role=status]').textContent.includes('Choose UnrealEditor.exe')")
+    if (editor) {
+      assert.equal(await webContents.executeJavaScript(clear + '.hidden'), false)
+      await webContents.executeJavaScript(clear + '.click()')
+      await waitFor(clear + '.hidden')
+    }
+    console.log('Desktop settings: verified Unreal executable selection and rejected an unrelated executable.')
+  } finally {
+    dialog.showOpenDialog = show
+  }
 }

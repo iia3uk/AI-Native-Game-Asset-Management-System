@@ -53,8 +53,8 @@ export async function smallText(path, limit = maxConfig) {
   }
 }
 
-export async function smallJson(path) {
-  const text = await smallText(path)
+export async function smallJson(path, limit) {
+  const text = await smallText(path, limit)
   try { return text === null ? null : JSON.parse(text) } catch { return null }
 }
 

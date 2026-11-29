@@ -440,6 +440,8 @@ npm run cli -- unreal-extract "/absolute/path/example.utoc" --fbx --json
 
 Set `ASSET_VIEWER_UNITY` or `ASSET_VIEWER_BLENDER` to an absolute executable path. Set `ASSET_VIEWER_UNITY_ROOTS` or `ASSET_VIEWER_UNREAL_ROOTS` to absolute installation directories using the operating system's PATH separator. Start or restart the app with those settings.
 
+On Windows, the app also reads Epic Launcher item manifests for Unreal installations outside the standard folders. In **Settings → Engine manager**, select **Choose Unreal Editor file…** to save a local path manually. Select `UnrealEditor.exe` or `UnrealEditor-Cmd.exe` from the installed engine. The app verifies its version and commandlet. **Clear Unreal Editor path** returns to automatic discovery.
+
 ## Generate model thumbnails
 
 In an indexed GLB, glTF, binary VRM or polygonal OBJ card, click **Создать миниатюру**. Generation runs in the background and uses the model's base geometry and glTF base colors at 160 × 160 pixels. The renderer supports triangle meshes within its size and complexity limits. Texture maps, animation, skinning, morphs, sparse accessors and Draco or meshopt compression are outside its support. Use **Открыть во вьювере** for interactive inspection.

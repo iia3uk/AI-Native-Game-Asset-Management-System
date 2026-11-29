@@ -22,3 +22,6 @@
 .system-dialog dd { margin: 0; overflow-wrap: anywhere; }
 .system-dialog ul { margin: 0; padding-inline-start: 20px; overflow-wrap: anywhere; }
 .system-dialog li small { display: block; color: var(--muted); margin-bottom: 8px; }
+#system-unreal-editor [data-unreal-path] {
+  overflow-wrap: anywhere;
+}

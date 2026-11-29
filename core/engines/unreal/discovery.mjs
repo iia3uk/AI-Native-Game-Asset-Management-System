@@ -1,5 +1,8 @@
-import { basename, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
+import { dataPaths } from '../../config/data-paths.mjs'
 import { absolutePath, configuredPaths, directories, executable, registryValues, smallJson, verifyCandidates } from '../discovery-files.mjs'
+import { epicManifestRoots } from './epic-manifests.mjs'
+import { readUnrealEditor } from './editor-preferences.mjs'
 
 const launcherKey = 'HKCU\\Software\\Epic Games\\Unreal Engine\\Builds'
 const associationPattern = /^(?:\{[0-9a-f-]{36}\}|\d{1,3}\.\d{1,3}(?:\.\d{1,3})?)$/i
@@ -30,10 +33,23 @@ async function installation(root, source, association) {
   return null
 }
 
+export async function readSelectedUnrealEditor(path) {
+  if (process.platform !== 'win32' || !absolutePath(path) ||
+      !/^(?:UnrealEditor|UE4Editor)(?:-Cmd)?\.exe$/i.test(basename(path))) return null
+  const selected = await executable(path)
+  if (!selected || !/[\\/]Engine[\\/]Binaries[\\/]Win64[\\/](?:UnrealEditor|UE4Editor)(?:-Cmd)?\.exe$/i.test(selected)) return null
+  const root = dirname(dirname(dirname(dirname(selected))))
+  const found = await installation(root, 'manual')
+  return found?.version ? { ...found, selected } : null
+}
+
 export async function discoverUnreal(env, home, readRegistry = registryValues) {
   const roots = configuredPaths(env.ASSET_VIEWER_UNREAL_ROOTS).map(root => ({ root, source: 'configured-root' }))
   const launcherFolders = []
+  let chosen = null
   if (process.platform === 'win32') {
+    const stored = await readUnrealEditor(dataPaths(env, process.platform, home).config)
+    if (stored) chosen = await readSelectedUnrealEditor(stored)
     for (const install of [env.ProgramFiles, env['ProgramFiles(x86)']].filter(absolutePath)) {
       launcherFolders.push(join(install, 'Epic Games'))
     }
@@ -44,6 +60,7 @@ export async function discoverUnreal(env, home, readRegistry = registryValues) {
         if (!/^UE_\d/i.test(item?.AppName) || !absolutePath(item?.InstallLocation)) continue
         roots.push({ root: item.InstallLocation, source: 'epic-launcher', association: item.AppName.slice(3) })
       }
+      roots.push(...await epicManifestRoots(programData))
     }
     for (const { name, path } of await readRegistry(env, launcherKey)) {
       if (associationPattern.test(name) && absolutePath(path)) roots.push({ root: path, source: 'registry', association: name })
@@ -55,8 +72,11 @@ export async function discoverUnreal(env, home, readRegistry = registryValues) {
     for (const name of children) roots.push({ root: join(folder, name), source: 'standard', association: name.slice(3) })
     if (basename(folder) === 'UnrealEngine') roots.push({ root: folder, source: 'standard' })
   }
-  const verified = await verifyCandidates(roots, ({ root, source, association }) => installation(root, source, association))
-  return verified.sort((a, b) => (b.version ?? '').localeCompare(a.version ?? '', 'en', { numeric: true }))
+  if (chosen) roots.unshift(chosen)
+  const verified = await verifyCandidates(roots, candidate => candidate === chosen ? chosen :
+    installation(candidate.root, candidate.source, candidate.association))
+  return verified.sort((a, b) => Number(b.source === 'manual') - Number(a.source === 'manual') ||
+    (b.version ?? '').localeCompare(a.version ?? '', 'en', { numeric: true }))
 }
 
 export async function unrealProjectAssociation(project) {
