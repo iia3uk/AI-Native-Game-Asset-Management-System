@@ -41,6 +41,8 @@ The current development version is `0.1.0`. Product and Beta development starts 
 
 ## Defold pipeline
 
+- Editor-assisted text Unity Prefab import prepares a named GLB and a single Defold game object. The model's independently editable parts stay indexed. The GLB restores a missing base-color PNG from the typed material reference and retains supported static collider poses from the prefab. A Unity 6000.3.10f1 package and Blender 5.3.0 reached builds with Bob 1.14.0 and 1.14.1 and Windows raycasts for a rotated box, a sphere and an X-aligned capsule. The test also verifies the absent solid trigger and rejects a modified collision description.
+
 - The optional editor bridge prepares a game object directly from an indexed search result. The preview binds project settings and linked files. In Defold Editor 1.14.0, the packaged runtime installed a sprite and atlas after confirmation, and Bob built the generated collection. The test's game.project digest stayed identical. The CLI demo also verified direct glTF import with an external texture and buffer, stale confirmation rejection and builds with Bob 1.14.0 and 1.14.1.
 
 - Defold exports can pick a lower LOD when a static Unreal model exceeds the triangle limit. The handoff keeps the same collection member, carries the chosen derivative's texture and collision bindings, and reports the LOD and budget change. The cooked mesh regression verified selection, manual LOD membership, stale file rejection and restored full detail when the budget allows it. Bob 1.14.1 compiled the reduced model for HTML5.

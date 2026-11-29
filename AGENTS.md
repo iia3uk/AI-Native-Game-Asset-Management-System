@@ -31,6 +31,7 @@
 - Check the actual Bob version and available engine SHA against the project's configured Defold target before exporting. Load executable paths only from trusted launch configuration.
 - Bind authored Defold colliders to verified model and collision records from the same import. Respect the destination project's physics type and report shapes that need review.
 - Resolve Unity collider ownership through typed GameObject and MeshFilter references. Keep conflicting instances visible for review without attaching either shape set to the shared mesh.
+- Bind text Prefab material fallbacks to Editor-provided material GUID and fileID plus the staged material's texture references. Bind prefab physics to the exact completed GLB hash. Keep parts indexed even when the whole Prefab is used in a generated collection.
 - Connect game projects for read-only inspection. Require an approved preview for in-project import and keep installed resources in a fresh folder. Use the engine build identity and renderer capabilities to select the material profile.
 - Keep the optional Defold Editor bridge on the bundled runtime and the same verified handoff installer. Limit its desktop commands to opening the app, read-only catalog access and plan-key imports.
 - Use the existing local project ranking and budget checks for the assistant. Bound tasks and returned suggestions. Save selections through the existing collection operation.

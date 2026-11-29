@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { copyFile, mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
@@ -12,11 +12,31 @@ import { locateUnityBridge } from '../core/engines/unity/bridge/run.mjs'
 import { stageUnityInputs } from '../core/engines/unity/bridge/safe-inputs.mjs'
 import { planPackageCleanup } from '../core/packages/cleanup/plan.mjs'
 import { archiveBytes, ids, unityEntries } from './fixtures/unitypackage.mjs'
+import { verifyUnityPrefabDefold } from './fixtures/defold-unity-prefab.mjs'
+import { isPrefabCollisionSource, prefabCollisionDocument } from '../core/engines/unity/bridge/prefab-collision.mjs'
+import { unityPrefabCollisionShapes } from '../core/engines/defold/collision/unity-prefab.mjs'
 import { startServer, testDirectory } from './server-fixture.mjs'
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 const unityHeader = '%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n'
 const prefab = unityHeader + '--- !u!1 &1\nGameObject:\n  m_Name: Sample\n'
+
+test('prefab collider descriptions bind to the exact GLB and retain the FBX coordinate frame', () => {
+  const row = { id: 'b'.repeat(32), hash: 'a'.repeat(64) }
+  const model = { sha256: 'c'.repeat(64) }
+  const box = { type: 'box', center: [3, 4, 5], rotation: [0, Math.SQRT1_2, 0, Math.SQRT1_2], size: [2, 4, 6] }
+  const doc = prefabCollisionDocument(row, model, { status: 'linked', shapes: [box] })
+  assert.ok(isPrefabCollisionSource(doc, row, model.sha256))
+  assert.equal(isPrefabCollisionSource(doc, row, 'd'.repeat(64)), false)
+  assert.deepEqual(unityPrefabCollisionShapes(doc, '2D'), { shapes: [], issues: ['collision-needs-3d'] })
+  const { shapes: [shape] } = unityPrefabCollisionShapes(doc, '3D')
+  assert.deepEqual(shape.center, [-3, 4, 5])
+  assert.deepEqual(shape.data, [1, 2, 3])
+  assert.equal(shape.rotation[1], -Math.SQRT1_2)
+  for (const invalid of [{ ...box, rotation: [1, 1, 1, 1] }, { ...box, size: [1, -4, 1] }]) {
+    assert.equal(prefabCollisionDocument(row, model, { status: 'linked', shapes: [invalid] }), null)
+  }
+})
 
 async function waitForJob(server, id, timeout = 180_000) {
   const deadline = Date.now() + timeout
@@ -117,7 +137,7 @@ async function createNativeFixture(root, editor) {
 }
 
 test('native Unity bridge exports separately editable prefab parts, a mesh, an animation, a PNG and material bindings', {
-  skip: process.env.ASSET_VIEWER_TEST_NATIVE_UNITY !== '1', timeout: 240_000,
+  skip: process.env.ASSET_VIEWER_TEST_NATIVE_UNITY !== '1', timeout: 360_000,
 }, async t => {
   const requested = process.env.ASSET_VIEWER_TEST_UNITY_VERSION || '6000.3.10f1'
   const { editor, match } = await locateUnityBridge(requested)
@@ -125,10 +145,16 @@ test('native Unity bridge exports separately editable prefab parts, a mesh, an a
   const root = await testDirectory(t)
   const path = await createNativeFixture(root, editor)
   const original = await readFile(path)
-  const server = await startServer(root)
+  const packaged = process.env.ASSET_VIEWER_TEST_PACKAGED_DIR
+  const server = packaged ? await startServer(root, { ELECTRON_RUN_AS_NODE: '1' }, {
+    executable: join(resolve(packaged), 'Asset Viewer.exe'),
+    entry: join(resolve(packaged), 'resources/app.asar/server.mjs'),
+  }) : await startServer(root)
+  const verifyDefold = process.env.ASSET_VIEWER_TEST_DEFOLD_PREFAB === '1'
   try {
     const response = await server.post('/api/index/packages/import', {
-      path, hash: hash(original), formats: ['fbx'], mode: 'engine-assisted', editorVersion: requested,
+      path, hash: hash(original), formats: verifyDefold ? ['fbx', 'glb'] : ['fbx'], mode: 'engine-assisted',
+      editorVersion: requested,
     })
     assert.equal(response.status, 202)
     const queued = (await response.json()).job
@@ -151,7 +177,8 @@ test('native Unity bridge exports separately editable prefab parts, a mesh, an a
       })
       return triangles
     }
-    const products = entry('BridgeFixture.prefab').exports.filter(file => file.method === 'unity-editor')
+    const products = entry('BridgeFixture.prefab').exports.filter(file => file.method === 'unity-editor' && file.format === 'fbx')
+    assert.equal(entry('BridgeFixture.prefab').collisionIssue, undefined)
     assert.deepEqual(products.map(file => [file.role, file.status]), [
       ['prefab', 'converted'], ['component', 'converted'], ['component', 'converted'],
     ])
@@ -169,7 +196,7 @@ test('native Unity bridge exports separately editable prefab parts, a mesh, an a
     for (const component of products.slice(1)) assert.equal(triangleCount(await fbx(component)), 1)
     const skinComponent = await fbx(products.find(file => file.name === 'RightPart'))
     assert.equal(skinComponent.getObjectByName('RightPart')?.skeleton?.bones[0]?.name, 'RigBone')
-    assert.equal(triangleCount(await fbx(entry('Triangle.asset').exports.find(file => file.role === 'mesh'))), 1)
+    assert.equal(triangleCount(await fbx(entry('Triangle.asset').exports.find(file => file.role === 'mesh' && file.format === 'fbx'))), 1)
 
     const texture = entry('Albedo.asset').exports.find(file => file.role === 'texture')
     assert.equal(texture?.status, 'converted', JSON.stringify(entry('Albedo.asset')))
@@ -194,6 +221,7 @@ test('native Unity bridge exports separately editable prefab parts, a mesh, an a
     assert.ok(animated.animations[0].tracks.some(track => track.name.includes('LeftPart')))
     assert.deepEqual(await readFile(path), original)
     assert.equal((await readdir(join(directory, '..'))).some(name => name.startsWith('.stage-')), false)
+    if (verifyDefold) await verifyUnityPrefabDefold(t, server, root, job, entry('PhysicsPrefab.prefab'))
 
     const project = join(root, 'FixtureProject')
     const packageName = 'com.test.native-assets'

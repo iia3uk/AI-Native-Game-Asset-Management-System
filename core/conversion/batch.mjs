@@ -11,14 +11,16 @@ const packageConversionBudget = 480_000
 const limitations = ['unity-objects-not-decoded', 'material-graphs-not-converted', 'no-engine-lod-or-collision-semantics',
   'model-conversion-can-change-shader-and-animation-representation']
 
-export async function exportPackage({ output, scratch, entries, formats, blender, bridge, signal, onProgress }) {
+export async function exportPackage({ output, scratch, entries, formats, blender, bridge, signal, onProgress, authoredMaterials }) {
   const source = join(output, 'Source')
   const store = new ExportArtifacts(output, signal)
+  const sources = bridge && { ...authoredMaterials, byGuid: new Map(entries.map(entry => [entry.id, entry])) }
   const deadline = AbortSignal.timeout(packageConversionBudget)
   const batchSignal = signal ? AbortSignal.any([signal, deadline]) : deadline
   await Promise.all(exportFolders.map(directory => mkdir(join(output, directory), { recursive: true })))
   const counts = Object.create(null)
   let modelsConverted = 0
+  let prefabCollisionShapes = 0
   for (const [index, entry] of entries.entries()) {
     signal?.throwIfAborted()
     entry.exports = []
@@ -35,13 +37,16 @@ export async function exportPackage({ output, scratch, entries, formats, blender
     }
     if (bridge) {
       entry.exports.push(...await publishUnityArtifacts(entry, bridge, {
-        store, formats, blender, scratch, signal, batchSignal, deadline,
+        store, formats, blender, scratch, signal, batchSignal, deadline, sources,
       }))
     }
     const converted = entry.exports.filter(artifact => artifact.status === 'converted')
     if (converted.length && !entry.issues.includes('missing-dependencies')) entry.status = 'converted'
     if (converted.some(artifact => ['fbx', 'glb'].includes(artifact.format) && artifact.role !== 'animation')) {
       modelsConverted++
+    }
+    for (const artifact of converted) {
+      if (artifact.method === 'unity-prefab-collision') prefabCollisionShapes += artifact.shapes
     }
     if (entry.metadata) {
       const file = await fileInfo(output, entry.metadata)
@@ -52,7 +57,8 @@ export async function exportPackage({ output, scratch, entries, formats, blender
     for (const { status } of entry.exports) counts[status] = (counts[status] ?? 0) + 1
     onProgress?.(76 + Math.floor(18 * (index + 1) / entries.length))
   }
-  return { version: packageExportVersion, formats, counts, modelsConverted, ...(bridge && { unity: bridge.summary }),
+  return { version: packageExportVersion, formats, counts, modelsConverted,
+    ...(bridge && { unity: { ...bridge.summary, ...(prefabCollisionShapes && { prefabCollisionShapes }) } }),
     limitations: bridge ? limitations.slice(1) : limitations }
 }
 

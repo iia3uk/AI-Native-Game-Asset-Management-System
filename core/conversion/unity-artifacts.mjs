@@ -1,13 +1,19 @@
 import { mkdtemp, rm } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, posix } from 'node:path'
 import { convertBatchModel } from '../engines/blender/batch.mjs'
 import { fileInfo, readBoundedText } from '../files/asset-files.mjs'
 import { analyzeAsset } from '../analysis/asset-analysis.mjs'
 import { modelArtifact } from './artifacts.mjs'
+import { savePrefabCollision } from './unity/prefab-collision.mjs'
+import { restorePrefabColor } from './unity/materials/prefab-color.mjs'
 
-function relativePath(id, product, format) {
+function relativePath(entry, product, format) {
+  if (format === 'glb' && product.role === 'prefab') {
+    const name = posix.basename(entry.sourcePath, posix.extname(entry.sourcePath))
+    return ['Previews', entry.id, 'Prefab', name + '.glb'].join('/')
+  }
   const category = format === 'glb' ? 'Previews' : ({ animation: 'Animations', texture: 'Textures', material: 'Materials' })[product.role] ?? 'Models'
-  return [category, id, product.role + '-' + product.number + '.' + format].join('/')
+  return [category, entry.id, product.role + '-' + product.number + '.' + format].join('/')
 }
 
 async function verifyProduct(root, path, product, signal) {
@@ -22,7 +28,9 @@ async function verifyProduct(root, path, product, signal) {
   try { return Array.isArray(JSON.parse(text)?.textures) ? file : null } catch { return null }
 }
 
-export async function publishUnityArtifacts(entry, bridge, { store, formats, blender, scratch, signal, batchSignal, deadline }) {
+export async function publishUnityArtifacts(entry, bridge, {
+  store, formats, blender, scratch, signal, batchSignal, deadline, sources,
+}) {
   const result = bridge.results.get(entry.id)
   if (!result) return []
   const artifacts = []
@@ -46,9 +54,14 @@ export async function publishUnityArtifacts(entry, bridge, { store, formats, ble
       if (artifact) {
         issue = !blender ? 'blender-unavailable' : deadline.aborted ? 'batch-time-limit' : null
         if (!issue) {
-          artifacts.push(await previewUnityModel(artifact, entry, product, identity, bridge, {
-            store, blender, scratch, signal, batchSignal, deadline,
-          }))
+          const model = await previewUnityModel(artifact, entry, product, identity, bridge, {
+            store, blender, scratch, signal, batchSignal, deadline, sources,
+          })
+          artifacts.push(model)
+          if (product.role === 'prefab' && model.path) {
+            const collision = await savePrefabCollision(entry, model, product.collision, scratch, store, signal)
+            if (collision) artifacts.push(collision)
+          }
         }
       }
       if (issue) artifacts.push({ ...identity, status: issue === 'blender-unavailable' ? 'requires-tool' : 'failed', issue })
@@ -56,14 +69,16 @@ export async function publishUnityArtifacts(entry, bridge, { store, formats, ble
     if (!fbx || formats.includes('fbx')) {
       const identity = { ...details, format: product.format }
       artifacts.push(artifact
-        ? await store.save(relativePath(entry.id, product, product.format), artifact, { ...identity, status: 'converted' })
+        ? await store.save(relativePath(entry, product, product.format), artifact, { ...identity, status: 'converted' })
         : { ...identity, status: 'failed', issue: product.issue || 'invalid-unity-artifact' })
     }
   }
   return artifacts
 }
 
-async function previewUnityModel(artifact, entry, product, details, bridge, { store, blender, scratch, signal, batchSignal, deadline }) {
+async function previewUnityModel(artifact, entry, product, details, bridge, {
+  store, blender, scratch, signal, batchSignal, deadline, sources,
+}) {
   const temporary = await mkdtemp(join(scratch, 'unity-glb-'))
   try {
     let converted
@@ -78,9 +93,13 @@ async function previewUnityModel(artifact, entry, product, details, bridge, { st
     }
     const preview = converted.outputs?.glb === 'written' && await modelArtifact(temporary, 'model.glb', 'glb', signal)
     if (!preview) return { ...details, issue: converted.error || 'invalid-converter-output' }
-    return await store.save(relativePath(entry.id, product, 'glb'), preview, {
+    const color = await restorePrefabColor(preview, product.prefabMaterials, sources, store.root, bridge, signal)
+    const file = color.restored ? await modelArtifact(temporary, 'model.glb', 'glb', signal) : preview
+    if (!file) return { ...details, issue: 'invalid-unity-artifact' }
+    return await store.save(relativePath(entry, product, 'glb'), file, {
       ...details, status: 'converted', method: 'unity-editor+blender', unityExporterVersion: details.converterVersion,
-      converterVersion: converted.version, issues: converted.issues,
+      converterVersion: converted.version, issues: [...(converted.issues ?? []), ...(color.issues ?? [])],
+      ...(color.sources?.length && { embeddedSourceTextures: color.sources }),
     })
   } finally {
     await rm(temporary, { force: true, recursive: true })

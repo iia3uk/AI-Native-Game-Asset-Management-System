@@ -84,12 +84,13 @@ export async function stageUnityPackage(directory, source, hash, {
     if (records.hash !== hash) throw stalePackage()
     const output = join(staging, 'output')
     await mkdir(join(output, 'Source'), { recursive: true })
-    const createExports = formats.length ? async entries => {
+    const createExports = formats.length ? async (entries, authoredMaterials) => {
       const project = join(staging, 'unity')
       try {
         const bridge = editor && await prepareUnityExports({ project, output, entries, selection: editor, signal,
           includePackageAssets: source.directory })
-        return await exportPackage({ output, scratch: staging, entries, formats, blender, bridge, signal, onProgress })
+        return await exportPackage({ output, scratch: staging, entries, formats, blender, bridge, signal, onProgress,
+          authoredMaterials })
       } finally {
         if (editor) await removeUnityProject(project)
       }

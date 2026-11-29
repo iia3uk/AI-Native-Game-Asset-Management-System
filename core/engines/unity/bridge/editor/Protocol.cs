@@ -27,6 +27,8 @@ namespace AssetViewerBridge
         public int height;
         public string colorSpace;
         public string issue;
+        public PrefabCollision collision;
+        public PrefabMaterial[] prefabMaterials;
 
         internal void SetSource(UnityEngine.Object source)
         {
@@ -34,6 +36,20 @@ namespace AssetViewerBridge
             guid = sourceGuid;
             fileID = localID.ToString(CultureInfo.InvariantCulture);
         }
+    }
+    [Serializable] internal sealed class PrefabMaterial
+    {
+        public string name;
+        public string guid;
+        public string fileID;
+    }
+    [Serializable] internal sealed class PrefabCollision { public string status; public PrefabShape[] shapes; }
+    [Serializable] internal sealed class PrefabShape
+    {
+        public string type;
+        public float[] center;
+        public float[] rotation;
+        public float[] size;
     }
     [Serializable] internal sealed class TextureBinding
     {

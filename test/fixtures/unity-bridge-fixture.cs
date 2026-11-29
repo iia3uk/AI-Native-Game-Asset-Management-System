@@ -63,8 +63,50 @@ public static class UnityBridgeFixture
 
         var material = new Material(Shader.Find("Standard")) { name = "FixtureMaterial", mainTexture = texture };
         AssetDatabase.CreateAsset(material, folder + "/FixtureMaterial.mat");
+        File.WriteAllBytes(folder + "/PhysicsColor.png", texture.EncodeToPNG());
+        AssetDatabase.ImportAsset(folder + "/PhysicsColor.png");
+        var paint = new Material(Shader.Find("Standard")) {
+            name = "PhysicsPaint", mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(folder + "/PhysicsColor.png")
+        };
+        AssetDatabase.CreateAsset(paint, folder + "/PhysicsPaint.mat");
+        CreatePhysicsPrefab(folder, mesh, paint);
         AssetDatabase.SaveAssets();
         var output = Path.GetFullPath(Path.Combine(Application.dataPath, "../..", "NativeBridge.unitypackage"));
         AssetDatabase.ExportPackage(folder, output, ExportPackageOptions.Recurse);
+    }
+
+    private static void CreatePhysicsPrefab(string folder, Mesh mesh, Material material)
+    {
+        var root = new GameObject("PhysicsPrefab");
+        var body = new GameObject("BoxMesh");
+        body.transform.SetParent(root.transform, false);
+        body.transform.localPosition = new Vector3(1.2f, 0, 0.85f);
+        body.transform.localRotation = Quaternion.Euler(0, 30, 0);
+        body.AddComponent<MeshFilter>().sharedMesh = mesh;
+        body.AddComponent<MeshRenderer>().sharedMaterial = material;
+        var box = body.AddComponent<BoxCollider>();
+        box.center = new Vector3(0.2f, 0.1f, 0.1f);
+        box.size = new Vector3(0.55f, 0.4f, 0.3f);
+
+        var sphere = new GameObject("Sphere");
+        sphere.transform.SetParent(root.transform, false);
+        sphere.transform.localPosition = new Vector3(-1.2f, 0.1f, 0.6f);
+        sphere.AddComponent<SphereCollider>().radius = 0.25f;
+
+        var capsule = new GameObject("Capsule");
+        capsule.transform.SetParent(root.transform, false);
+        capsule.transform.localPosition = new Vector3(0.1f, 0, -1.25f);
+        var capsuleCollider = capsule.AddComponent<CapsuleCollider>();
+        capsuleCollider.direction = 0;
+        capsuleCollider.radius = 0.2f;
+        capsuleCollider.height = 0.8f;
+
+        var trigger = new GameObject("Trigger");
+        trigger.transform.SetParent(root.transform, false);
+        trigger.transform.localPosition = new Vector3(3.0f, 0, -1.0f);
+        trigger.AddComponent<BoxCollider>().isTrigger = true;
+        trigger.AddComponent<SphereCollider>().enabled = false;
+        PrefabUtility.SaveAsPrefabAsset(root, folder + "/PhysicsPrefab.prefab");
+        Object.DestroyImmediate(root);
     }
 }

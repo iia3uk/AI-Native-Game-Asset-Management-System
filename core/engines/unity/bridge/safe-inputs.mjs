@@ -6,7 +6,7 @@ import { fileInfo, readBoundedText } from '../../../files/asset-files.mjs'
 const MiB = 1024 ** 2
 const maxText = 32 * MiB
 const classIDs = {
-  prefab: new Set([1, 4, 20, 21, 23, 33, 43, 65, 74, 81, 95, 108, 111, 135, 136, 137, 143, 205, 224, 1001]),
+  prefab: new Set([1, 4, 20, 21, 23, 33, 43, 54, 64, 65, 74, 81, 95, 108, 111, 135, 136, 137, 143, 205, 224, 1001]),
   asset: new Set([21, 28, 43, 74, 90]),
   controller: new Set([91, 206, 1101, 1102, 1107, 1109]),
   overridecontroller: new Set([221]),

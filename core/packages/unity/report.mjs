@@ -115,7 +115,7 @@ export async function packageDocuments(packageInfo, output, signal, limits, onPr
     delete entry.references
   }
   signal?.throwIfAborted()
-  const exports = await createExports?.(descriptions)
+  const exports = await createExports?.(descriptions, { materialSources, textureImporters })
   const materials = await writeMaterialOutputs(output, byId, materialSources, textureImporters, limits.dependencyBytes, signal)
   const source = { format: packageInfo.format, sha256: packageInfo.hash, size: packageInfo.size,
     ...(packageInfo.packages && { packages: packageInfo.packages }) }

@@ -27,6 +27,7 @@ export async function prepareDefoldPackage(index, id, importDirectory, signal) {
     throw new IndexInputError('Выберите завершённый импорт Unity или Unreal.')
   }
   const candidates = new Map()
+  const completePrefabs = new Set()
   for (const asset of managed.assets) {
     signal.throwIfAborted()
     const seen = new Set()
@@ -49,7 +50,11 @@ export async function prepareDefoldPackage(index, id, importDirectory, signal) {
       seen.add(stem)
       const prior = candidates.get(key)
       if (prior && prior.sha256 !== file.sha256) throw new IndexConflictError('Хеши файлов в отчёте импорта различаются.')
-      candidates.set(key, { path, sha256: file.sha256 })
+      const prefab = file.method === 'unity-editor+blender' && file.format === 'glb' &&
+        typeof asset.sourcePath === 'string' && extension(asset.sourcePath) === 'prefab' && asset.id
+      const role = prefab && (file.role === 'prefab' && file.unityGUID !== asset.id ? undefined : file.role)
+      candidates.set(key, { path, sha256: file.sha256, prefab, role,
+        ...(role === 'prefab' && { embeddedTextures: file.embeddedSourceTextures }) })
       if (candidates.size > maxCandidates) throw new IndexInputError('Выберите часть библиотеки для экспорта Defold.')
     }
   }
@@ -60,17 +65,36 @@ export async function prepareDefoldPackage(index, id, importDirectory, signal) {
     signal.throwIfAborted()
     const rows = index.assetPaths(library.id, files.slice(start, start + 256).map(item => item.path))
     for (const row of rows) {
-      if (row.hash !== candidates.get(pathKey(row.path)).sha256) continue
+      const candidate = candidates.get(pathKey(row.path))
+      if (row.hash !== candidate.sha256) continue
       members.push(row)
       if (row.kind === 'model') {
         const { analysis } = index.inspect(row.id, { libraryIds: [library.id] }) ?? {}
+        if (candidate.role === 'prefab' && analysis?.dependenciesComplete && analysis.metrics.triangles > 0 &&
+            analysis.dependencies.every(link => link.status === 'embedded' || link.status === 'available')) {
+          completePrefabs.add(candidate.prefab)
+          if (analysis.dependencies.some(link => link.role === 'image' && link.status === 'embedded') &&
+              Array.isArray(candidate.embeddedTextures) && candidate.embeddedTextures.length <= 128) {
+            for (const image of candidate.embeddedTextures) {
+              if (!image || !recordedArtifact(image) || !images.includes(extension(image.path))) continue
+              const absolute = join(managed.directory, image.path)
+              if (!inside(library.root, absolute)) continue
+              const key = pathKey(portablePath(relative(library.root, absolute)))
+              if (candidates.get(key)?.sha256 === image.sha256) textureDependencies.add(key)
+            }
+          }
+        }
         for (const link of analysis?.dependencies ?? []) {
           if (link.role === 'image' && link.status === 'available') textureDependencies.add(pathKey(link.path))
         }
       }
     }
   }
-  const objects = members.filter(row => !textureDependencies.has(pathKey(row.path)))
+  const objects = members.filter(row => {
+    const key = pathKey(row.path)
+    const { role, prefab } = candidates.get(key)
+    return !textureDependencies.has(key) && (role !== 'component' || !completePrefabs.has(prefab))
+  })
   if (!objects.length) throw new IndexInputError('В результате импорта нет индексированных GLB, glTF, изображений или звуков для Defold.')
   objects.sort((a, b) => a.path.localeCompare(b.path, 'en'))
   const name = (basename(job.packagePath ?? library.name).replace(/\.[^./\\]+$/, '') || 'Пакет').slice(0, 70) + ' · Defold'

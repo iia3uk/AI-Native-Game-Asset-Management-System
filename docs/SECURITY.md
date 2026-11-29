@@ -16,6 +16,8 @@ Defold's lower-LOD selection stays in the scoped library and the same recorded U
 
 Unity collision descriptions apply the same hash and ownership checks. The worker resolves class-checked references, caps each mesh at 64 shapes and accepts up to 4,096 shapes in a worker response. Collider dimensions and capsule direction are validated again before writing source metadata and before Defold generation.
 
+The optional Unity Editor bridge reads text Prefab colliders in the existing isolated project. Its collider description is bound to the original prefab GUID and SHA-256 and the finished GLB SHA-256. The base-color fallback uses the editor's material ID, the staged material's exact texture reference and verified in-package PNG bytes. It limits material count, decoded image dimensions and appended bytes. The Defold handoff rechecks the recorded collision description by hash.
+
 The self-contained decoder builds pin .NET 10.0.15. The package hook rejects outdated runtime metadata in either Windows worker. This includes the fix for the .NET Brotli vulnerability CVE-2026-111497. [Microsoft advisory](https://github.com/dotnet/runtime/security/advisories/GHSA-p3jp-9v83-76w9).
 
 Desktop drag-and-drop accepts up to 16 native File objects and reads their paths through Electron's File bridge. Text and URLs provide no paths for this workflow. Drops populate the existing forms. Submitting those forms uses their existing path validation.

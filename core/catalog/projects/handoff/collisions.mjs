@@ -8,22 +8,36 @@ import { isUnrealArchive } from '../../../packages/unreal/containers.mjs'
 import { isUnrealLoose } from '../../../packages/unreal/loose/source.mjs'
 import { unrealCollisionShapes } from '../../../engines/defold/collision/unreal.mjs'
 import { unityCollisionShapes } from '../../../engines/defold/collision/unity.mjs'
+import { unityPrefabCollisionShapes } from '../../../engines/defold/collision/unity-prefab.mjs'
+import { isPrefabCollisionSource } from '../../../engines/unity/bridge/prefab-collision.mjs'
 
 const documentLimit = 1024 ** 2
 const unavailable = () => ({ issues: ['collision-unavailable'] })
 const changed = () => new IndexConflictError('Файл описания коллизии изменился.')
 
 const unityBinary = format => format === 'unityfs' || format === 'unity-serialized'
+const unityText = new Set(['unitypackage', 'unity-project', 'unity-upm'])
 
 function packageEngine(job) {
   if (job?.type !== 'package-import' || job.status !== 'completed') return null
-  const format = job?.result?.report?.packageFormat
-  return isUnrealArchive(format) || isUnrealLoose(format) ? 'unreal' : unityBinary(format) ? 'unity' : null
+  const report = job.result?.report
+  const format = report?.packageFormat
+  if (isUnrealArchive(format) || isUnrealLoose(format)) return 'unreal'
+  if (unityBinary(format)) return 'unity'
+  return unityText.has(format) || report?.method === 'unitypackage-direct' ? 'unity-prefab' : null
 }
 
 export function packageUses3d(job) {
   const engine = packageEngine(job)
-  return engine === 'unreal' || (engine === 'unity' && job.result.report.collisions?.shapes > 0)
+  return engine === 'unreal' || (engine === 'unity' && job.result.report.collisions?.shapes > 0) ||
+    (engine === 'unity-prefab' && job.result.report.export?.unity?.prefabCollisionShapes > 0)
+}
+
+function modelForCollision(engine, row, file) {
+  if (engine === 'unreal') return file.role === 'model'
+  if (engine === 'unity-prefab') return file.format === 'glb' && file.role === 'prefab' &&
+    file.method === 'unity-editor+blender' && file.unityGUID === row.id
+  return file === row.artifact && row.classId === 43 && !row.skin
 }
 
 async function collisionIndex(importDirectory, job, asset, signal) {
@@ -42,7 +56,7 @@ async function collisionIndex(importDirectory, job, asset, signal) {
     const documents = artifacts.filter(file => file.role === 'collision-shapes' && file.format === 'json')
     const sourcePath = managed.archive ? row.path : row.sourcePath
     for (const file of artifacts.filter(file => ['gltf', 'glb'].includes(file.format) &&
-        (engine === 'unreal' ? file.role === 'model' : file === row.artifact && row.classId === 43 && !row.skin))) {
+        modelForCollision(engine, row, file))) {
       const path = (prefix ? prefix + '/' : '') + file.path
       const key = pathKey(path)
       const prior = models.get(key)
@@ -74,6 +88,7 @@ async function readCollision(root, artifact, signal) {
 }
 
 function recordedShapeSource(engine, document, match) {
+  if (engine === 'unity-prefab') return isPrefabCollisionSource(document, match.row, match.hash)
   if (engine === 'unity') return document.member === match.row.member && document.pathId === match.row.pathId &&
     typeof document.member === 'string' && typeof document.pathId === 'string' &&
     document.axisOrder === 'Unity XYZ' && document.lengthUnit === 'm'
@@ -92,14 +107,16 @@ export function defoldCollisionLookup(index, importDirectory, preferred, signal)
     const match = library?.models.get(pathKey(asset.path))
     if (!match) return null
     if (match.ambiguous || match.path !== asset.path || match.hash !== asset.hash || match.size !== asset.size) return unavailable()
-    if (!match.documents.length && !match.row.collisionIssue) return null
+    const reported = match.row.collisionIssue
+    if (!match.documents.length && !reported) return null
     if (match.documents.length !== 1) return unavailable()
     const [artifact] = match.documents
     const document = await readCollision(library.directory, artifact, signal)
     if (!document || !recordedShapeSource(library.engine, document, match)) return unavailable()
-    const toDefold = library.engine === 'unity' ? unityCollisionShapes : unrealCollisionShapes
+    const toDefold = { unity: unityCollisionShapes, 'unity-prefab': unityPrefabCollisionShapes,
+      unreal: unrealCollisionShapes }[library.engine]
     const { shapes, issues } = toDefold(document, physics)
-    if (match.row.collisionIssue && !issues.includes('collision-partial')) issues.push('collision-partial')
+    if (reported && !issues.includes('collision-partial')) issues.push('collision-partial')
     return { shapes, issues, sha256: artifact.sha256 }
   }
 }
