@@ -27,7 +27,7 @@ function rgbaPixels(bytes, signal, normal = false, flipGreen = false) {
 export async function readPackageMaterialTexture(root, sources, reference, signal) {
   if (reference?.fileID !== '2800000' || !reference.guid) return null
   const entry = sources.byGuid.get(reference.guid)
-  const importer = sources.textureImporters.get(reference.guid)
+  const importer = sources.textureImporters?.get(reference.guid)
   if (entry?.kind !== 'texture' || !entry.output?.startsWith('Source/') ||
       !/\.png$/i.test(entry.output) || !importer?.colorSpace || importer.convertToNormal) return null
   const artifact = { path: entry.output, size: entry.size, sha256: entry.hash }

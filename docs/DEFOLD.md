@@ -87,6 +87,8 @@ For automatic text Prefab conversion, enable the `.unitypackage` format and **GL
 
 The Unity bridge retains the FBX import scale for Prefabs that reference FBX meshes by file ID. When the whole Prefab covers every mesh and verified texture of a static FBX, its Defold collection includes the Prefab as one object. The independent FBX and its derivatives remain in the catalog. Partial usage, independent textures, animations and rigs keep the standalone model in the collection. Reimport with the selected Unity version to regenerate earlier results. [Unity model import settings](https://docs.unity3d.com/6000.0/Documentation/Manual/FBXImporter-Model.html).
 
+For uniquely matched Lit materials assigned to a Prefab, the importer restores supported color, metallic and roughness, normal, occlusion and emission maps from verified PNGs in the package. The indexed Prefab links to its materials and source textures. A Bob and editor build with the verified PBR profile binds the supported maps to the generated Defold model. The base-color profile binds the recovered color map. [Unity materials and texture maps](https://docs.unity.com/en-us/engine/6000.0/manual/materials-and-shaders/built-in/shader-built-in-configure-properties/standard-shader-material-parameter-metallic) · [Defold models](https://defold.com/manuals/model/).
+
 CLI callers can set `defoldDestination` and `unityEditorVersion` alongside `enabled`, `revision` and `settings` in the JSON for `automation-set`. `automation-run` waits for the native handoff when that local destination is configured.
 
 ```text
@@ -134,4 +136,4 @@ With Unity 6 available for creating the test package, set `ASSET_VIEWER_TEST_TEX
 
 On Windows with Unity 6, Blender and `ASSET_VIEWER_DEFOLD_BOB`, set `ASSET_VIEWER_TEST_UNITY_REMAP=1` and run `node --test test/unity-model-remap-native.test.mjs`. The test authors a real FBX remap, runs the watcher, verifies the linked catalog assets and installs the collection in a scratch Defold project. The game verifies the installed texture resources for the builder's PBR or base-color profile.
 
-With the same tools, set `ASSET_VIEWER_TEST_FBX_PREFABS=1` and run `node --test test/unity-fbx-prefab-native.test.mjs`. The watched Unity package contains one Prefab that uses a scaled FBX and another that uses only part of a multi-mesh FBX. The test verifies the resulting collection and casts rays against the scaled collision hull in the bundled Windows game.
+With the same tools, set `ASSET_VIEWER_TEST_FBX_PREFABS=1` and run `node --test test/unity-fbx-prefab-native.test.mjs`. The watched Unity package contains one Prefab that uses a scaled FBX and another that uses only part of a multi-mesh FBX. The test verifies the resulting collection, checks the imported PNG bindings and casts rays against the scaled collision hull in the bundled Windows game.

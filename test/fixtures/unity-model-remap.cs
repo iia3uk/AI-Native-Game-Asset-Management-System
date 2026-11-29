@@ -13,7 +13,7 @@ public static class UnityModelRemapFixture
         var prefabTest = File.Exists(Folder + "/Multi.fbx");
         var material = new Material(Shader.Find("Standard")) { name = "AssignedPaint" };
         material.mainTexture = Texture("VerifiedColor", new Color32(219, 43, 77, 255), true);
-        if (!prefabTest) SurfaceMaps(material);
+        SurfaceMaps(material);
         AssetDatabase.CreateAsset(material, Folder + "/AssignedPaint.mat");
 
         var path = Folder + "/Mapped.fbx";

@@ -45,7 +45,7 @@ export async function exportPackage({ output, scratch, entries, formats, blender
     }
     if (bridge) {
       entry.exports.push(...await publishUnityArtifacts(entry, bridge, {
-        store, formats, blender, scratch, signal, batchSignal, deadline, sources,
+        store, formats, blender, scratch, signal, batchSignal, deadline, sources, mapsBudget,
       }))
     }
     if (textPrefabs && entry.kind === 'prefab' && entry.output) {

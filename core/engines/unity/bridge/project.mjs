@@ -8,7 +8,7 @@ const dependencies = {
   'com.autodesk.fbx': '5.1.3',
   'com.unity.timeline': '1.8.10',
 }
-export const unityBridgeVersion = 4
+export const unityBridgeVersion = 5
 export const bridgeScripts = ['Protocol.cs', 'EntryPoint.cs', 'FbxAssets.cs', 'AssetObjects.cs',
   'PrefabPhysics.cs', 'PrefabMeshCollider.cs', 'PrefabMaterials.cs', 'PrefabSourceMeshes.cs']
 const scriptRoot = fileURLToPath(new URL('./editor/', import.meta.url))

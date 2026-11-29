@@ -5,7 +5,7 @@ import { fileInfo, readBoundedText } from '../files/asset-files.mjs'
 import { analyzeAsset } from '../analysis/asset-analysis.mjs'
 import { modelArtifact } from './artifacts.mjs'
 import { savePrefabCollision } from './unity/prefab-collision.mjs'
-import { restorePrefabColor } from './unity/materials/prefab-color.mjs'
+import { restorePrefabMaterials } from './unity/materials/prefab.mjs'
 import { prefabSourceModels } from './unity/prefab-source-models.mjs'
 
 function relativePath(entry, product, format) {
@@ -30,7 +30,7 @@ async function verifyProduct(root, path, product, signal) {
 }
 
 export async function publishUnityArtifacts(entry, bridge, {
-  store, formats, blender, scratch, signal, batchSignal, deadline, sources,
+  store, formats, blender, scratch, signal, batchSignal, deadline, sources, mapsBudget,
 }) {
   const result = bridge.results.get(entry.id)
   if (!result) return []
@@ -56,7 +56,7 @@ export async function publishUnityArtifacts(entry, bridge, {
         issue = !blender ? 'blender-unavailable' : deadline.aborted ? 'batch-time-limit' : null
         if (!issue) {
           const model = await previewUnityModel(artifact, entry, product, identity, bridge, {
-            store, blender, scratch, signal, batchSignal, deadline, sources,
+            store, blender, scratch, signal, batchSignal, deadline, sources, mapsBudget,
           })
           artifacts.push(model)
           if (product.role === 'prefab' && model.path) {
@@ -78,34 +78,33 @@ export async function publishUnityArtifacts(entry, bridge, {
 }
 
 async function previewUnityModel(artifact, entry, product, details, bridge, {
-  store, blender, scratch, signal, batchSignal, deadline, sources,
+  store, blender, scratch, signal, batchSignal, deadline, sources, mapsBudget,
 }) {
   const temporary = await mkdtemp(join(scratch, 'unity-glb-'))
   try {
-    let converted
-    try {
-      converted = await convertBatchModel(blender, {
-        source: artifact.path, root: bridge.outputRoot, workspace: temporary, formats: ['glb'], signal: batchSignal,
-      })
-    } catch (error) {
-      signal?.throwIfAborted()
-      if (!deadline.aborted) throw error
-      return { ...details, issue: 'batch-time-limit' }
-    }
-    const preview = converted.outputs?.glb === 'written' && await modelArtifact(temporary, 'model.glb', 'glb', signal)
+    const converted = await convertBatchModel(blender, {
+      source: artifact.path, root: bridge.outputRoot, workspace: temporary, formats: ['glb'], signal: batchSignal,
+    })
+    const preview = converted.outputs?.glb === 'written' && await modelArtifact(temporary, 'model.glb', 'glb', batchSignal)
     if (!preview) return { ...details, issue: converted.error || 'invalid-converter-output' }
-    const color = await restorePrefabColor(preview, product.prefabMaterials, sources, store.root, bridge, signal)
-    const file = color.restored ? await modelArtifact(temporary, 'model.glb', 'glb', signal) : preview
+    const materials = await restorePrefabMaterials(preview, product.prefabMaterials, sources, store.root, bridge, mapsBudget, batchSignal)
+    const file = materials.changed ? await modelArtifact(temporary, 'model.glb', 'glb', batchSignal) : preview
     if (!file) return { ...details, issue: 'invalid-unity-artifact' }
     const ownedSourceModels = product.role === 'prefab' && details.unityGUID === entry.id &&
       product.triangles === converted.metrics?.triangles ?
       prefabSourceModels(product.sourceMeshes, sources) : []
+    batchSignal.throwIfAborted()
     return await store.save(relativePath(entry, product, 'glb'), file, {
       ...details, status: 'converted', method: 'unity-editor+blender', unityExporterVersion: details.converterVersion,
-      converterVersion: converted.version, issues: [...(converted.issues ?? []), ...(color.issues ?? [])],
-      ...(color.sources?.length && { embeddedSourceTextures: color.sources }),
+      converterVersion: converted.version, issues: [...(converted.issues ?? []), ...(materials.issues ?? [])],
+      ...(materials.bindings && { materialBindings: materials.bindings }),
+      ...(materials.sources?.length && { embeddedSourceTextures: materials.sources }),
       ...(ownedSourceModels.length && { ownedSourceModels }),
     })
+  } catch (error) {
+    signal?.throwIfAborted()
+    if (!deadline.aborted || error !== deadline.reason && error.name !== 'AbortError') throw error
+    return { ...details, issue: 'batch-time-limit' }
   } finally {
     await rm(temporary, { force: true, recursive: true })
   }

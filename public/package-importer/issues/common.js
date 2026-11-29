@@ -59,6 +59,18 @@ export const commonIssues = {
     'Назначенный в Unity материал отсутствует или требует дополнительной обработки',
     'The material assigned in Unity is missing or requires further processing',
   ],
+  'unity-prefab-limit': [
+    'Префаб превышает лимит размера для восстановления материалов',
+    'The Prefab exceeds the size limit for material restoration',
+  ],
+  'unity-prefab-slot-unavailable': [
+    'Слот материала префаба отсутствует или неоднозначен',
+    'The Prefab material slot is missing or ambiguous',
+  ],
+  'unity-prefab-material-unavailable': [
+    'Назначенный материал префаба требует дополнительной обработки',
+    'The assigned Prefab material requires further processing',
+  ],
   'unity-material-output-limit': [
     'Достигнут лимит описаний материалов',
     'Material description limit reached',
