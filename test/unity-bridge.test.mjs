@@ -1,17 +1,15 @@
 import assert from 'node:assert/strict'
-import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { copyFile, mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
-import { fileURLToPath } from 'node:url'
-import { promisify } from 'node:util'
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js'
 import { locateUnityBridge } from '../core/engines/unity/bridge/run.mjs'
 import { stageUnityInputs } from '../core/engines/unity/bridge/safe-inputs.mjs'
 import { planPackageCleanup } from '../core/packages/cleanup/plan.mjs'
 import { archiveBytes, ids, unityEntries } from './fixtures/unitypackage.mjs'
+import { createNativeFixture } from './fixtures/unity-bridge.mjs'
 import { autoImportUnityPrefab, verifyUnityPrefabDefold } from './fixtures/defold-unity-prefab.mjs'
 import { isPrefabCollisionSource, prefabCollisionDocument } from '../core/engines/unity/bridge/prefab-collision.mjs'
 import { unityPrefabCollisionShapes } from '../core/engines/defold/collision/unity-prefab.mjs'
@@ -145,27 +143,6 @@ test('an unavailable Unity version preserves originals and reports the per-asset
     await server.close()
   }
 })
-
-async function createNativeFixture(root, editor) {
-  const project = join(root, 'FixtureProject')
-  for (const folder of ['Assets/Editor', 'Packages', 'ProjectSettings']) {
-    await mkdir(join(project, folder), { recursive: true })
-  }
-  const script = fileURLToPath(new URL('./fixtures/unity-bridge-fixture.cs', import.meta.url))
-  const log = join(root, 'fixture-editor.log')
-  await Promise.all([
-    copyFile(script, join(project, 'Assets', 'Editor', 'UnityBridgeFixture.cs')),
-    writeFile(join(project, 'Packages', 'manifest.json'), JSON.stringify({ dependencies: {} })),
-    writeFile(join(project, 'ProjectSettings', 'ProjectVersion.txt'), 'm_EditorVersion: ' + editor.version + '\n'),
-  ])
-  try {
-    await promisify(execFile)(editor.executable, ['-batchmode', '-nographics', '-quit', '-projectPath', project,
-      '-executeMethod', 'UnityBridgeFixture.Create', '-logFile', log], { timeout: 120_000, killSignal: 'SIGKILL', windowsHide: true })
-  } catch (error) {
-    throw new Error((await readFile(log, 'utf8').catch(() => error.message)).slice(-6000), { cause: error })
-  }
-  return join(root, 'NativeBridge.unitypackage')
-}
 
 test('a Unity-authored static Prefab imports and runs in Defold with the engine-free recipe', {
   skip: process.env.ASSET_VIEWER_TEST_TEXT_PREFAB !== '1', timeout: 260_000,

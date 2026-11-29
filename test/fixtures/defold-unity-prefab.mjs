@@ -5,6 +5,7 @@ import { basename, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { promisify } from 'node:util'
 import { Matrix4, Quaternion, Vector3 } from 'three'
+import { bundleGlbParts } from '../../core/conversion/unity/bundle-glb-parts.mjs'
 import { installDefoldHandoff } from '../../core/engines/defold/editor/install.mjs'
 
 const run = promisify(execFile)
@@ -68,8 +69,7 @@ export async function verifyUnityPrefabDefold(t, server, root, job, row, { engin
   assert.equal(document.status, 'partial')
   assert.equal(document.modelSha256, model.sha256)
   assert.deepEqual(document.shapes.map(shape => shape.type), shapes)
-  const glb = await readFile(join(job.result.directory, model.path))
-  const data = JSON.parse(glb.toString('utf8', 20, 20 + glb.readUInt32LE(12)))
+  const { document: data, data: binary } = bundleGlbParts(await readFile(join(job.result.directory, model.path)))
   const mesh = data.nodes.find(node => node.name === 'BoxMesh')
   const parent = data.nodes.find(node => node.children?.includes(data.nodes.indexOf(mesh)))
   assert.ok(mesh?.translation && parent?.rotation && parent?.scale, JSON.stringify(data.nodes))
@@ -101,7 +101,21 @@ export async function verifyUnityPrefabDefold(t, server, root, job, row, { engin
   assert.ok(preview.entries.every(entry => !parts.includes(entry.source.path)))
   assert.ok(model.embeddedSourceTextures?.some(texture => texture.path.endsWith('/PhysicsColor.png')),
     JSON.stringify({ model, materials: data.materials, images: data.images }))
-  assert.ok(preview.entries.every(entry => entry.source.name !== 'PhysicsColor.png'))
+  const mapNames = ['Color', 'Surface', 'Normal', 'Occlusion', 'Emission'].map(type => 'Physics' + type + '.png')
+  assert.deepEqual(new Set(model.materialBindings?.channels),
+    new Set(['baseColor', 'metallicRoughness', 'normal', 'occlusion', 'emissive']))
+  assert.deepEqual(new Set(model.embeddedSourceTextures.map(texture => basename(texture.path))), new Set(mapNames))
+  assert.ok(preview.entries.every(entry => !mapNames.includes(entry.source.name)))
+  const [primitive] = data.meshes[mesh.mesh].primitives
+  assert.ok(Number.isInteger(primitive.attributes.TANGENT))
+  const material = data.materials[primitive.material]
+  const base = material.pbrMetallicRoughness.baseColorTexture
+  const view = data.bufferViews[data.images[data.textures[base.index].source].bufferView]
+  const originalColor = await readFile(join(job.result.directory, 'Source/Assets/Fixture/PhysicsColor.png'))
+  assert.deepEqual(binary.subarray(view.byteOffset ?? 0, (view.byteOffset ?? 0) + view.byteLength), originalColor)
+  const group = await responseJson(await server.request('/api/index/assets/' + plan.source.id + '/related'), 200)
+  assert.ok(group.members.some(asset => asset.name === 'bindings.json' && asset.role === 'material'))
+  for (const name of mapNames) assert.ok(group.members.some(asset => asset.name === name && asset.role === 'texture'), name)
   const handoff = await post(endpoint + '/handoff' + collection, { destination, key: preview.key }, 201)
   assert.equal(handoff.native.compatibility, 'bob-build-pass')
   const generated = handoff.native.objects.find(object => object.sourceId === plan.source.id)
@@ -125,20 +139,32 @@ export async function verifyUnityPrefabDefold(t, server, root, job, row, { engin
   assert.equal(installed.editorCompatibility, 'same-engine-build')
   assert.equal(await readFile(config, 'utf8'), originalConfig)
   assert.equal(installed.objects.length, 1)
+  const prototype = await readFile(join(project, installed.objects[0].slice(1)), 'utf8')
+  const modelPath = /component: "(\/[^"]+\.model)"/.exec(prototype)?.[1]
+  assert.ok(modelPath, prototype)
+  const component = await readFile(join(project, modelPath.slice(1)), 'utf8')
+  const pbr = installed.profile === 'defold-gltf-pbr-v1'
+  if (handoff.native.bob.version === '1.14.1') assert.ok(pbr)
+  const texturePaths = [...component.matchAll(/texture: "(\/[^"]+\.png)"/g)].map(([, path]) => path)
+  assert.equal(new Set(texturePaths).size, pbr ? 5 : 1, component)
+  const baseSampler = pbr ? 'PbrMetallicRoughness_baseColorTexture' : 'tex0'
+  const basePath = new RegExp('sampler: "' + baseSampler + '" texture: "(/[^"]+\\.png)"').exec(component)?.[1]
+  assert.ok(basePath, component)
+  assert.deepEqual(await readFile(join(project, basePath.slice(1))), originalColor)
   await Promise.all([
     writeFile(join(project, 'probe.input_binding'), ''),
     writeFile(join(project, 'probe.collection'), 'name: "probe"\ninstances { id: "asset" prototype: ' +
       JSON.stringify(installed.objects[0]) + ' }\ninstances { id: "probe" prototype: "/probe.go" }\n'),
     writeFile(join(project, 'probe.go'), 'components { id: "probe" component: "/probe.script" }\n'),
-    writeFile(join(project, 'probe.script'), probe()),
+    writeFile(join(project, 'probe.script'), probe(texturePaths)),
   ])
   const bundle = join(root, 'prefab-bundle')
   await run('java', ['-jar', bob, '--root', project, '--archive', '--variant', 'debug',
-    '--platform', 'x86_64-win32', '--bundle-output', bundle, 'build', 'bundle'], { timeout: 120_000 })
+    '--platform', 'x86_64-win32', '--bundle-output', bundle, 'build', 'bundle'], { timeout: 120_000, windowsHide: true })
   const cwd = join(bundle, 'Unity Prefab Probe')
   const executable = (await readdir(cwd)).find(name => name.endsWith('.exe'))
   assert.ok(executable)
-  const { stdout } = await run(join(cwd, executable), [], { cwd, timeout: 15_000 }).catch(error => {
+  const { stdout } = await run(join(cwd, executable), [], { cwd, timeout: 15_000, windowsHide: true }).catch(error => {
     throw new Error('Defold prefab runtime probe failed\n' + error.stdout + '\n' + error.stderr, { cause: error })
   })
   assert.match(stdout, /DEFOLD_PREFAB_COLLIDERS_READY/)
@@ -158,10 +184,11 @@ export async function verifyUnityPrefabDefold(t, server, root, job, row, { engin
   } finally {
     await writeFile(sidecar, original)
   }
-  t.diagnostic('Bob ' + handoff.native.bob.version + ' built and ran ' + shapes.length + ' installed colliders')
+  t.diagnostic('Bob ' + handoff.native.bob.version + ' built and ran ' + shapes.length +
+    ' installed colliders with ' + texturePaths.length + ' assigned texture resources')
 }
 
-function probe() {
+function probe(texturePaths) {
   // Test the shape positions, heights and a point beyond the X-aligned capsule center.
   const boxX = -(1.2 + 0.2 * Math.cos(Math.PI / 6) + 0.1 * Math.sin(Math.PI / 6))
   const boxZ = 0.85 - 0.2 * Math.sin(Math.PI / 6) + 0.1 * Math.cos(Math.PI / 6)
@@ -169,7 +196,10 @@ function probe() {
     [1.2, 0.6, 0.35], [-0.27, -1.25, 0.2], [-3, -1],
     [2, -1.7, 0.45, 0.075], [2.55, -1.7],
     [-2.75, 2.5, 0.65], [-1.25, 2.5, 0.65], [-2, 3.25, 0.65], [-2, 2.5]]
-  return `local group = { hash("asset") }
+  const properties = texturePaths.map((path, index) =>
+    'go.property("map' + index + '", resource.texture(' + JSON.stringify(path) + '))').join('\n')
+  return `${properties}
+local group = { hash("asset") }
 local rays = {
 ${rays.map(ray => '    {' + ray.join(', ') + '},').join('\n')}
 }
@@ -183,6 +213,13 @@ function init(self)
             else
                 assert(not hit, "unexpected collider at ray " .. index)
             end
+        end
+        for map = 0, ${texturePaths.length - 1} do
+            local found = false
+            for index = 0, ${texturePaths.length - 1} do
+                found = found or go.get("/asset#model", "texture" .. index) == self["map" .. map]
+            end
+            assert(found, "Missing authored texture " .. map)
         end
         print("DEFOLD_PREFAB_COLLIDERS_READY")
         msg.post("@system:", "exit", {code = 0})

@@ -13,7 +13,7 @@ const MiB = 1024 ** 2
 const unavailable = issue => ({ bindings: { status: 'unavailable', slots: 0, channels: [] }, issues: [issue] })
 
 export async function restoreAuthoredUnityMaterials(file, recipe, sources, root, budget, signal) {
-  const { slots: assignments, diagnostic, limited, preserveConvertedMaps } = recipe
+  const { slots: assignments, diagnostic, limited, preserveConvertedMaps, defaultSrgb } = recipe
   const slotIssue = diagnostic + '-slot-unavailable'
   if (limited || file.info.size > 128 * MiB) return unavailable(diagnostic + '-limit')
   const parts = bundleGlbParts(await readFile(file.path, { signal }))
@@ -32,7 +32,8 @@ export async function restoreAuthoredUnityMaterials(file, recipe, sources, root,
       return result
     },
   }
-  const context = { images, extensions, signal, readTexture: reference => readPackageMaterialTexture(root, sources, reference, signal) }
+  const context = { images, extensions, signal,
+    readTexture: reference => readPackageMaterialTexture(root, sources, reference, signal, defaultSrgb) }
   const issues = new Set()
   const channels = new Set()
   const withBaseColor = new Set()

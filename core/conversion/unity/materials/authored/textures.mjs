@@ -24,21 +24,22 @@ function rgbaPixels(bytes, signal, normal = false, flipGreen = false) {
   return { width, height, channels: 4, rows: output, rowBytes }
 }
 
-export async function readPackageMaterialTexture(root, sources, reference, signal) {
+export async function readPackageMaterialTexture(root, sources, reference, signal, defaultSrgb) {
   if (reference?.fileID !== '2800000' || !reference.guid) return null
   const entry = sources.byGuid.get(reference.guid)
   const importer = sources.textureImporters?.get(reference.guid)
+  const colorSpace = importer?.colorSpace ?? (!importer?.normalMap && defaultSrgb?.has(reference.guid) ? 'srgb' : null)
   if (entry?.kind !== 'texture' || !entry.output?.startsWith('Source/') ||
-      !/\.png$/i.test(entry.output) || !importer?.colorSpace || importer.convertToNormal) return null
+      !/\.png$/i.test(entry.output) || !colorSpace || importer?.convertToNormal) return null
   const artifact = { path: entry.output, size: entry.size, sha256: entry.hash }
   const bytes = await bundleImage(root, { artifact }, signal)
   const dimensions = bytes && embeddedPng(bytes, 0)
   if (!dimensions || dimensions.end !== bytes.length) return null
-  const normal = importer.normalMap === true
+  const normal = importer?.normalMap === true
   return {
     id: entry.id, name: posix.basename(entry.output), artifact, bytes,
-    width: dimensions.width, height: dimensions.height, sampler: importer.sampler,
-    textureEncoding: normal ? 'rgb-normal' : 'rgba32', textureColorSpace: normal ? 'linear' : importer.colorSpace,
-    readPixels: (input, activeSignal) => rgbaPixels(input, activeSignal, normal, importer.flipGreen === true),
+    width: dimensions.width, height: dimensions.height, sampler: importer?.sampler,
+    textureEncoding: normal ? 'rgb-normal' : 'rgba32', textureColorSpace: normal ? 'linear' : colorSpace,
+    readPixels: (input, activeSignal) => rgbaPixels(input, activeSignal, normal, importer?.flipGreen === true),
   }
 }

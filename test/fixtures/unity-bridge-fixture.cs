@@ -19,6 +19,7 @@ public static class UnityBridgeFixture
             uv = new[] { Vector2.zero, Vector2.up, Vector2.right }
         };
         mesh.RecalculateNormals();
+        mesh.RecalculateTangents();
         AssetDatabase.CreateAsset(mesh, folder + "/Triangle.asset");
 
         var root = new GameObject("BridgeFixture");
@@ -69,11 +70,47 @@ public static class UnityBridgeFixture
         var paint = new Material(Shader.Find("Standard")) {
             name = "PhysicsPaint", mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(folder + "/PhysicsColor.png")
         };
+        ConfigurePhysicsPaint(folder, paint);
         AssetDatabase.CreateAsset(paint, folder + "/PhysicsPaint.mat");
         CreatePhysicsPrefab(folder, mesh, paint);
         AssetDatabase.SaveAssets();
         var output = Path.GetFullPath(Path.Combine(Application.dataPath, "../..", "NativeBridge.unitypackage"));
         AssetDatabase.ExportPackage(folder, output, ExportPackageOptions.Recurse);
+    }
+
+    private static void ConfigurePhysicsPaint(string folder, Material material)
+    {
+        material.SetTexture("_MetallicGlossMap", Map(folder, "PhysicsSurface", new Color32(128, 16, 0, 136), false));
+        material.SetFloat("_GlossMapScale", 0.75f);
+        material.SetTexture("_BumpMap", Map(folder, "PhysicsNormal", new Color32(128, 180, 245, 255), false, true));
+        material.SetTexture("_OcclusionMap", Map(folder, "PhysicsOcclusion", new Color32(0, 92, 0, 255), false));
+        material.SetTexture("_EmissionMap", Map(folder, "PhysicsEmission", new Color32(0, 48, 160, 255), true));
+        material.SetColor("_EmissionColor", Color.white * 0.5f);
+        material.EnableKeyword("_METALLICGLOSSMAP");
+        material.EnableKeyword("_NORMALMAP");
+        material.EnableKeyword("_EMISSION");
+    }
+
+    private static Texture2D Map(string folder, string name, Color32 color, bool srgb, bool normal = false)
+    {
+        var image = new Texture2D(4, 4, TextureFormat.RGBA32, false);
+        var pixels = new Color32[16];
+        System.Array.Fill(pixels, color);
+        image.SetPixels32(pixels);
+        image.Apply();
+        var path = folder + "/" + name + ".png";
+        File.WriteAllBytes(path, image.EncodeToPNG());
+        Object.DestroyImmediate(image);
+        AssetDatabase.ImportAsset(path);
+        var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+        importer.sRGBTexture = srgb;
+        if (normal)
+        {
+            importer.textureType = TextureImporterType.NormalMap;
+            importer.flipGreenChannel = true;
+        }
+        importer.SaveAndReimport();
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
     }
 
     private static void CreatePhysicsPrefab(string folder, Mesh mesh, Material material)

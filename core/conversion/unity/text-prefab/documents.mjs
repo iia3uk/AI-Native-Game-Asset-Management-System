@@ -2,7 +2,7 @@ import { fileInfo } from '../../../files/asset-files.mjs'
 import { readVerifiedFile } from '../../../files/read-verified.mjs'
 import { unityReference, unityField, unityVector } from '../../../materials/unity/yaml.mjs'
 
-export const prefabVersion = 2
+export const prefabVersion = 3
 export const prefabMethod = 'unity-text-prefab'
 export const textLimit = 2 * 1024 ** 2
 

@@ -20,7 +20,6 @@ export async function exportPackage({ output, scratch, entries, formats, blender
     { ...authoredMaterials, byGuid: new Map(entries.map(entry => [entry.id, entry])) }
   const deadline = AbortSignal.timeout(packageConversionBudget)
   const batchSignal = signal ? AbortSignal.any([signal, deadline]) : deadline
-  const nativeSignal = signal ?? new AbortController().signal
   await Promise.all(exportFolders.map(directory => mkdir(join(output, directory), { recursive: true })))
   const counts = Object.create(null)
   let modelsConverted = 0
@@ -50,7 +49,7 @@ export async function exportPackage({ output, scratch, entries, formats, blender
     }
     if (textPrefabs && entry.kind === 'prefab' && entry.output) {
       const artifacts = deadline.aborted ? [{ format: 'glb', role: 'prefab', status: 'failed', issue: 'batch-time-limit' }] :
-        await publishTextPrefab(entry, { store, sources, scratch, signal: nativeSignal, meshBudget })
+        await publishTextPrefab(entry, { store, sources, scratch, signal: batchSignal, deadline, meshBudget, mapsBudget })
       entry.exports.push(...artifacts)
       const [model, collision] = artifacts
       if (model.status === 'converted') nativePrefabs.converted++
