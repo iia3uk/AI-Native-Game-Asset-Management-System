@@ -1,4 +1,13 @@
-# Asset Viewer 0.1.3 Beta
+# Asset Viewer 0.1.4 Beta
+
+- Fab previews support native Unreal, Blender and Substance Painter resources where the required converters and source files are available.
+- Library scans continue while files are being discovered or hashed.
+- Unreal preview export waits for published files before cleaning its temporary workspace.
+- Defold handoff repairs invalid tangents, normals and rounded position bounds.
+
+Installed copies can check for updates under **Settings → Updates**.
+
+## Asset Viewer 0.1.3 Beta
 
 - Fixed black crystal previews in StylizedCraftAssets. The viewer derives the tangent frame from UVs when a legacy Unreal mesh has invalid tangents and its linked normal map loads.
 - Verified the crystal colors in studio lighting and animation playback on MoltenElemental. All 47 clips across the four elemental rigs are available.
