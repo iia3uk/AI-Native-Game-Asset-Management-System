@@ -16,7 +16,7 @@ export async function publishSimpleCollision(asset, { collision, issue }, { scra
     }
     if (saved.preview?.path) summary.glb++
     if (saved.issue) summary.failed = (summary.failed ?? 0) + 1
-    issue = saved.issue ?? ((omitted.length || collision.omitted.length) ? method + '-partial' : null)
+    issue = saved.issue ?? issue ?? ((omitted.length || collision.omitted.length) ? method + '-partial' : null)
   }
   if (issue) summary.incomplete++
   return issue

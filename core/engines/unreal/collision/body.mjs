@@ -1,6 +1,7 @@
 import { nativeStructArray, structArray, taggedProperties } from '../editor-package/properties.mjs'
 import { requireLayout } from '../editor-package/tables.mjs'
 import { convexHullIndices } from './convex-hull.mjs'
+import { complexAsSimple, readCookedPhysX } from './physx.mjs'
 
 const fields = new Map([
   ['BoxElems', ['KBoxElem', 'box']],
@@ -100,11 +101,20 @@ export function ownedBodySetup(mesh, bodyIndex) {
   return body
 }
 
-export function readBodySetup(bytes, body, nameAt, { deriveHull = false } = {}) {
-  const { properties } = taggedProperties(bytes, body.start, body.end, nameAt)
+export function readBodySetup(bytes, body, nameAt, { deriveHull = false, cookedPhysXStart } = {}) {
+  const { properties, end } = taggedProperties(bytes, body.start, body.end, nameAt)
   const traceMode = nameValue(properties.get('CollisionTraceFlag'), nameAt, 'ByteProperty', 'ECollisionTraceFlag')
   const doubleSided = booleanValue(properties.get('bDoubleSidedGeometry'))
   const buildScale = taggedVector(bytes, properties.get('BuildScale3D'), 'Vector', [1, 1, 1])
+  const metadata = { body: body.name, traceMode, doubleSided, buildScale }
+  if (cookedPhysXStart !== undefined && complexAsSimple(traceMode)) {
+    try {
+      return { ...metadata, shapes: [readCookedPhysX(bytes, end, nameAt, cookedPhysXStart)], omitted: [] }
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error
+      return { ...metadata, shapes: [], omitted: [{ field: 'CookedFormatData' }] }
+    }
+  }
   const aggregate = properties.get('AggGeom')
   const shapes = []
   const omitted = []
@@ -134,5 +144,5 @@ export function readBodySetup(bytes, body, nameAt, { deriveHull = false } = {}) 
     }
   }
   if (!shapes.length && !omitted.length && !traceMode && !doubleSided && buildScale.every(value => value === 1)) return null
-  return { body: body.name, traceMode, doubleSided, buildScale, shapes, omitted }
+  return { ...metadata, shapes, omitted }
 }

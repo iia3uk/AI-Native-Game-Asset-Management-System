@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { copyFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { promisify } from 'node:util'
 import { testDirectory } from './server-fixture.mjs'
@@ -9,6 +9,8 @@ import { writeIoStoreFixture } from './fixtures/unreal-iostore.mjs'
 import { zenCollisionFixture } from './fixtures/unreal-zen-collision.mjs'
 import { buildCollisionFixture } from './fixtures/unity-bundle/project.mjs'
 import { locateUnityBridge } from '../core/engines/unity/bridge/run.mjs'
+import { cookedStaticMesh } from './fixtures/unreal-cooked-static-mesh.mjs'
+import { makePak } from './fixtures/unreal-pak.mjs'
 
 const run = promisify(execFile)
 const bob = process.env.ASSET_VIEWER_DEFOLD_BOB
@@ -40,7 +42,7 @@ end
 `
 }
 
-async function verifyCollisionFlow(t, { format, fixture, count, warnings, rays, verifyManifest }) {
+async function verifyCollisionFlow(t, { format, fixture, count, warnings = 0, rays, verifyManifest }) {
   assert.ok(bob, 'Set ASSET_VIEWER_DEFOLD_BOB to the official Bob archive under test.')
   const root = await testDirectory(t)
   const source = join(root, 'incoming')
@@ -67,7 +69,7 @@ async function verifyCollisionFlow(t, { format, fixture, count, warnings, rays, 
   const [delivery] = workflow.report.defold.projects[0].exports
   assert.equal(delivery.compatibility, 'bob-build-pass')
   assert.equal(delivery.collisionShapes, count)
-  assert.equal(delivery.collisionWarnings, warnings)
+  assert.equal(delivery.collisionWarnings ?? 0, warnings)
   const manifest = JSON.parse(await readFile(join(delivery.directory, 'asset-viewer-handoff.json'), 'utf8'))
   assert.equal(manifest.native.physics, '3D')
   const model = manifest.native.objects.find(item => item.collisionShapeCount === count)
@@ -87,7 +89,12 @@ async function verifyCollisionFlow(t, { format, fixture, count, warnings, rays, 
   const installed = await cli(...install, '--plan-key', key)
   assert.equal(await readFile(config, 'utf8'), settings)
   const rebuilt = JSON.parse(await readFile(join(installed.directory, 'asset-viewer-import.json'), 'utf8'))
-  assert.equal(await readFile(join(installed.directory, rebuilt.generated.objects[0].collision), 'utf8'), shapeFile)
+  const rebase = '/' + basename(dirname(installed.directory)) + '/content'
+  const installedShape = await readFile(join(installed.directory, rebuilt.generated.objects[0].collision), 'utf8')
+  assert.equal(installedShape.replaceAll('mesh_scene: "' + rebase + '/', 'mesh_scene: "/'), shapeFile)
+  for (const file of manifest.native.files.filter(file => /\/collision-\d+\.glb$/.test(file.path))) {
+    assert.deepEqual(await readFile(join(installed.directory, file.path)), await readFile(join(delivery.directory, file.path)))
+  }
   await Promise.all([
     writeFile(join(project, 'probe.collection'), 'name: "probe"\ninstances { id: "asset" prototype: ' +
       JSON.stringify(installed.objects[0]) + ' }\ninstances { id: "probe" prototype: "/probe.go" }\n'),
@@ -121,6 +128,31 @@ test('Bob and Windows runtime verify four authored Unreal colliders after automa
     },
     rays: [['box', 0.95, -0.25, 0.15, 0.025], ['sphere', 0.25, 1.25, 0.255, 0.025],
       ['capsule', 0, 0, 0.65, 0.035], ['hull', 2.1, 3.2, 0.507, 0.12]],
+  }))
+
+test('automated UE4 Pak import retains the cooked collision opening through a Defold editor handoff',
+  { skip: process.platform !== 'win32' || process.env.ASSET_VIEWER_TEST_DEFOLD !== '1', timeout: 240_000 },
+  t => verifyCollisionFlow(t, { format: 'unreal-pak', count: 1, warnings: 1,
+    async fixture(_root, source) {
+      const mesh = cookedStaticMesh({ name: 'Tunnel', body: { complex: true } })
+      const broken = cookedStaticMesh({ name: 'Broken', body: { complex: true, broken: true } })
+      const bytes = makePak([...mesh, ...broken].map(file => ({ ...file, path: 'Meshes/' + file.path })))
+      const path = join(source, 'Tunnel.pak')
+      await writeFile(path, bytes)
+      return [[path, bytes]]
+    },
+    verifyManifest(manifest, model) {
+      const entry = manifest.entries.find(entry => entry.source.id === model.sourceId)
+      assert.deepEqual(entry.defold.shapes.map(shape => shape.type), ['mesh'])
+      assert.ok(manifest.native.files.some(file => file.path.endsWith('/collision-1.glb')))
+      const broken = manifest.entries.find(entry => entry.source.ext === 'glb' && entry.source.name.includes('Broken'))
+      assert.ok(broken?.entry, JSON.stringify(manifest.entries.map(({ source }) => source)))
+      assert.deepEqual(broken.defold.collisionIssues, ['collision-source-settings', 'collision-partial'])
+      assert.equal(broken.defold.shapes, undefined)
+      assert.ok(manifest.native.objects.some(object => object.sourceId === broken.source.id && !object.collision))
+    },
+    rays: [['left', -0.75, 2.5, 0.65, 0.02], ['right', 0.75, 2.5, 0.65, 0.02],
+      ['lintel', 0, 3.25, 0.65, 0.02], ['opening', 0, 2.5], ['render_only', 1.5, 0.5]],
   }))
 
 test('UnityFS colliders reach Defold physics with their authored centers and capsule axis',

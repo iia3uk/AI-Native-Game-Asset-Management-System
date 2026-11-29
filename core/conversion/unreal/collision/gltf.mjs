@@ -1,9 +1,10 @@
 import { BoxGeometry, CapsuleGeometry, Euler, Quaternion, SphereGeometry, Vector3 } from 'three'
 import { encodeGlb } from '../../glb.mjs'
+import { unrealCollisionTriangles } from './triangles.mjs'
 
 const radians = Math.PI / 180
 const palette = { box: [0.25, 0.52, 0.95], sphere: [0.88, 0.54, 0.18], capsule: [0.28, 0.72, 0.34],
-  convex: [0.68, 0.37, 0.91] }
+  convex: [0.68, 0.37, 0.91], mesh: [0.25, 0.7, 0.8] }
 
 function sourceToGltf(point) {
   return [point.x, point.z, point.y].map(value => Math.fround(value * 0.01))
@@ -73,7 +74,8 @@ export function collisionPreview(shapes) {
     return index
   }
   for (const [index, shape] of shapes.entries()) {
-    const mesh = shape.type === 'convex' ? convexMesh(shape) : primitiveMesh(shape)
+    const mesh = shape.type === 'mesh' ? unrealCollisionTriangles(shape) :
+      shape.type === 'convex' ? convexMesh(shape) : primitiveMesh(shape)
     if (!mesh) {
       omitted.push(index)
       continue

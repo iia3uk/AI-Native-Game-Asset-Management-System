@@ -4,7 +4,8 @@ function words(values, setter = 'writeInt32LE') {
   return bytes
 }
 
-export function unrealBodySetup(ref, { badIndex = false, withUnsupported = false, pointOnly = false, flat = false } = {}) {
+export function unrealBodySetup(ref, { badIndex = false, withUnsupported = false, pointOnly = false, flat = false,
+  complex = false } = {}) {
   const tag = (name, type, data, extra = Buffer.alloc(0)) =>
     Buffer.concat([ref(name), ref(type), words([data.length, 0]), extra, Buffer.alloc(1), data])
   const bag = (...fields) => Buffer.concat([...fields, ref('None')])
@@ -27,5 +28,6 @@ export function unrealBodySetup(ref, { badIndex = false, withUnsupported = false
     array('SphereElems', 'KSphereElem', 1, sphere), array('SphylElems', 'KSphylElem', 1, capsule),
     array('ConvexElems', 'KConvexElem', 1, hull),
     ...(withUnsupported ? [array('TaperedCapsuleElems', 'KTaperedCapsuleElem', 1, bag())] : [])))
-  return bag(aggregate, tag('CollisionTraceFlag', 'ByteProperty', ref('CTF_UseSimpleAndComplex'), ref('ECollisionTraceFlag')))
+  return bag(aggregate, tag('CollisionTraceFlag', 'ByteProperty',
+    ref(complex ? 'CTF_UseComplexAsSimple' : 'CTF_UseSimpleAndComplex'), ref('ECollisionTraceFlag')))
 }

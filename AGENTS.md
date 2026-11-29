@@ -31,6 +31,7 @@
 - Prioritize Defold downstream of Asset Core. Keep Unity and Unreal importers independent. Verify Defold releases with Bob and a real engine launch where applicable.
 - Check the actual Bob version and available engine SHA against the project's configured Defold target before exporting. Load executable paths only from trusted launch configuration.
 - Bind authored Defold colliders to verified model and collision records from the same import. Respect the destination project's physics type and report shapes that need review.
+- In cooked Unreal Complex As Simple mode use the triangle data from the owned BodySetup. Keep that geometry independent of render LOD selection and report unsupported cooked layouts.
 - Resolve Unity collider ownership through typed GameObject and MeshFilter references. Keep conflicting instances visible for review without attaching either shape set to the shared mesh.
 - Bind text Prefab material fallbacks to Editor-provided material GUID and fileID plus the staged material's texture references. Bind prefab physics to the exact completed GLB hash. Keep parts indexed even when the whole Prefab is used in a generated collection.
 - Use the MeshCollider's assigned geometry for Prefab collision exports. Keep triangle meshes separate from render models, bound their size and check the Defold version before installing or compiling them.

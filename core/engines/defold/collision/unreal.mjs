@@ -1,4 +1,7 @@
 import { Euler, Quaternion, Vector3 } from 'three'
+import { unrealCollisionTriangles } from '../../../conversion/unreal/collision/triangles.mjs'
+import { complexAsSimple } from '../../unreal/collision/physx.mjs'
+import { supportsDefoldCollisionMesh } from '../build-target.mjs'
 import { collisionRotation, collisionVector, identityRotation, shapeLimit, validCollisionShape, valueLimit } from './shapes.mjs'
 import { solidHull } from './hull.mjs'
 
@@ -49,7 +52,15 @@ function convertShape(shape) {
   return null
 }
 
-export function unrealCollisionShapes(document, physics) {
+function complexShapes(document, version) {
+  const mesh = document.shapes.length === 1 && !document.omitted.length && unrealCollisionTriangles(document.shapes[0])
+  if (!mesh) return { shapes: [], issues: ['collision-source-settings'] }
+  if (version && !supportsDefoldCollisionMesh(version)) return { shapes: [], issues: ['collision-needs-defold-mesh'] }
+  const shape = { type: 'mesh', center: [0, 0, 0], rotation: identityRotation, data: mesh.points.flat(), indices: mesh.indices }
+  return validCollisionShape(shape) ? { shapes: [shape], issues: [] } : { shapes: [], issues: ['collision-unavailable'] }
+}
+
+export function unrealCollisionShapes(document, physics, version) {
   const shapes = []
   const issues = new Set()
   if (physics !== '3D') return { shapes, issues: ['collision-needs-3d'] }
@@ -58,9 +69,10 @@ export function unrealCollisionShapes(document, physics) {
       (document.traceMode != null && typeof document.traceMode !== 'string')) {
     return { shapes, issues: ['collision-unavailable'] }
   }
-  if (document.traceMode?.split('::').at(-1) === 'CTF_UseComplexAsSimple' || !hasUnitScale(document.buildScale)) {
+  if (!hasUnitScale(document.buildScale)) {
     return { shapes, issues: ['collision-source-settings'] }
   }
+  if (complexAsSimple(document.traceMode)) return complexShapes(document, version)
   if (document.omitted.length) issues.add('collision-partial')
   let used = 0
   for (const source of document.shapes) {

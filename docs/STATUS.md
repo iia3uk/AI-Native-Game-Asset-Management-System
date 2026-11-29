@@ -41,6 +41,8 @@ The current development version is `0.1.0`. Product and Beta development starts 
 
 ## Defold pipeline
 
+- Supported cooked UE4 Pak and loose packages in Complex As Simple mode now use the exact triangle geometry stored in the owned inline PhysX BodySetup. A generated UE4 Pak fixture used different visible and physical meshes and included a second asset with invalid collision indices. Defold 1.14.0 and 1.14.1 built and ran the installed game object, hit all three parts of the collision mesh and missed the opening and render-only area. The damaged asset retained its model and reported missing collision. UE5 Chaos and uncooked triangle geometry remain outside this path.
+
 - Static text Unity Prefabs transfer convex MeshColliders as hulls and non-convex MeshColliders as triangle shapes from the exact assigned mesh. The Unity 6000.3.10f1 package fixture tests the saved automation and handoff, a rotated and scaled hull, a mirrored mesh and an open passage. Defold 1.14.0 and 1.14.1 built and ran the installed resources. An older editor version is rejected when installing a handoff containing triangle shapes.
 
 - A watched .unitypackage workflow can opt into an exact Unity 6 version. Its job history keeps the editor recipe separate from older independent imports. The real package test creates the workflow on an empty directory, adds the Unity package and waits for the change run to finish with thumbnails and a Bob-compiled Defold collection. The unavailable-editor test verifies failure and retry in the same job.

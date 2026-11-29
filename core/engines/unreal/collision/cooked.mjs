@@ -3,7 +3,7 @@ import { taggedProperties } from '../editor-package/properties.mjs'
 import { requireLayout } from '../package-tables.mjs'
 import { ownedBodySetup, readBodySetup } from './body.mjs'
 
-export const cookedCollisionRevision = 1
+export const cookedCollisionRevision = 2
 const meshPrefixLimit = 512 * 1024
 const bodyLimit = 2 * 1024 ** 2
 
@@ -41,8 +41,9 @@ export async function readCookedCollision(root, input, table, mesh, signal) {
     const payload = await exportBytes(root, input, body, size, signal)
     if (!payload.data) return payload
     const collision = readBodySetup(payload.data, { ...body, start: 0, end: size },
-      at => table.nameAt(at, payload.data), { deriveHull: true })
-    return collision && { collision }
+      at => table.nameAt(at, payload.data), { deriveHull: true, cookedPhysXStart: body.start })
+    return collision && { collision, ...(collision.omitted.some(({ field }) => field === 'CookedFormatData') &&
+      { issue: 'unreal-cooked-collision-complex' }) }
   } catch (error) {
     if (!(error instanceof RangeError)) throw error
     return { issue: 'unreal-cooked-collision-layout' }

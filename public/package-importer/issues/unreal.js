@@ -315,6 +315,10 @@ export const unrealIssues = {
     'Структура BodySetup в cooked-пакете не поддерживается',
     'Unsupported cooked BodySetup layout',
   ],
+  'unreal-cooked-collision-complex': [
+    'Треугольная коллизия PhysX повреждена, превышает лимит или имеет неподдерживаемый формат',
+    'The PhysX triangle collision is damaged, oversized or uses an unsupported layout',
+  ],
   'unreal-cooked-collision-export-missing': [
     'Для коллизии нужен связанный файл .uexp',
     'Collision data requires the .uexp companion',

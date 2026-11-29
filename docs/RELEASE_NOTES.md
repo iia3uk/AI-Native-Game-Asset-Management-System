@@ -25,6 +25,7 @@
 - Choose an installed Defold version for each project. Export reports show the intended engine build and the Bob build used. A configured builder with a different version or engine SHA-1 stops publication.
 - Save a staging folder in a library workflow to publish Defold collections after each indexed package import. The run reports the export path and can recover a verified collection after a restart.
 - Transfer verified Unreal box, sphere, capsule and convex colliders to their static game objects in 3D Defold handoffs. The project preview and automation report include collision coverage.
+- Preserve the authored triangle mesh from supported cooked UE4 PhysX BodySetup records in **Use Complex Collision As Simple** mode. Defold 1.13.2 or later receives a static mesh collider.
 - Transfer box, sphere and capsule colliders from supported binary Unity imports. The export marks meshes that different GameObjects use with conflicting shapes.
 - Import a text Unity Prefab with the optional Unity and Blender bridge. The Defold collection uses the complete object with recovered base-color images and supported static colliders. Separate model parts stay available in the catalog.
 - Preserve static Prefab MeshColliders as convex hulls or native Defold 3D triangle colliders. Triangle colliders require Defold 1.13.2 or later.

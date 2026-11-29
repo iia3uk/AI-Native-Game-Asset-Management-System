@@ -1,4 +1,5 @@
 import { unrealBodySetup } from './unreal-body-setup.mjs'
+import { physxBodyTail, physxOpening } from './unreal-physx-collision.mjs'
 
 const magic = Buffer.from('c1832a9e', 'hex')
 const int = value => {
@@ -74,7 +75,9 @@ export function cookedStaticMesh({ name, split = true, rootClass = '/Script/Engi
   object.writeInt32LE(-1)
   fname(name).copy(object, 16)
   const bodyObject = body && Buffer.alloc(104)
-  const bodyData = body && Buffer.concat([unrealBodySetup(fname, body), int(0)])
+  const bodyProperties = body && unrealBodySetup(fname, body)
+  const physx = body?.complex ? physxBodyTail(fname, physxOpening(body)) : null
+  const bodyData = body && Buffer.concat([bodyProperties, physx ? physx.bytes : int(0)])
   if (bodyObject) {
     bodyObject.writeInt32LE(-5)
     bodyObject.writeInt32LE(body.wrongOwner ? 0 : 1, 12)
@@ -106,6 +109,10 @@ export function cookedStaticMesh({ name, split = true, rootClass = '/Script/Engi
   object.writeBigInt64LE(BigInt(exportData.length), 28)
   object.writeBigInt64LE(BigInt(headerSize), 36)
   if (bodyObject) bodyObject.writeBigInt64LE(BigInt(headerSize + exportData.length), 36)
+  if (physx) {
+    const at = bodyProperties.length + physx.inlineOffset
+    bodyData.writeBigInt64LE(BigInt(headerSize + exportData.length + at + 8), at)
+  }
   const tables = [header, nameTable, importTable, object, ...(bodyObject ? [bodyObject] : []), dependencies]
   const contents = [exportData, ...(bodyData ? [bodyData] : []), magic]
   return [
