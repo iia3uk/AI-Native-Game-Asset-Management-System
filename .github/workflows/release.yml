@@ -62,6 +62,15 @@ jobs:
         with:
           name: asset-viewer-windows-x64
           path: release
+      - name: Match checksums to public download names
+        working-directory: release
+        shell: bash
+        run: |
+          sha256sum -c SHA256SUMS.txt
+          for artifact in ./*.exe; do
+            mv -- "$artifact" "${artifact// /-}"
+          done
+          sha256sum -- *.exe > SHA256SUMS.txt
       - name: Create draft release for owner review
         env:
           GH_TOKEN: ${{ github.token }}

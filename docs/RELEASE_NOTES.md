@@ -1,5 +1,11 @@
 # Asset Viewer 0.1.0 Beta
 
+The first public Windows x64 Beta includes a local catalog, Unity and Unreal importers, and a Defold export workflow.
+
+1. Download `Asset-Viewer-0.1.0-x64-Setup.exe` to install for your Windows account, or `Asset-Viewer-0.1.0-x64-Portable.exe` to run directly.
+2. Check the download with `Get-FileHash -Algorithm SHA256 <file>` and compare it with the corresponding hash in `SHA256SUMS.txt`.
+3. Open **Demo library**, then follow the quick start to index a folder or import a package. [Quick start](https://github.com/iia3uk/AI-Native-Game-Asset-Management-System#quick-start)
+
 ## Catalog and search
 
 - Opening a model or fitting a part now shows the front of a one-sided mesh when the standard camera angle would show it edge-on or from behind.
@@ -48,6 +54,7 @@
 - Preserve FBX import scale in Unity Prefabs. Automatic Defold collections use the complete Prefab when it covers the standalone FBX geometry and verified textures. The separate model stays available in the catalog.
 - Use a verified lower LOD for a static Unreal mesh when the imported model exceeds the Defold project's triangle budget. The plan records the selected model and triangle counts.
 - Configure AI providers, check the SQLite index, back it up and discover local editors and decoders from **Settings**.
+- Discover Unreal installations recorded in Epic Games Launcher manifests. On Windows, choose an existing `UnrealEditor.exe` or `UnrealEditor-Cmd.exe` from **Settings → Engine manager** to save a manual path.
 - Use **Overview** to open a connected library, inspect a recent job or follow an automation run from one screen.
 
 ## Windows distribution

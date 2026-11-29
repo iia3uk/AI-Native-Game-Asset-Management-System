@@ -1,28 +1,35 @@
 # Asset Viewer
 
-**Asset Viewer — the first desktop application of the AI-Native Game Asset Management System.** It previews 3D models and textures, connects local game asset folders, and builds a searchable SQLite index. The web and desktop versions work with local data and require no AI account or cloud service.
+Asset Viewer is a local-first library for game models, textures, animation and audio. Preview files, search a persistent SQLite catalog, and turn supported Unity and Unreal assets into native Defold resources. Browsing, indexing and offline search work without an AI account.
 
-The optional embedding search combines catalog matches with semantic similarity from a local or external OpenAI-compatible model. Indexing starts on request for a selected library. [Provider setup](docs/USER_GUIDE.md#optional-embedding-search).
+[Windows x64 Beta](https://github.com/iia3uk/AI-Native-Game-Asset-Management-System/releases/tag/v0.1.0) · [Русская версия](README.ru.md) · [User guide](docs/USER_GUIDE.md) · [Defold pipeline](docs/DEFOLD.md) · [Format matrix](docs/SUPPORTED_FORMATS.md)
 
-An optional visual provider can describe a verified model or texture thumbnail, suggest tags and save a report in the file card. Each external request requires confirmation. [Visual analysis setup](docs/USER_GUIDE.md#optional-ai-preview-analysis).
+## Demo video
 
-The processing queue tracks scans, package imports and thumbnail jobs in one place. It supports live status, filters and job controls. [Processing queue](docs/USER_GUIDE.md#monitor-the-processing-queue).
+The Windows app previews an animated cabin, searches a local library, imports a Unity package and publishes a native Defold collection.
 
-Overview summarizes indexed files, connected libraries, recent jobs and automation runs. Select a row to open its workspace. [Overview and search](docs/USER_GUIDE.md#connect-and-search-a-library).
+https://github.com/user-attachments/assets/8a589e35-a361-4a91-b7b8-0b8d8baaba21
 
-Settings manage AI provider endpoints. Diagnostics checks the profile and SQLite index, creates backups and lists detected editors and decoder executables. [Settings and diagnostics](docs/USER_GUIDE.md#check-the-profile-and-engine-tools).
+[Download the 31-second MP4](https://github.com/iia3uk/AI-Native-Game-Asset-Management-System/releases/download/v0.1.0/Asset-Viewer-Demo.mp4)
 
-The library compares local previews, groups normalized geometry matches and identifies byte-identical files. [Similarity and duplicate search](docs/USER_GUIDE.md#find-duplicate-and-similar-assets).
+## Quick start
 
-Library automation can run after file changes or on an interval. It scans and classifies assets, imports selected package formats into managed storage, prepares previews and reports duplicate groups. [Automation setup](docs/USER_GUIDE.md#automate-a-library).
+1. On the [0.1.0 Beta release page](https://github.com/iia3uk/AI-Native-Game-Asset-Management-System/releases/tag/v0.1.0), download **Setup** to install for your Windows account or **Portable** to launch directly. Use the included `SHA256SUMS.txt` to check the download.
+2. Open **Demo library** to try the included sample assets. Orbit with the mouse, zoom with the wheel and press **Play** on an animated model. Select an audio file from your own library to use the player and **Loop**.
+3. Use **Local folders** to browse an existing folder. Use **Asset Index → Connect and scan** when you want persistent search, tags, notes and analysis. Drag a folder from File Explorer or choose its path.
+4. In **Asset Index → Import Unity and Unreal packages**, choose a supported file or folder and select **Inspect**. Review the plan, leave **GLB** selected for Defold, then select **Process and add to asset library**. Use the finished job's report to check recovered files and unresolved dependencies.
+5. Connect a Defold builder in **Settings → Engine manager** if you want Bob to validate the export. Select **Prepare Defold collection** in the completed import, then open **Projects → Prepare files for the engine**. Choose a staging folder, select **Review collection export**, then **Export to Defold**. Import the generated game objects or collection after reviewing the plan in the optional editor extension.
 
-Game projects save design briefs and technical budgets. Asset Assistant finds local matches for several tasks and optionally matches details in saved visual reports. It shows remaining gaps and opens reports alongside candidates. Save selected files into collections with export plans. [Project workflow](docs/USER_GUIDE.md#plan-a-game-project).
+[Prepare a Defold project and connect Bob](docs/DEFOLD.md) · [Walk through package import](docs/USER_GUIDE.md#import-a-unity-package)
 
-Defold is the primary engine target. Prepare native objects and collections from indexed Unity and Unreal outputs, including verified 3D colliders from supported binary imports. Saved workflows can process archives and grouped Unreal folders, then publish collections using a Defold workspace's platform, budget and engine version. Check the export with Bob and import it with the optional editor extension. The extension can search the local catalog and import a selected resource or saved collection directly after review. [Defold pipeline](docs/DEFOLD.md).
+## What each workspace does
 
-[Русский README](README.ru.md) · [User guide](docs/USER_GUIDE.md) · [Format matrix](docs/SUPPORTED_FORMATS.md) · [Release notes](docs/RELEASE_NOTES.md) · [Development status](docs/STATUS.md)
-
-![Asset Viewer with the procedural woodland cabin demo](docs/screenshots/demo.png)
+- **Overview and Queue** show connected libraries and job status. Select a scan, import or preview job to inspect its progress, retry it or cancel it where available. [Processing queue](docs/USER_GUIDE.md#monitor-the-processing-queue)
+- **Local folders, Demo library and Fab** open files in the viewer. The separate Fab tab reads an optional local catalog. [Preview controls](docs/USER_GUIDE.md#preview-an-asset)
+- **Index and Duplicates** search filenames, metadata and saved technical measurements. Open **Asset composition** to follow verified model, material, texture, skeleton and animation links. Find identical files, geometry matches and visually similar thumbnails. [Index and search](docs/USER_GUIDE.md#connect-and-search-a-library) · [Similarity](docs/USER_GUIDE.md#find-duplicate-and-similar-assets)
+- **Projects and Asset Assistant** keep game briefs, platform budgets and saved collections. The assistant finds local candidates, explains its matches and shows which tasks still need assets. [Plan a game project](docs/USER_GUIDE.md#plan-a-game-project)
+- **Automation** runs saved library rules on a schedule or when files change. Rules can import packages, prepare previews, report duplicates and stage Defold collections. [Configure a rule](docs/USER_GUIDE.md#automate-a-library)
+- **Settings** manages AI providers, engine tools and diagnostics. Connect an installed Defold builder or choose the Unreal Editor executable manually. Run a SQLite integrity check or create a backup. Embeddings and visual analysis are opt-in. Each external thumbnail analysis prompts for confirmation. [Settings and diagnostics](docs/USER_GUIDE.md#check-the-profile-and-engine-tools) · [AI preview analysis](docs/USER_GUIDE.md#optional-ai-preview-analysis)
 
 ## Run from source
 
@@ -33,7 +40,7 @@ npm ci
 npm start
 ```
 
-Open [Asset Viewer](http://127.0.0.1:8177/). Choose **Демобиблиотека** for the included procedural demo. Choose **Индекс** and enter an absolute folder path to create a persistent library, scan files, and search by name, path, format, or saved metadata. The current viewer interface is in Russian.
+Open [Asset Viewer](http://127.0.0.1:8177/). Russian and English are available from the language selector in **Overview**, **Asset Index**, **Projects** or **Settings**.
 
 Select a connected library and turn on **Следить за папкой** to pick up file changes automatically while Asset Viewer is open.
 Open **Импорт пакетов Unity и Unreal** to inspect a package and index its supported assets. GLB is selected by default for Defold exports and previews. Direct Unity import converts supported static text Prefabs, including nested instances and variants, with linked geometry, Lit textures and static colliders. [Supported Unity Prefabs](docs/DEFOLD.md#from-a-package-to-game-objects).
@@ -64,4 +71,13 @@ npm run benchmark
 npm run cli -- --help
 ```
 
-[Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Security](SECURITY.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md)
+## Repository layout
+
+- [`public/`](public/) and [`desktop/`](desktop/) contain the browser interface and the Electron shell, including Windows file pickers.
+- [`core/index/`](core/index/), [`core/catalog/`](core/catalog/) and [`core/library/`](core/library/) handle SQLite, search, project collections and source libraries.
+- [`core/packages/`](core/packages/), [`core/conversion/`](core/conversion/) and [`core/materials/`](core/materials/) inspect inputs and recover asset files and material bindings.
+- [`core/engines/`](core/engines/) contains the engine adapters and Defold resource generation. The editor extension lives in [`integrations/defold/`](integrations/defold/).
+- [`core/processing/`](core/processing/) and [`core/thumbnails/`](core/thumbnails/) run background jobs, automation and preview rendering.
+- [`scripts/`](scripts/) contains the CLI, MCP server and build tasks. The [`test/`](test/) and [`examples/`](examples/) folders contain fixtures, verification workflows and the Defold demo.
+
+[Architecture](docs/ARCHITECTURE.md) · [Local API](docs/API.md) · [CLI and MCP](docs/MCP.md) · [Release notes](docs/RELEASE_NOTES.md) · [Development status](docs/STATUS.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
