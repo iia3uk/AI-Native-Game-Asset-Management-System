@@ -1,6 +1,6 @@
 {
   "name": "asset-viewer",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "productName": "Asset Viewer",
   "description": "Local-first game asset browser and searchable library index",
   "license": "MIT",
@@ -31,6 +31,7 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
     "@threenative/raw-unreal": "0.1.26",
+    "electron-updater": "6.8.12",
     "rhino3dm": "8.32.1",
     "three": "^0.187.0",
     "zod": "4.6.7"
@@ -41,6 +42,12 @@
   },
   "build": {
     "appId": "io.github.iia3uk.assetviewer",
+    "publish": {
+      "provider": "github",
+      "owner": "iia3uk",
+      "repo": "AI-Native-Game-Asset-Management-System",
+      "releaseType": "draft"
+    },
     "afterPack": "scripts/verify-packaged-viewer.mjs",
     "directories": {
       "output": "release"

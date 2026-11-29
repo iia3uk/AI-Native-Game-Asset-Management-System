@@ -1,6 +1,11 @@
 export const strings = {
   ru: {
     title: 'Настройки', providers: 'AI-провайдеры', diagnostics: 'Диагностика', engines: 'Инструменты движков',
+    updates: 'Обновления', updateCheck: 'Проверить обновления', updateVersion: 'Текущая версия',
+    updateInstalledOnly: 'Проверка обновлений доступна в версии, установленной через Setup.',
+    update_busy: 'Проверка или загрузка уже выполняется.', update_current: 'Установлена актуальная версия.',
+    update_later: 'Загрузка отложена.', update_ready: 'Обновление загружено. Нажмите «Проверить обновления», чтобы установить.',
+    update_installing: 'Приложение перезапускается…', update_failed: 'Не удалось проверить или скачать обновление с GitHub.',
     close: 'Закрыть', language: 'Язык', save: 'Сохранить', saved: 'Настройки сохранены.', loading: 'Загрузка…',
     providerHelp: 'Используйте локальный или OpenAI-совместимый адрес. Ключи доступа задаются в окружении запуска.',
     embedding: 'Семантический поиск', vision: 'Анализ миниатюр', enabled: 'Подключить',
@@ -26,6 +31,11 @@ export const strings = {
   },
   en: {
     title: 'Settings', providers: 'AI providers', diagnostics: 'Diagnostics', engines: 'Engine manager',
+    updates: 'Updates', updateCheck: 'Check for updates', updateVersion: 'Current version',
+    updateInstalledOnly: 'Update checks are available for copies installed with Setup.',
+    update_busy: 'A check or download is in progress.', update_current: 'The app is up to date.',
+    update_later: 'Download deferred.', update_ready: 'Update downloaded. Select Check for updates to install it.',
+    update_installing: 'Restarting the application…', update_failed: 'Could not check for or download an update from GitHub.',
     close: 'Close', language: 'Language', save: 'Save', saved: 'Settings saved.', loading: 'Loading…',
     providerHelp: 'Use a local or OpenAI-compatible endpoint. Configure access keys in the launch environment.',
     embedding: 'Semantic search', vision: 'Thumbnail analysis', enabled: 'Enable',

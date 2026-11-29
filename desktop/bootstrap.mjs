@@ -10,6 +10,7 @@ import { bindUnrealEditorSettings } from './unreal/editor-settings.mjs'
 import { bindDefoldExtensionFile } from './defold/extension-file.mjs'
 import { bindPackageCleanup } from './package-cleanup/ipc.mjs'
 import { bindPackageArchive } from './package-archive/ipc.mjs'
+import { bindWindowsUpdates } from './updates/ipc.mjs'
 import { chooseDirectoryOptions, desktopFailure } from './window/dialog-language.mjs'
 import { showDesktopFailure } from './window/failure.mjs'
 import { loadViewerWindow, rendererFailure } from './window/startup.mjs'
@@ -68,21 +69,25 @@ export async function startDesktop(applicationRoot = app.getAppPath(), { showWin
   child.stderr?.pipe(process.stderr)
   let stopped = false
   let quitting = false
-  let finished = false
+  let shutdown
   const exited = once(child, 'exit').then(() => { stopped = true })
-  app.on('before-quit', event => {
-    if (finished || stopped) return
-    event.preventDefault()
-    if (quitting) return
-    quitting = true
-    child.postMessage({ type: 'shutdown' })
-    const timeout = new AbortController()
-    void Promise.race([exited.then(() => 'exit'), setTimeout(5500, 'timeout', { signal: timeout.signal })]).then(result => {
+  function stopServer() {
+    shutdown ??= (async () => {
+      quitting = true
+      if (stopped) return
+      child.postMessage({ type: 'shutdown' })
+      const timeout = new AbortController()
+      const result = await Promise.race([exited.then(() => 'exit'), setTimeout(5500, 'timeout', { signal: timeout.signal })])
       timeout.abort()
       if (result === 'timeout') child.kill()
-      finished = true
-      app.quit()
-    })
+      stopped = true
+    })()
+    return shutdown
+  }
+  app.on('before-quit', event => {
+    if (stopped) return
+    event.preventDefault()
+    if (!quitting) void stopServer().then(() => app.quit())
   })
   let port
   const timeout = new AbortController()
@@ -126,6 +131,7 @@ export async function startDesktop(applicationRoot = app.getAppPath(), { showWin
   bindDefoldExtensionFile({ window, origin, root })
   bindDefoldBuilderSettings({ window, origin, config: paths.config })
   bindUnrealEditorSettings({ window, origin, config: paths.config })
+  bindWindowsUpdates({ window, origin, stopServer, automatic: showWindow })
   ipcMain.handle('asset-viewer:choose-folder', async (event, language) => {
     if (event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame ||
         !event.senderFrame?.url.startsWith(origin + '/')) return null

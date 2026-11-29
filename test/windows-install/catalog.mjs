@@ -29,6 +29,9 @@ if (phase === 'first') {
 
 await withInstalledViewer(executable, root, profile, async page => {
   const { request, evaluate } = page
+  const updates = await evaluate("window.assetViewerDesktop?.updates('status')")
+  assert.deepEqual(updates, { enabled: true, version: await readFile(new URL('../../package.json', import.meta.url), 'utf8')
+    .then(text => JSON.parse(text).version) })
   let expected
   if (phase === 'first') {
     assert.deepEqual((await request('/api/index/libraries')).libraries, [], 'A fresh desktop profile is required.')

@@ -1,4 +1,13 @@
-# Asset Viewer 0.1.1 Beta
+# Asset Viewer 0.1.2 Beta
+
+- Windows copies installed with Setup can check GitHub Releases at startup or from **Settings → Updates**. The app asks before downloading and before restarting to install.
+- The updater reuses matching installer blocks when the previous Setup is cached. It downloads the full Setup if differential download is unavailable and verifies the resulting installer against the release SHA-512.
+- Local folders now play 47 recovered PSA clips across the four StylizedElementals, restore their linked textures, and show authored foliage colors on both legacy SM_Tree_2 variants with alpha cutouts intact.
+- Static UE Viewer meshes with placeholder materials now identify the exported geometry and missing clips.
+
+Install this Beta once using its new Setup to enable future update offers. The installer reuses your catalog profile. [Русская инструкция](https://github.com/iia3uk/AI-Native-Game-Asset-Management-System/blob/main/README.ru.md) · [Previous 0.1.0 release](https://github.com/iia3uk/AI-Native-Game-Asset-Management-System/releases/tag/v0.1.0)
+
+## Changes prepared in 0.1.1
 
 - Legacy UE Viewer skeletal meshes now play compatible PSA sidecars directly in Local folders. The four StylizedElementals expose 47 verified clips.
 - Shadow Elemental retains its base color on the head and arms. Linked UE Viewer materials can show their normal and emissive maps.

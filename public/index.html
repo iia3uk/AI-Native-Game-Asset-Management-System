@@ -955,6 +955,7 @@
       <button class="control" type="button" data-pane="providers" data-label="providers" aria-controls="system-providers" aria-pressed="true">AI-провайдеры</button>
       <button class="control" type="button" data-pane="diagnostics" data-label="diagnostics" aria-controls="system-diagnostics" aria-pressed="false">Диагностика</button>
       <button class="control" type="button" data-pane="engines" data-label="engines" aria-controls="system-engines" aria-pressed="false">Инструменты движков</button>
+      <button class="control" type="button" data-pane="updates" data-label="updates" aria-controls="system-updates" aria-pressed="false" hidden>Обновления</button>
       <div class="system-language">
         <label for="system-language" data-label="language">Язык</label>
         <select id="system-language"><option value="ru">Русский</option><option value="en">English</option></select>
@@ -990,6 +991,11 @@
       </div>
       <p class="notice" role="status"></p>
     </form>
+    <section id="system-updates" hidden>
+      <p class="notice" data-version></p>
+      <button class="control" type="button" data-label="updateCheck" disabled>Проверить обновления</button>
+      <p class="notice" role="status"></p>
+    </section>
     <section id="system-diagnostics" hidden>
       <div class="index-toolbar">
         <button class="control" type="button" data-label="refresh">Обновить</button>

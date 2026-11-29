@@ -42,6 +42,8 @@ jobs:
           path: |
             release/*.exe
             release/SHA256SUMS.txt
+            release/*-Setup.exe.blockmap
+            release/latest.yml
           if-no-files-found: error
 
   install:
@@ -67,11 +69,15 @@ jobs:
         shell: bash
         run: |
           sha256sum -c SHA256SUMS.txt
-          for artifact in ./*.exe; do
-            mv -- "$artifact" "${artifact// /-}"
+          for artifact in ./*.exe ./*-Setup.exe.blockmap; do
+            renamed="${artifact// /-}"
+            if [[ "$artifact" != "$renamed" ]]; then
+              mv -- "$artifact" "$renamed"
+            fi
           done
           sha256sum -- *.exe > SHA256SUMS.txt
+          node ../scripts/verify-update-release.mjs .
       - name: Create draft release for owner review
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --notes-file docs/RELEASE_NOTES.md release/*.exe release/SHA256SUMS.txt
+        run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --notes-file docs/RELEASE_NOTES.md release/*.exe release/SHA256SUMS.txt release/latest.yml release/*-Setup.exe.blockmap

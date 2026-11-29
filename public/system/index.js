@@ -4,6 +4,7 @@ import { mountDefoldBuilders } from './defold-builders.js'
 import { mountDiagnostics } from './diagnostics.js'
 import { mountProviderSettings } from './providers.js'
 import { mountUnrealEditor } from './unreal-editor.js'
+import { mountUpdates } from './updates.js'
 import { strings } from './strings.js'
 
 export function mountSystemSettings({ json, post }) {
@@ -16,7 +17,9 @@ export function mountSystemSettings({ json, post }) {
   const diagnostics = mountDiagnostics($('diagnostics'), { json, post, text, language })
   const defoldBuilders = mountDefoldBuilders($('defold-builders'), text)
   const unrealEditor = mountUnrealEditor($('unreal-editor'), text, () => void loadEngines())
+  const updates = mountUpdates($('updates'), text)
   const buttons = [...dialog.querySelectorAll('[data-pane]')]
+  dialog.querySelector('[data-pane="updates"]').hidden = !window.assetViewerDesktop?.updates
   const reloadEngines = $('refresh-engines')
   const defoldExtension = $('defold-extension')
   const extensionStatus = $('defold-extension-status')
@@ -44,7 +47,7 @@ export function mountSystemSettings({ json, post }) {
       reloadEngines.disabled = false
     }
   }
-  const views = { providers, diagnostics, engines: { load: loadEngines, translate: renderEngines } }
+  const views = { providers, diagnostics, updates, engines: { load: loadEngines, translate: renderEngines } }
 
   function translate() {
     dialog.lang = language()

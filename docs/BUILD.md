@@ -16,7 +16,9 @@ The Windows build validates that the package includes the thumbnail worker, Thre
 
 The default installer targets the current user. A desktop shortcut is created, and uninstall preserves application data. The installer and portable app share the same platform-specific data paths. There is no separate portable database beside the executable. Unsigned binaries may trigger Windows SmartScreen. For owner-controlled builds, Electron Builder accepts `CSC_LINK` and `CSC_KEY_PASSWORD`.
 
-Pushing an intentional version tag matching `package.json` runs checks and builds the Windows artifacts. A fresh Windows runner downloads those artifacts and tests the Setup lifecycle. A successful lifecycle test is required before the workflow prepares a draft GitHub Release with [release notes](RELEASE_NOTES.md). The owner reviews the artifact hashes and publishes the draft. Updating installed apps is manual.
+Pushing an intentional version tag matching `package.json` runs checks and builds the Windows artifacts. A fresh Windows runner tests the Setup lifecycle before the workflow prepares a draft GitHub Release. The draft attaches the executables, SHA-256 checksums, `latest.yml` and the versioned Setup block map. Keep these generated files together when publishing. Retain previous block maps for differential downloads. [Release notes](RELEASE_NOTES.md)
+
+Starting in 0.1.2, a per-user Setup installation checks GitHub Releases and offers to download a newer version. The updater requests missing blocks when it can use the cached earlier Setup. It falls back to the full installer and checks the resulting SHA-512 before installation. Portable copies can be replaced manually.
 
 ## Verify the Windows installation
 
