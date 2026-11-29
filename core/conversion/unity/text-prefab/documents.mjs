@@ -2,7 +2,7 @@ import { fileInfo } from '../../../files/asset-files.mjs'
 import { readVerifiedFile } from '../../../files/read-verified.mjs'
 import { unityReference, unityField, unityVector } from '../../../materials/unity/yaml.mjs'
 
-export const prefabVersion = 3
+export const prefabVersion = 4
 export const prefabMethod = 'unity-text-prefab'
 export const textLimit = 2 * 1024 ** 2
 
@@ -19,14 +19,15 @@ export const localId = value => {
 
 export const vector3 = (body, key) => unityVector(unityField(body, key) ?? '', ['x', 'y', 'z'])
 
-export function objectDocuments(text) {
+export function objectDocuments(text, { allowStripped = false } = {}) {
   const boundaries = [...text.matchAll(/^--- !u!(\d{1,4}) &(-?\d{1,20})([ \t][^\r\n]*)?\r?\n/gm)]
   requirePrefab(/^%YAML[ \t]/.test(text) && boundaries.length > 0 && boundaries.length <= 2048, 'unity-prefab-text-layout')
   const ids = new Map()
   for (const [index, header] of boundaries.entries()) {
     const [, type, id, suffix] = header
-    requirePrefab(id !== '0' && !suffix?.trim() && !ids.has(id), 'unity-prefab-text-layout')
-    ids.set(id, { type, body: text.slice(header.index + header[0].length, boundaries[index + 1]?.index) })
+    const stripped = suffix?.trim() === 'stripped'
+    requirePrefab(id !== '0' && (!suffix?.trim() || (allowStripped && stripped)) && !ids.has(id), 'unity-prefab-text-layout')
+    ids.set(id, { type, body: text.slice(header.index + header[0].length, boundaries[index + 1]?.index), stripped })
   }
   return ids
 }

@@ -103,6 +103,18 @@ export const commonIssues = {
     'В Prefab есть компоненты, которые требуют обработки в Unity',
     'The Prefab contains components that require Unity processing',
   ],
+  'unity-prefab-instance-layout': [
+    'Структура вложенного Prefab требует обработки в Unity',
+    'The nested Prefab layout requires Unity processing',
+  ],
+  'unity-prefab-instance-reference': [
+    'Не удалось подтвердить ссылку на экземпляр Prefab или его объект',
+    'An instance or its object reference could not be verified',
+  ],
+  'unity-prefab-instance-override': [
+    'Переопределение экземпляра Prefab требует обработки в Unity',
+    'A Prefab instance override requires Unity processing',
+  ],
   'unity-prefab-mesh-reference': [
     'В пакете отсутствует подходящий текстовый Mesh с указанным GUID и ID',
     'The package lacks a supported text Mesh with the referenced GUID and file ID',

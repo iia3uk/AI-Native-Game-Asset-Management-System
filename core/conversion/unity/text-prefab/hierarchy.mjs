@@ -1,5 +1,5 @@
 import { unityCollection, unityField, unityReference, unityVector, unquote } from '../../../materials/unity/yaml.mjs'
-import { localId, objectDocuments, requirePrefab, vector3 } from './documents.mjs'
+import { localId, requirePrefab, vector3 } from './documents.mjs'
 
 const hierarchy = 'unity-prefab-text-layout'
 const unsupported = 'unity-prefab-components-unsupported'
@@ -15,8 +15,7 @@ function list(body, key, label = '') {
   return refs
 }
 
-export function readStaticPrefab(text) {
-  const documents = objectDocuments(text)
+export function readStaticPrefab(documents) {
   const gameObjects = new Map()
   const transforms = new Map()
   for (const [id, { type, body }] of documents) {

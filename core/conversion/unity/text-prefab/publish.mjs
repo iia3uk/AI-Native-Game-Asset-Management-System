@@ -4,11 +4,12 @@ import { encodeGlb } from '../../glb.mjs'
 import { modelArtifact } from '../../artifacts.mjs'
 import { restoreAuthoredUnityMaterials } from '../materials/authored/publish.mjs'
 import { savePrefabCollision } from '../prefab-collision.mjs'
-import { PrefabInputError, prefabMethod, prefabVersion, requirePrefab, verifiedUnityText } from './documents.mjs'
+import { PrefabInputError, prefabMethod, prefabVersion, requirePrefab } from './documents.mjs'
 import { readStaticPrefab } from './hierarchy.mjs'
 import { staticPrefabCollision } from './collision.mjs'
 import { readReferencedTextMesh } from './mesh-source.mjs'
 import { materialIssue, textPrefabMaterials } from './materials.mjs'
+import { expandPrefab } from './instances/expand.mjs'
 
 async function buildGlb(hierarchy, sources, root, signal) {
   const asset = { version: '2.0', generator: 'Asset Viewer Unity text Prefab' }
@@ -57,9 +58,8 @@ export async function publishTextPrefab(entry, { store, scratch, signal, deadlin
   const details = { format: 'glb', role: 'prefab', method: prefabMethod, unityGUID: entry.id, converterVersion: prefabVersion }
   let directory
   try {
-    const text = await verifiedUnityText(store.root, entry, signal)
-    requirePrefab(text, 'unity-prefab-text-layout')
-    const hierarchy = readStaticPrefab(text)
+    const documents = await expandPrefab(store.root, entry, sources.byGuid, signal)
+    const hierarchy = readStaticPrefab(documents)
     const { bytes, recipe } = await buildGlb(hierarchy, sources, store.root, signal)
     directory = await mkdtemp(join(scratch, 'text-prefab-'))
     const path = join(directory, 'asset.glb')
