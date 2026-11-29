@@ -1,11 +1,4 @@
-const reasonText = {
-  disabled: 'Подключите провайдера embeddings в настройках приложения.',
-  invalid: 'Проверьте настройки провайдера embeddings.',
-  empty: 'Сначала проиндексируйте ассеты для поиска.',
-  filtered: 'В текущих фильтрах нет ассетов с embeddings.',
-  dimensions: 'Модель изменила размерность. Обновите ревизию провайдера и повторите индексацию.',
-  'provider-error': 'Провайдер embeddings недоступен.',
-}
+import { semanticLabels } from './semantic-labels.js'
 
 export function mountSemanticSearch({ panel, button, status, json, post, library, selected }) {
   let info
@@ -13,24 +6,32 @@ export function mountSemanticSearch({ panel, button, status, json, post, library
   let stopped = false
   let generation = 0
   let busy = false
+  let text = semanticLabels.ru
+  let renderMessage = () => ''
+  let number = new Intl.NumberFormat('ru')
 
-  function paint(message) {
+  function paint(message = () => '') {
+    renderMessage = message
+    render()
+  }
+
+  function render() {
     const provider = info?.provider
     const coverage = info?.coverage
     const description = provider?.state === 'ready' ? provider.model + ' · ' + provider.host
-      : reasonText[provider?.state] || 'Проверяем провайдера…'
+      : text.reasons[provider?.state] || text.checking
     panel.hidden = !selected()
-    button.textContent = building ? 'Остановить после текущей пачки' : 'Индексировать для поиска'
+    button.textContent = building ? text.stop : text.index
     button.disabled = building ? stopped : busy || !coverage || coverage.total === coverage.indexed
     status.textContent = [
       description,
-      coverage ? 'В индексе ' + coverage.indexed + ' из ' + coverage.total :
-        provider?.state === 'ready' && 'Выберите библиотеку.',
-      message,
+      coverage ? text.coverage(number.format(coverage.indexed), number.format(coverage.total)) :
+        provider?.state === 'ready' && text.pickLibrary,
+      renderMessage(),
     ].filter(Boolean).join(' · ')
   }
 
-  async function refresh(message) {
+  async function refresh() {
     const revision = ++generation
     info = null
     paint()
@@ -39,29 +40,28 @@ export function mountSemanticSearch({ panel, button, status, json, post, library
       const next = await json('/api/index/semantic?' + new URLSearchParams({ library: library() }))
       if (revision !== generation) return
       info = next
-      paint(message)
+      paint(() => text.searchPrompt)
     } catch (error) {
-      if (revision === generation) paint(error.message)
+      if (revision === generation) paint(() => error.message)
     }
   }
 
   function consent(provider, content) {
-    return !provider.remote || window.confirm('Отправить ' + content + ' провайдеру ' + provider.host +
-      ' для модели «' + provider.model + '»?')
+    return !provider.remote || window.confirm(text.confirm(content, provider.host, provider.model))
   }
 
   button.addEventListener('click', async () => {
     if (building) {
       stopped = true
-      paint()
+      paint(() => text.stopping)
       return
     }
-    if (!info?.coverage || !consent(info.provider, 'имена файлов, сгенерированные описания и теги библиотеки')) return
+    if (!info?.coverage || !consent(info.provider, text.data)) return
     const id = library()
     let current = info
     building = true
     stopped = false
-    paint('Индексация…')
+    paint(() => text.indexing)
     try {
       let remaining = current.coverage.total - current.coverage.indexed
       while (!stopped && remaining > 0 && current.coverage.indexed < current.coverage.total) {
@@ -71,45 +71,49 @@ export function mountSemanticSearch({ panel, button, status, json, post, library
         }))
         if (selected() && id === library()) {
           info = current
-          paint(stopped ? 'Остановка…' : 'Индексация…')
+          paint(() => stopped ? text.stopping : text.indexing)
         }
         if (!current.written) break
         remaining -= current.written
       }
     } catch (error) {
-      if (selected() && id === library()) paint(error.message)
+      if (selected() && id === library()) paint(() => error.message)
       return
     } finally {
       building = false
-      button.textContent = 'Индексировать для поиска'
+      button.textContent = text.index
       button.disabled = busy || !info?.coverage || info.coverage.total === info.coverage.indexed
     }
-    if (selected() && id === library()) paint(stopped ? 'Индексация остановлена.' :
-      current.coverage.indexed < current.coverage.total ? 'Доступна следующая пачка.' : 'Индексация завершена.')
+    if (selected() && id === library()) {
+      const outcome = stopped ? 'stopped' : current.coverage.indexed < current.coverage.total ? 'next' : 'done'
+      paint(() => text[outcome])
+    }
   })
 
   return {
     refresh,
+    translate(locale) {
+      text = semanticLabels[locale]
+      number = new Intl.NumberFormat(locale)
+      render()
+    },
     stop() { stopped = true },
     busy(value) {
       busy = value
       if (!building) button.disabled = busy || !info?.coverage || info.coverage.total === info.coverage.indexed
     },
     async search(input) {
-      if (building) throw new Error('Остановите индексацию или дождитесь её завершения.')
-      if (!input.libraryId) throw new Error('Выберите библиотеку для поиска с embeddings.')
-      if (!input.q.trim()) throw new Error('Введите запрос для поиска.')
+      if (building) throw new Error(text.building)
+      if (!input.libraryId) throw new Error(text.needLibrary)
+      if (!input.q.trim()) throw new Error(text.needQuery)
       const { provider, coverage, confirmation } = await json('/api/index/semantic?' + new URLSearchParams({ library: input.libraryId }))
       const allowRemote = Boolean(provider.remote && coverage?.indexed)
-      if (allowRemote && !consent(provider, 'текст запроса')) return null
+      if (allowRemote && !consent(provider, text.query)) return null
       const page = await json('/api/index/semantic/search', post({ ...input, allowRemote, confirmation }))
       info = { provider: page.semantic.provider, coverage: page.semantic.coverage, batchSize: page.semantic.batchSize }
       const { used, reason, incompatible, truncated } = page.semantic
-      paint(used ? [
-        'Ранжирование по embeddings и тексту.',
-        incompatible && reasonText.dimensions,
-        truncated && 'Достигнут лимит сравнения для этого запроса.',
-      ].filter(Boolean).join(' ') : (reasonText[reason] ?? '') + ' Показаны результаты локального поиска.')
+      paint(() => (used ? [text.ranked, incompatible && text.reasons.dimensions, truncated && text.compareLimit] :
+        [text.reasons[reason], text.fallback]).filter(Boolean).join(' '))
       return page
     },
   }

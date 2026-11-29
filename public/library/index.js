@@ -1,4 +1,4 @@
-import { mountQualityProfile } from './quality-profile.js'
+import { mountQualityProfile } from './inspector/quality-profile.js'
 import { mountIndexThumbnail } from './index-thumbnail.js'
 import { mountPackageImporter } from '../package-importer/index.js'
 import { mountPackageWatch } from './package-watch.js'
@@ -10,84 +10,12 @@ import { mountPreviewIntelligence } from './preview-intelligence.js'
 import { mountDuplicateGroups } from './duplicate-groups.js'
 import { mountAutomation } from './automation.js'
 import { mountAssetBatch } from './batch/index.js'
+import { bindWorkspaceLanguage } from '../shared/workspace-language.js'
+import { indexLabels, translateIndex } from './labels.js'
+import { libraryError } from './errors.js'
+import { addTerms, mountTechnicalAnalysis } from './inspector/analysis.js'
 
 const $ = id => document.getElementById('index-' + id)
-const number = new Intl.NumberFormat('ru')
-const decimal = new Intl.NumberFormat('ru', { maximumFractionDigits: 4 })
-
-const analysisStatus = {
-  analyzed: 'Анализ выполнен.',
-  partial: 'Часть данных недоступна.',
-  invalid: 'Ошибка в структуре файла или неподдерживаемая версия формата.',
-  limited: 'Часть файла недоступна для анализа.',
-  pending: 'Данные появятся после следующего сканирования.',
-  unsupported: 'Технический анализ для этого формата пока недоступен.',
-}
-const analysisIssue = {
-  'incomplete-geometry': 'Не удалось определить часть геометрии.',
-  'invalid-material-reference': 'В модели есть ссылка на отсутствующий материал.',
-  'invalid-material-library': 'У файла материалов повреждена структура.',
-  'invalid-skin-reference': 'В скелете есть ссылка на отсутствующий узел.',
-  'invalid-geometry-reference': 'В модели есть некорректные координаты или индексы вершин.',
-  'invalid-uv-reference': 'В модели есть некорректные ссылки на UV-координаты.',
-  'unsupported-obj-surfaces': 'Файл содержит кривые или поверхности, для которых число граней неизвестно.',
-  'unreadable-texture-reference': 'Не удалось разобрать часть ссылок на текстуры.',
-  'analysis-size-limit': 'Файл превысил ограничение размера для технического анализа.',
-  'image-dimensions-unknown': 'В доступной части заголовка размер изображения не найден.',
-}
-const dependencyStatus = {
-  available: 'в индексе', unavailable: 'отсутствует в индексе', unindexed: 'формат вне индекса',
-  embedded: 'встроен', outside: 'вне библиотеки', external: 'внешний адрес', unresolved: 'не удалось разрешить',
-}
-const dependencyRole = { image: 'Изображение', buffer: 'Буфер', 'material-library': 'Библиотека материалов' }
-
-function addTerms(list, terms) {
-  for (const [label, value] of terms) {
-    const term = document.createElement('dt')
-    const description = document.createElement('dd')
-    term.textContent = label
-    description.textContent = value
-    list.append(term, description)
-  }
-}
-
-function renderAnalysis(analysis, { keepOpen = false } = {}) {
-  const panel = $('analysis')
-  const metrics = $('metrics')
-  const dependencies = $('dependencies')
-  metrics.replaceChildren()
-  dependencies.replaceChildren()
-  if (!keepOpen) panel.open = false
-  if (!analysis) return
-  const { status, issues, metrics: values, dependenciesTruncated } = analysis
-  $('analysis-status').textContent = [analysisStatus[status], ...issues.map(issue => analysisIssue[issue]).filter(Boolean),
-    dependenciesTruncated ? 'Показана часть зависимостей.' : ''].filter(Boolean).join(' ')
-  const labels = {
-    vertices: 'Вершины', triangles: 'Треугольники', meshes: 'Меши', materials: 'Материалы', textures: 'Текстуры',
-    hasUV: 'UV', skins: 'Скелеты', bones: 'Кости', animations: 'Клипы', lod: 'Признаки LOD',
-    collisionNamed: 'Признаки коллизий по именам',
-  }
-  const valueText = value => value === null ? 'Неизвестно' : typeof value === 'boolean' ?
-    value ? 'Обнаружены' : 'Не обнаружены' : number.format(value)
-  addTerms(metrics, Object.entries(labels).filter(([key]) => key in values)
-    .map(([key, label]) => [label, valueText(values[key])]))
-  if (values.width && values.height) addTerms(metrics, [['Размер изображения', values.width + ' × ' + values.height + ' px']])
-  if ('bounds' in values) {
-    const axis = value => value.map(component => decimal.format(component)).join(' × ')
-    const box = values.bounds
-    const label = box?.kind === 'scene-aabb' ? 'Охватывающие габариты сцены' : 'Габариты'
-    addTerms(metrics, [[label, box ? axis(box.size) : 'Неизвестно']])
-    if (box) addTerms(metrics, [['Границы XYZ', '[' + axis(box.min) + '] … [' + axis(box.max) + ']']])
-  }
-  for (const { role, status, path, via, dimensions } of analysis.dependencies) {
-    const item = document.createElement('li')
-    const source = path ? ' — ' + path : ''
-    const viaText = via ? ' через ' + via : ''
-    const size = dimensions ? ' · ' + dimensions.width + ' × ' + dimensions.height + ' px' : ''
-    item.textContent = dependencyRole[role] + source + viaText + ' · ' + dependencyStatus[status] + size
-    dependencies.append(item)
-  }
-}
 
 export function mountIndex({ json, post, openPreview, currentFolder, openDefold }) {
   const dialog = $('dialog')
@@ -97,6 +25,14 @@ export function mountIndex({ json, post, openPreview, currentFolder, openDefold 
   const query = $('search')
   const searchMode = $('search-mode')
   const selection = $('library')
+  const queryLabel = dialog.querySelector('label[for="index-search"]')
+  let locale = 'ru'
+  let text = indexLabels[locale]
+  const errorText = error => libraryError(error, locale)
+  let number = new Intl.NumberFormat(locale)
+  let notice = () => ''
+  let resultLabels = []
+  const analysisPanel = mountTechnicalAnalysis($('analysis'))
   const semanticSelected = () => searchMode.value === 'semantic'
   const semantic = mountSemanticSearch({ panel: $('semantic'), button: $('semantic-build'), status: $('semantic-status'),
     json, post, library: () => selection.value, selected: semanticSelected })
@@ -107,7 +43,7 @@ export function mountIndex({ json, post, openPreview, currentFolder, openDefold 
   let busy = false
   let job
   let pollTimer
-  const batch = mountAssetBatch($('batch'), $('selection'), { json, post, run, refresh: refreshAfterBatch })
+  const batch = mountAssetBatch($('batch'), $('selection'), { json, post, run, errorText, locale: () => locale, refresh: refreshAfterBatch })
   const quality = mountQualityProfile({ json, post, run, currentAsset: () => asset?.id })
   const similar = mountAssetSimilarity($('similar'), { json, openAsset: selectIndexed, library: () => selection.value })
   const vision = mountPreviewIntelligence($('vision'), { json, post, onQueued: () => thumbnail.refresh() })
@@ -134,14 +70,14 @@ export function mountIndex({ json, post, openPreview, currentFolder, openDefold 
   const selectedLibrary = () => libraries.find(library => library.id === selection.value)
   const watching = () => Boolean(selectedLibrary()?.watching)
   const observing = () => watching() || Boolean(selectedLibrary()?.packageWatchFormats.length) || selectedLibrary()?.automationWatching
-  const packageWatch = mountPackageWatch($('package-autoimport'), (format, label) => void run(async () => {
+  const packageWatch = mountPackageWatch($('package-autoimport'), format => void run(async () => {
     const id = selection.value
     const enabled = !selectedLibrary()?.packageWatchFormats.includes(format)
     const { library } = await json('/api/index/libraries/' + id + '/package-watch', post({ enabled, format }))
     await refreshLibraries(id)
     await refreshJob()
     const active = library.packageWatchFormats.includes(format)
-    status.textContent = 'Автоимпорт ' + label + (active ? ' включён. Задания появятся в разделе импорта.' : ' выключен.')
+    announce(() => text[active ? 'autoImportOn' : 'autoImportOff'](packageWatch.label(format)))
     if (active) document.getElementById('package-importer').open = true
     void packages.refresh()
   }))
@@ -156,7 +92,7 @@ export function mountIndex({ json, post, openPreview, currentFolder, openDefold 
     selection.disabled = $('kind').disabled = searchMode.disabled = busy
     for (const id of ['rescan', 'watch', 'disconnect']) $(id).disabled = busy || !selection.value
     $('watch').setAttribute('aria-pressed', String(watching()))
-    packageWatch.update(selectedLibrary(), busy)
+    packageWatch.update(selectedLibrary(), busy, text.autoImport)
     $('rescan').disabled ||= activeJob()
     $('cancel-scan').disabled = busy || Boolean(job?.cancelRequested)
     $('retry-scan').disabled = busy
@@ -171,25 +107,40 @@ export function mountIndex({ json, post, openPreview, currentFolder, openDefold 
     if (busy) return
     busy = true
     buttons()
-    if (clearStatus) status.textContent = ''
+    if (clearStatus) announce(() => '')
     try {
       await action()
     } catch (error) {
-      status.textContent = error.message
+      announce(() => errorText(error))
     } finally {
       busy = false
       buttons()
     }
   }
 
-  async function refreshLibraries(preferred = selection.value) {
-    ({ libraries } = await json('/api/index/libraries'))
-    selection.replaceChildren(new Option('Все библиотеки', ''), ...libraries.map(library =>
-      new Option(library.root, library.id)))
-    if (libraries.some(library => library.id === preferred)) selection.value = preferred
+  function announce(message) {
+    notice = message
+    status.textContent = notice()
+  }
+
+  function paintCount() {
     const count = libraries.filter(library => !selection.value || selection.value === library.id)
       .reduce((sum, library) => sum + library.assets, 0)
-    $('count').textContent = number.format(count) + ' файлов в индексе'
+    $('count').textContent = text.filesIndexed(number.format(count), count)
+  }
+
+  function paintQuery() {
+    const smart = searchMode.value !== 'text'
+    query.placeholder = smart ? text.smartExample : ''
+    queryLabel.textContent = smart ? text.smartQuery : text.textQuery
+  }
+
+  async function refreshLibraries(preferred = selection.value) {
+    ({ libraries } = await json('/api/index/libraries'))
+    selection.replaceChildren(new Option(text.allLibraries, ''), ...libraries.map(library =>
+      new Option(library.root, library.id)))
+    if (libraries.some(library => library.id === preferred)) selection.value = preferred
+    paintCount()
     duplicates.sync()
     automation.sync()
   }
@@ -202,19 +153,27 @@ export function mountIndex({ json, post, openPreview, currentFolder, openDefold 
     similar.select(record)
     vision.select(record)
     relations.select(record)
-    renderClassification($('classification'), record?.classification)
-    if (!record) return
-    $('name').textContent = record.name
+    paintAsset()
+    if (!record) {
+      analysisPanel.show(null)
+      return
+    }
+    for (const field of ['category', 'license', 'note', 'review']) details.elements[field].value = record[field]
+    details.elements.tags.value = record.tags.join(', ')
+  }
+
+  function paintAsset() {
+    renderClassification($('classification'), asset?.classification, locale)
+    if (!asset) return
+    $('name').textContent = asset.name
     const info = $('file-info')
     info.replaceChildren()
     addTerms(info, [
-      ['Путь', record.path],
-      ['Размер', number.format(record.size) + ' Б'],
-      ['SHA-256', record.hash ?? 'Не рассчитан'],
-      ['Доступность', record.missingSince ? 'Исходный файл отсутствует' : 'В индексе'],
+      [text.filePath, asset.path],
+      [text.size, number.format(asset.size) + ' ' + text.bytes],
+      ['SHA-256', asset.hash ?? text.noHash],
+      [text.availability, asset.missingSince ? text.missing : text.indexed],
     ])
-    for (const field of ['category', 'license', 'note', 'review']) details.elements[field].value = record[field]
-    details.elements.tags.value = record.tags.join(', ')
   }
 
   async function search(from = 0, { preserveAsset = false, submitted = false } = {}) {
@@ -225,17 +184,18 @@ export function mountIndex({ json, post, openPreview, currentFolder, openDefold 
       page = await semantic.search({ q: params.q, libraryId: params.library, kind: params.kind })
       if (!page) return
     } else {
-      void semantic.refresh('Нажмите «Найти», чтобы запустить поиск с embeddings.')
+      void semantic.refresh()
       page = await json('/api/index/search?' + new URLSearchParams(params))
     }
     offset = from
     nextOffset = page.nextOffset
     if (!preserveAsset) setAsset(null)
     results.replaceChildren()
+    resultLabels = []
     if (!page.assets.length) {
       const empty = document.createElement('li')
       empty.className = 'notice'
-      empty.textContent = libraries.length ? 'Файлы по этому запросу не найдены.' : 'Подключите папку с ассетами.'
+      resultLabels.push(() => { empty.textContent = libraries.length ? text.notFound : text.noLibraries })
       results.append(empty)
     }
     batch.render(page.assets, (item, checkbox) => {
@@ -246,12 +206,16 @@ export function mountIndex({ json, post, openPreview, currentFolder, openDefold 
       button.className = 'control'
       button.dataset.id = item.id
       button.textContent = item.name
-      const type = searchMode.value !== 'text' && item.classification?.label.ru
-      path.textContent = [type, item.library + ' / ' + item.path].filter(Boolean).join(' · ')
+      const classification = searchMode.value !== 'text' && item.classification?.label
+      const location = item.library + ' / ' + item.path
+      resultLabels.push(() => {
+        path.textContent = [classification?.[locale], location].filter(Boolean).join(' · ')
+      })
       button.append(path)
       entry.append(checkbox, button)
       results.append(entry)
     })
+    for (const render of resultLabels) render()
   }
 
   async function refreshAfterBatch(ids) {
@@ -265,6 +229,7 @@ export function mountIndex({ json, post, openPreview, currentFolder, openDefold 
         return value === initial ? [] : [[field, value]]
       })
       asset = updated
+      paintAsset()
       for (const field of ['category', 'review']) details.elements[field].value = updated[field]
       details.elements.tags.value = updated.tags.join(', ')
       for (const [field, value] of drafts) details.elements[field].value = value
@@ -287,19 +252,22 @@ export function mountIndex({ json, post, openPreview, currentFolder, openDefold 
     buttons()
     const poll = activeJob() ? 500 : observing() ? 2000 : 0
     if (poll && dialog.open) pollTimer = setTimeout(() => void pollJob(), poll)
+    paintJob()
+  }
+
+  function paintJob() {
     if (!job) return
     const messages = {
-      pending: 'Сканирование в очереди.',
-      running: 'Проверено файлов: ' + number.format(job.progress),
-      cancelled: 'Сканирование отменено.',
-      interrupted: 'Сканирование прервано. Задание можно запустить повторно.',
+      pending: text.scanQueued,
+      running: text.scanRunning(number.format(job.progress)),
+      cancelled: text.scanCancelled,
+      interrupted: text.scanInterrupted,
       failed: job.error,
     }
-    const report = job.result
-    const text = job.cancelRequested && activeJob() ? 'Отменяю сканирование…' :
-      report ? 'Добавлено: ' + report.added + ' · Изменено: ' + report.changed +
-        ' · Перемещено: ' + report.moved + ' · Отсутствует: ' + report.missing : messages[job.status]
-    if (text !== output.textContent) output.textContent = text
+    const message = job.cancelRequested && activeJob() ? text.scanCancelling :
+      job.result ? text.scanReport(job.result, number.format) : messages[job.status] ?? ''
+    const output = $('job-status')
+    if (message !== output.textContent) output.textContent = message
   }
 
   async function pollJob() {
@@ -322,9 +290,10 @@ export function mountIndex({ json, post, openPreview, currentFolder, openDefold 
           await search(automatic ? offset : 0, { preserveAsset: automatic })
           if (automatic && asset) {
             const { asset: refreshed, analysis, validation } = await json(quality.assetUrl(asset.id))
-            renderClassification($('classification'), refreshed.classification)
+            asset = { ...asset, classification: refreshed.classification }
+            paintAsset()
             relations.refresh()
-            renderAnalysis(analysis, { keepOpen: true })
+            analysisPanel.show(analysis, { keepOpen: true })
             quality.show(validation)
             void thumbnail.refresh()
           }
@@ -354,6 +323,7 @@ export function mountIndex({ json, post, openPreview, currentFolder, openDefold 
       await refreshLibraries(libraryId ?? selection.value)
       if (libraryId !== undefined || section === 'search') query.value = $('kind').value = ''
       if (section === 'search') searchMode.value = 'smart'
+      paintQuery()
       await search()
       await refreshJob()
       if (!dialog.open) return
@@ -400,11 +370,8 @@ export function mountIndex({ json, post, openPreview, currentFolder, openDefold 
   })
   $('query').addEventListener('submit', event => { event.preventDefault(); void run(() => search(0, { submitted: true })) })
   searchMode.addEventListener('change', () => {
-    const smart = searchMode.value !== 'text'
     if (!semanticSelected()) semantic.stop()
-    query.placeholder = smart ? 'Например, сосны до 5000 треугольников' : ''
-    document.querySelector('label[for="index-search"]').textContent = smart
-      ? 'Опиши нужный ассет' : 'Имя, путь, формат или метаданные'
+    paintQuery()
     void run(() => search())
   })
   selection.addEventListener('change', () => {
@@ -422,7 +389,7 @@ export function mountIndex({ json, post, openPreview, currentFolder, openDefold 
       await refreshLibraries(id)
       await search(offset, { preserveAsset: true })
     }
-    status.textContent = library.watching ? 'Наблюдение за папкой включено.' : 'Наблюдение за папкой выключено.'
+    announce(() => library.watching ? text.watchOn : text.watchOff)
   }))
   $('cancel-scan').addEventListener('click', () => void run(async () => {
     const { job: current } = await json('/api/index/jobs/' + job.id + '/cancel', post({}))
@@ -446,7 +413,7 @@ export function mountIndex({ json, post, openPreview, currentFolder, openDefold 
   async function readAsset(id) {
     const { asset: record, analysis, validation } = await json(quality.assetUrl(id))
     setAsset(record)
-    renderAnalysis(analysis)
+    analysisPanel.show(analysis)
     quality.show(validation)
     await quality.load()
     details.scrollIntoView({ block: 'nearest' })
@@ -464,7 +431,7 @@ export function mountIndex({ json, post, openPreview, currentFolder, openDefold 
       const { asset: record } = await json('/api/index/assets/' + asset.id,
         post({ category, tags: tags.split(',').map(tag => tag.trim()).filter(Boolean), review, license, note }))
       setAsset(record)
-      status.textContent = 'Метаданные сохранены в индексе.'
+      announce(() => text.saved)
     })
   })
   $('preview').addEventListener('click', () => void run(async () => {
@@ -472,6 +439,30 @@ export function mountIndex({ json, post, openPreview, currentFolder, openDefold 
     dialog.close()
     await openPreview(preview)
   }))
+  bindWorkspaceLanguage($('language'), language => {
+    locale = language
+    text = indexLabels[locale]
+    number = new Intl.NumberFormat(locale)
+    dialog.lang = locale
+    translateIndex(dialog, text)
+    selection.options[0].textContent = text.allLibraries
+    paintCount()
+    paintQuery()
+    paintJob()
+    status.textContent = notice()
+    paintAsset()
+    analysisPanel.translate(locale)
+    quality.translate(locale)
+    batch.translate(text)
+    semantic.translate(locale)
+    thumbnail.translate(locale)
+    similar.translate(locale)
+    duplicates.translate(locale)
+    vision.translate(locale)
+    packageWatch.update(selectedLibrary(), busy, text.autoImport)
+    for (const render of resultLabels) render()
+  })
+
   return {
     open: openIndex,
     stageLibrary(path) {

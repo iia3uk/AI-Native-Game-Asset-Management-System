@@ -371,20 +371,24 @@
   </dialog>
   <dialog id="index-dialog" class="folder-dialog index-dialog" aria-labelledby="index-heading" data-drop-target="catalog">
     <header class="index-header">
-      <h2 id="index-heading">Индекс ассетов</h2>
-      <button id="index-close" type="button" class="control">Закрыть</button>
+      <h2 id="index-heading" data-index-label="title">Индекс ассетов</h2>
+      <div class="index-toolbar">
+        <label for="index-language" data-index-label="language">Язык</label>
+        <select id="index-language"><option value="ru">Русский</option><option value="en">English</option></select>
+        <button id="index-close" type="button" class="control" data-index-label="close">Закрыть</button>
+      </div>
     </header>
     <p class="desktop-drop-feedback" role="status" data-drop-feedback hidden></p>
     <form id="index-connect" data-drop-target="library">
-      <label for="index-root">Полный путь к новой библиотеке</label>
+      <label for="index-root" data-index-label="root">Полный путь к новой библиотеке</label>
       <div class="folder-path-row">
         <input id="index-root" required maxlength="4096" autocomplete="off" spellcheck="false">
-        <button id="index-pick" type="button" class="control" hidden>Обзор…</button>
-        <button class="control primary-control">Подключить и сканировать</button>
+        <button id="index-pick" type="button" class="control" hidden data-index-label="browse">Обзор…</button>
+        <button class="control primary-control" data-index-label="connect">Подключить и сканировать</button>
       </div>
-      <p class="notice desktop-drop-hint" data-drop-hint hidden>Перетащите папку из Проводника, чтобы заполнить путь.</p>
+      <p class="notice desktop-drop-hint" data-drop-hint hidden data-index-label="drop">Перетащите папку из Проводника, чтобы заполнить путь.</p>
     </form>
-    <details id="package-source-cleanup" class="index-analysis" data-drop-target="source" hidden>
+    <details id="package-source-cleanup" lang="ru" class="index-analysis" data-drop-target="source" hidden>
       <summary>Обработка папки UE / Unity</summary>
       <form id="package-process-folder-form">
         <p id="package-process-quick-options" class="notice" hidden>Автоматический режим · FBX и GLB</p>
@@ -408,14 +412,14 @@
       </form>
       <p id="package-process-output" class="notice" role="status"></p>
     </details>
-    <p id="package-cleanup-status" class="notice" role="status"></p>
-    <details id="package-cleanup-history" class="index-analysis" hidden>
+    <p id="package-cleanup-status" lang="ru" class="notice" role="status"></p>
+    <details id="package-cleanup-history" lang="ru" class="index-analysis" hidden>
       <summary>Журнал очистки</summary>
       <div id="package-cleanup-history-actions" class="index-toolbar"></div>
       <p id="package-cleanup-history-status" class="notice" role="status"></p>
       <ul id="package-cleanup-history-operations" class="index-results"></ul>
     </details>
-    <details id="package-importer" class="index-analysis" data-drop-target="packages">
+    <details id="package-importer" lang="ru" class="index-analysis" data-drop-target="packages">
       <summary>Импорт пакетов Unity и Unreal</summary>
       <form id="package-form">
         <label for="package-path">Полный путь к файлу или папке ресурсов</label>
@@ -478,29 +482,29 @@
     </details>
     <form id="index-query" class="index-query">
       <div>
-        <label for="index-library">Библиотека</label>
-        <select id="index-library"><option value="">Все библиотеки</option></select>
+        <label for="index-library" data-index-label="library">Библиотека</label>
+        <select id="index-library"><option value="" data-index-label="allLibraries">Все библиотеки</option></select>
       </div>
       <div>
-        <label for="index-kind">Тип</label>
+        <label for="index-kind" data-index-label="kind">Тип</label>
         <select id="index-kind">
-          <option value="">Все типы</option><option value="model">Модели</option>
-          <option value="image">Текстуры</option><option value="other">Другие файлы</option>
+          <option value="" data-index-label="allKinds">Все типы</option><option value="model" data-index-label="models">Модели</option>
+          <option value="image" data-index-label="textures">Текстуры</option><option value="other" data-index-label="other">Другие файлы</option>
         </select>
       </div>
       <div>
-        <label for="index-search-mode">Режим поиска</label>
+        <label for="index-search-mode" data-index-label="searchMode">Режим поиска</label>
         <select id="index-search-mode">
-          <option value="text">По тексту</option>
-          <option value="smart">По смыслу</option>
-          <option value="semantic">С embeddings</option>
+          <option value="text" data-index-label="textSearch">По тексту</option>
+          <option value="smart" data-index-label="smartSearch">По смыслу</option>
+          <option value="semantic" data-index-label="semanticSearch">С embeddings</option>
         </select>
       </div>
       <div class="index-query-text">
-        <label for="index-search">Имя, путь, формат или метаданные</label>
+        <label for="index-search" data-index-label="textQuery">Имя, путь, формат или метаданные</label>
         <div class="folder-path-row">
           <input id="index-search" type="search" maxlength="200" autocomplete="off">
-          <button class="control">Найти</button>
+          <button class="control" data-index-label="find">Найти</button>
         </div>
       </div>
     </form>
@@ -509,38 +513,34 @@
       <p id="index-semantic-status" class="notice" role="status"></p>
     </div>
     <div class="index-toolbar">
-      <button id="index-rescan" type="button" class="control" disabled>Пересканировать</button>
-      <button id="index-watch" type="button" class="control" aria-pressed="false" title="Автоматически обновлять индекс при изменениях в этой папке" disabled>Следить за папкой</button>
-      <button id="index-cancel-scan" type="button" class="control" hidden>Отменить сканирование</button>
-      <button id="index-retry-scan" type="button" class="control" hidden>Повторить задание</button>
-      <button id="index-disconnect" type="button" class="control" disabled>Отключить</button>
+      <button id="index-rescan" type="button" class="control" disabled data-index-label="scan">Пересканировать</button>
+      <button id="index-watch" type="button" class="control" aria-pressed="false" title="Автоматически обновлять индекс при изменениях в этой папке" data-index-tip="watchTip" disabled data-index-label="watch">Следить за папкой</button>
+      <button id="index-cancel-scan" type="button" class="control" hidden data-index-label="cancelScan">Отменить сканирование</button>
+      <button id="index-retry-scan" type="button" class="control" hidden data-index-label="retryScan">Повторить задание</button>
+      <button id="index-disconnect" type="button" class="control" disabled data-index-label="disconnect">Отключить</button>
       <p id="index-count" class="notice"></p>
     </div>
     <p id="index-status" class="notice" role="status"></p>
     <p id="index-job-status" class="notice" role="status" hidden></p>
     <details id="index-package-autoimport" class="index-analysis">
-      <summary>Автоимпорт пакетов</summary>
-      <div class="index-toolbar" role="group" aria-label="Форматы автоимпорта для выбранной библиотеки">
+      <summary data-index-label="autoImport">Автоимпорт пакетов</summary>
+      <div class="index-toolbar" role="group" aria-label="Форматы автоимпорта для выбранной библиотеки" data-index-aria="autoImportFormats">
         <button id="index-package-watch" type="button" class="control" data-format="unitypackage" aria-pressed="false" disabled>.unitypackage</button>
-        <button id="index-bundle-watch" type="button" class="control" data-format="unityfs" aria-pressed="false" title="Файлы .bundle и .unity3d" disabled>UnityFS</button>
-        <button id="index-serialized-watch" type="button" class="control" data-format="unity-serialized" aria-pressed="false" title="Бинарные .asset, .assets и .sharedAssets с соседними файлами данных" disabled>Бинарные Unity</button>
-        <button id="index-pak-watch" type="button" class="control" data-format="unreal-pak" aria-pressed="false" title="Файлы .pak" disabled>Unreal Pak</button>
-        <button id="index-iostore-watch" type="button" class="control" data-format="unreal-iostore" aria-pressed="false" title="Файл .utoc и его части .ucas" disabled>Unreal IoStore</button>
+        <button id="index-bundle-watch" type="button" class="control" data-format="unityfs" aria-pressed="false" title="Файлы .bundle и .unity3d" data-index-tip="bundleTip" disabled>UnityFS</button>
+        <button id="index-serialized-watch" type="button" class="control" data-format="unity-serialized" aria-pressed="false" title="Бинарные .asset, .assets и .sharedAssets с соседними файлами данных" data-index-tip="binaryTip" disabled data-index-label="unityBinary">Бинарные Unity</button>
+        <button id="index-pak-watch" type="button" class="control" data-format="unreal-pak" aria-pressed="false" title="Файлы .pak" data-index-tip="pakTip" disabled>Unreal Pak</button>
+        <button id="index-iostore-watch" type="button" class="control" data-format="unreal-iostore" aria-pressed="false" title="Файл .utoc и его части .ucas" data-index-tip="ioTip" disabled>Unreal IoStore</button>
       </div>
     </details>
     <details id="index-thumbnail-cache" class="index-analysis">
-      <summary>Кэш миниатюр</summary>
+      <summary data-index-label="thumbnailCache">Кэш миниатюр</summary>
       <div class="index-toolbar">
         <p id="index-thumbnail-cache-usage" class="notice" role="status"></p>
-        <button id="index-thumbnail-cache-clear" type="button" class="control">Очистить кэш миниатюр</button>
+        <button id="index-thumbnail-cache-clear" type="button" class="control" data-index-label="clearThumbnails">Очистить кэш миниатюр</button>
       </div>
     </details>
     <details id="index-automation" class="index-analysis index-automation">
       <summary data-label="title">Автоматизация</summary>
-      <div class="index-toolbar">
-        <label for="index-automation-language" data-label="language">Язык</label>
-        <select id="index-automation-language"><option value="ru">Русский</option><option value="en">English</option></select>
-      </div>
       <p data-status class="notice" role="status"></p>
       <form data-rule hidden>
         <fieldset>
@@ -650,65 +650,65 @@
       </section>
     </details>
     <details id="index-duplicates" class="index-analysis">
-      <summary>Дубликаты</summary>
+      <summary data-index-label="duplicates">Дубликаты</summary>
       <div class="index-toolbar">
-        <select id="index-duplicates-mode" aria-label="Тип дубликатов">
-          <option value="bytes">Побайтовые копии</option>
-          <option value="geometry">Совпадающая геометрия</option>
-          <option value="visual">Одинаковая миниатюра</option>
+        <select id="index-duplicates-mode" aria-label="Тип дубликатов" data-index-aria="duplicateType">
+          <option value="bytes" data-index-label="duplicateBytes">Побайтовые копии</option>
+          <option value="geometry" data-index-label="duplicateGeometry">Совпадающая геометрия</option>
+          <option value="visual" data-index-label="duplicateVisual">Одинаковая миниатюра</option>
         </select>
-        <button id="index-duplicates-build" type="button" class="control" hidden disabled>Подготовить библиотеку</button>
-        <button id="index-duplicates-refresh" type="button" class="control">Обновить</button>
+        <button id="index-duplicates-build" type="button" class="control" hidden disabled data-index-label="prepareLibrary">Подготовить библиотеку</button>
+        <button id="index-duplicates-refresh" type="button" class="control" data-index-label="refresh">Обновить</button>
       </div>
       <p id="index-duplicates-status" class="notice" role="status"></p>
-      <ul id="index-duplicates-groups" class="index-results" aria-label="Группы дубликатов"></ul>
-      <nav class="index-toolbar" aria-label="Страницы групп дубликатов">
-        <button id="index-duplicates-prev" type="button" class="control" hidden>Назад</button>
-        <button id="index-duplicates-next" type="button" class="control" hidden>Дальше</button>
+      <ul id="index-duplicates-groups" class="index-results" aria-label="Группы дубликатов" data-index-aria="duplicateGroups"></ul>
+      <nav class="index-toolbar" aria-label="Страницы групп дубликатов" data-index-aria="duplicatePages">
+        <button id="index-duplicates-prev" data-index-label="prev" type="button" class="control" hidden>Назад</button>
+        <button id="index-duplicates-next" data-index-label="next" type="button" class="control" hidden>Дальше</button>
       </nav>
     </details>
     <div id="index-selection" class="index-toolbar">
-      <button type="button" class="control" data-page disabled>Выбрать страницу</button>
+      <button type="button" class="control" data-page disabled data-index-label="selectPage">Выбрать страницу</button>
       <span class="notice" data-count role="status"></span>
-      <button type="button" class="control" data-clear hidden>Снять выделение</button>
+      <button type="button" class="control" data-clear hidden data-index-label="clearSelection">Снять выделение</button>
     </div>
-    <ul id="index-results" class="index-results" aria-label="Результаты поиска"></ul>
-    <nav class="index-toolbar" aria-label="Страницы результатов">
-      <button id="index-prev" type="button" class="control" disabled>Назад</button>
-      <button id="index-next" type="button" class="control" disabled>Дальше</button>
+    <ul id="index-results" class="index-results" aria-label="Результаты поиска" data-index-aria="resultList"></ul>
+    <nav class="index-toolbar" aria-label="Страницы результатов" data-index-aria="resultPages">
+      <button id="index-prev" type="button" class="control" disabled data-index-label="prev">Назад</button>
+      <button id="index-next" type="button" class="control" disabled data-index-label="next">Дальше</button>
     </nav>
     <details id="index-batch" class="index-batch" hidden>
-      <summary>Действия с выбранными файлами</summary>
-      <ul class="batch-chosen" aria-label="Выбранные файлы"></ul>
+      <summary data-index-label="batchActions">Действия с выбранными файлами</summary>
+      <ul class="batch-chosen" aria-label="Выбранные файлы" data-index-aria="selectedFiles"></ul>
       <form data-metadata>
         <fieldset>
-          <legend>Метаданные</legend>
+          <legend data-index-label="metadata">Метаданные</legend>
           <div class="index-fields">
-            <label class="batch-check"><input type="checkbox" name="applyCategory"> Заменить категорию</label>
-            <label>Категория <input name="category" maxlength="80" placeholder="Пустое поле очистит категорию" disabled></label>
-            <label>Отбор <select name="review">
-              <option value="unchanged">Не менять</option><option value="">Без отметки</option>
-              <option value="candidate">Подходит</option><option value="later">Позже</option>
-              <option value="excluded">Исключить</option>
+            <label class="batch-check"><input type="checkbox" name="applyCategory"> <span data-index-label="replaceCategory">Заменить категорию</span></label>
+            <label><span data-index-label="category">Категория</span> <input name="category" maxlength="80" placeholder="Пустое поле очистит категорию" data-index-placeholder="emptyCategory" disabled></label>
+            <label><span data-index-label="review">Отбор</span> <select name="review">
+              <option value="unchanged" data-index-label="unchanged">Не менять</option><option value="" data-index-label="unmarked">Без отметки</option>
+              <option value="candidate" data-index-label="candidate">Подходит</option><option value="later" data-index-label="later">Позже</option>
+              <option value="excluded" data-index-label="excluded">Исключить</option>
             </select></label>
-            <label>Действие с тегами <select name="tagAction">
-              <option value="addTags">Добавить</option><option value="removeTags">Удалить</option>
+            <label><span data-index-label="tagAction">Действие с тегами</span> <select name="tagAction">
+              <option value="addTags" data-index-label="add">Добавить</option><option value="removeTags" data-index-label="remove">Удалить</option>
             </select></label>
-            <label class="batch-tags">Теги через запятую <input name="tags" maxlength="1950"></label>
+            <label class="batch-tags"><span data-index-label="tags">Теги через запятую</span> <input name="tags" maxlength="1950"></label>
           </div>
-          <button class="control" type="submit" disabled>Применить к выбранным</button>
+          <button class="control" type="submit" disabled data-index-label="applySelected">Применить к выбранным</button>
         </fieldset>
         <p data-result class="notice" role="status"></p>
       </form>
       <details data-collections>
-        <summary>Добавить в коллекцию проекта</summary>
-        <p data-empty-projects class="notice" hidden>Нет открытых проектов, в которые входят все выбранные файлы.</p>
+        <summary data-index-label="addToCollection">Добавить в коллекцию проекта</summary>
+        <p data-empty-projects class="notice" hidden data-index-label="noEligibleProjects">Нет открытых проектов, в которые входят все выбранные файлы.</p>
         <form>
           <fieldset class="index-fields">
-            <legend>Коллекция</legend>
-            <label>Проект <select name="project" disabled></select></label>
-            <label>Коллекция <select name="collection" disabled></select></label>
-            <button class="control" type="submit" disabled>Добавить выбранные</button>
+            <legend data-index-label="collection">Коллекция</legend>
+            <label><span data-index-label="project">Проект</span> <select name="project" disabled></select></label>
+            <label><span data-index-label="collection">Коллекция</span> <select name="collection" disabled></select></label>
+            <button class="control" type="submit" disabled data-index-label="addSelected">Добавить выбранные</button>
           </fieldset>
           <p class="notice" role="status"></p>
         </form>
@@ -721,7 +721,6 @@
         <summary>Состав ассета</summary>
         <div class="relation-tools">
           <button class="control" type="button" data-back hidden></button>
-          <select aria-label="Язык схемы"><option value="ru">Русский</option><option value="en">English</option></select>
         </div>
         <p class="notice" role="status"></p>
         <div class="relation-graph" role="group" tabindex="0" data-graph hidden></div>
@@ -735,73 +734,73 @@
         <img id="index-thumbnail-image" width="112" height="112" alt="Миниатюра ассета" hidden>
         <div>
           <p id="index-thumbnail-status" class="notice" role="status"></p>
-          <button id="index-thumbnail-generate" type="button" class="control" hidden>Создать миниатюру</button>
-          <button id="index-thumbnail-cancel" type="button" class="control" hidden>Отменить создание</button>
+          <button id="index-thumbnail-generate" type="button" class="control" hidden data-index-label="createThumbnail">Создать миниатюру</button>
+          <button id="index-thumbnail-cancel" type="button" class="control" hidden data-index-label="cancelThumbnail">Отменить создание</button>
         </div>
       </div>
       <details id="index-vision" class="index-analysis index-vision" hidden>
-        <summary>AI-анализ миниатюры</summary>
+        <summary data-index-label="vision">AI-анализ миниатюры</summary>
         <div class="index-toolbar">
-          <label for="index-vision-language">Язык отчёта</label>
+          <label for="index-vision-language" data-index-label="visionLanguage">Язык отчёта</label>
           <select id="index-vision-language">
             <option value="ru">Русский</option>
             <option value="en">English</option>
           </select>
-          <button id="index-vision-action" type="button" class="control" hidden>Анализировать</button>
+          <button id="index-vision-action" type="button" class="control" hidden data-index-label="visionAnalyze">Анализировать</button>
         </div>
         <p class="notice" role="status"></p>
         <div id="index-vision-report" hidden>
           <p data-summary></p>
           <p data-tags class="notice"></p>
-          <ul data-suggestions aria-label="Варианты применения"></ul>
+          <ul data-suggestions aria-label="Варианты применения" data-index-aria="visionSuggestions"></ul>
           <small data-provenance></small>
         </div>
       </details>
       <details id="index-similar" class="index-analysis" hidden>
-        <summary>Похожие ассеты</summary>
+        <summary data-index-label="similar">Похожие ассеты</summary>
         <p class="notice" role="status"></p>
-        <ul class="index-results" aria-label="Похожие ассеты"></ul>
+        <ul class="index-results" aria-label="Похожие ассеты" data-index-aria="similar"></ul>
       </details>
       <div class="index-fields">
-        <label>Категория <input name="category" maxlength="80"></label>
-        <label>Теги через запятую <input name="tags" maxlength="1800"></label>
-        <label>Отбор <select name="review">
-          <option value="">Без отметки</option><option value="candidate">Подходит</option>
-          <option value="later">Позже</option><option value="excluded">Исключить</option>
+        <label><span data-index-label="category">Категория</span> <input name="category" maxlength="80"></label>
+        <label><span data-index-label="tags">Теги через запятую</span> <input name="tags" maxlength="1800"></label>
+        <label><span data-index-label="review">Отбор</span> <select name="review">
+          <option value="" data-index-label="unmarked">Без отметки</option><option value="candidate" data-index-label="candidate">Подходит</option>
+          <option value="later" data-index-label="later">Позже</option><option value="excluded" data-index-label="excluded">Исключить</option>
         </select></label>
-        <label>Лицензия <input name="license" maxlength="300"></label>
+        <label><span data-index-label="license">Лицензия</span> <input name="license" maxlength="300"></label>
       </div>
-      <label for="index-note">Заметка</label>
+      <label for="index-note" data-index-label="note">Заметка</label>
       <textarea id="index-note" name="note" rows="2" maxlength="1200"></textarea>
-      <div id="index-classification" class="index-classification" aria-label="Автоматическая классификация" hidden></div>
+      <div id="index-classification" class="index-classification" aria-label="Автоматическая классификация" data-index-aria="classification" hidden></div>
       <details id="index-analysis" class="index-analysis">
-        <summary>Технический анализ</summary>
+        <summary data-index-label="analysis">Технический анализ</summary>
         <p id="index-analysis-status" class="notice"></p>
         <dl id="index-metrics"></dl>
         <ul id="index-dependencies"></ul>
       </details>
       <div class="dialog-actions">
-        <button id="index-preview" type="button" class="control">Открыть во вьювере</button>
-        <button class="control primary-control">Сохранить метаданные</button>
+        <button id="index-preview" type="button" class="control" data-index-label="openPreview">Открыть во вьювере</button>
+        <button class="control primary-control" data-index-label="saveMetadata">Сохранить метаданные</button>
       </div>
     </form>
     <section id="index-quality" class="index-quality" aria-labelledby="index-quality-title" hidden>
-      <h3 id="index-quality-title">Проверка по профилю</h3>
+      <h3 id="index-quality-title" data-index-label="qualityTitle">Проверка по профилю</h3>
       <div class="index-toolbar">
-        <label class="index-quality-label">Профиль качества
-          <select id="index-quality-profile" disabled><option value="">Выберите профиль</option></select>
+        <label class="index-quality-label"><span data-index-label="qualityProfile">Профиль качества</span>
+          <select id="index-quality-profile" disabled><option value="" data-index-label="pickProfile">Выберите профиль</option></select>
         </label>
-        <button id="index-quality-edit" class="control" type="button" aria-expanded="false" aria-controls="index-quality-editor" disabled>Изменить пороги</button>
+        <button id="index-quality-edit" class="control" type="button" aria-expanded="false" aria-controls="index-quality-editor" disabled data-index-label="editLimits">Изменить пороги</button>
       </div>
       <p id="index-quality-status" class="notice" role="status"></p>
       <ul id="index-quality-report" class="index-quality-report"></ul>
       <form id="index-quality-editor" hidden>
-        <p class="notice">Предустановки содержат примерные бюджеты. Оставьте поле пустым, чтобы пропустить проверку.</p>
+        <p class="notice" data-index-label="qualityHelp">Предустановки содержат примерные бюджеты. Оставьте поле пустым, чтобы пропустить проверку.</p>
         <div id="index-quality-fields" class="index-fields"></div>
         <div class="index-toolbar">
-          <button id="index-quality-save" class="control primary-control" type="submit">Сохранить пороги</button>
-          <button id="index-quality-reset" class="control" type="button">Восстановить исходные</button>
-          <button id="index-quality-cancel" class="control" type="button">Отмена</button>
+          <button id="index-quality-save" class="control primary-control" type="submit" data-index-label="saveLimits">Сохранить пороги</button>
+          <button id="index-quality-reset" class="control" type="button" data-index-label="resetLimits">Восстановить исходные</button>
+          <button id="index-quality-cancel" class="control" type="button" data-index-label="cancel">Отмена</button>
         </div>
       </form>
     </section>

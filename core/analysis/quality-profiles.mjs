@@ -28,7 +28,7 @@ presets.set('custom-project', { id: 'custom-project', name: 'Custom Project', li
 
 function presetFor(id) {
   const preset = presets.get(id)
-  if (!preset) throw new IndexInputError('Неизвестный профиль качества.')
+  if (!preset) throw new IndexInputError('Неизвестный профиль качества.', { code: 'quality-preset-missing' })
   return preset
 }
 
@@ -93,7 +93,8 @@ export class QualityProfiles {
     return transaction(this.#db, () => {
       const saved = this.#db.prepare('SELECT revision FROM quality_profiles WHERE profile_id = ?').get(id)
       if ((saved?.revision ?? 0) !== change.revision) {
-        throw new IndexConflictError('Профиль уже изменился. Откройте редактор снова, чтобы загрузить сохранённую версию.')
+        throw new IndexConflictError('Профиль уже изменился. Откройте редактор снова, чтобы загрузить сохранённую версию.',
+          { code: 'quality-profile-changed' })
       }
       const revision = change.revision + 1
       this.#db.prepare(`

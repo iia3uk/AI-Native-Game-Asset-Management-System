@@ -15,6 +15,7 @@ import { verifySystemSettings } from './system.mjs'
 import { verifySimilarity } from './similarity.mjs'
 import { verifyAutomation } from './automation.mjs'
 import { verifyGameProjects } from './projects.mjs'
+import { verifyIndexLanguage } from './index-language.mjs'
 import { verifyBatchAssets } from './batch-assets.mjs'
 import { verifyDependencyGraph } from './relations.mjs'
 import { verifyAssistant, verifyEmptyAssistant } from './assistant.mjs'
@@ -190,6 +191,7 @@ void launchSmoke().then(async ({ window, origin }) => {
   await waitFor("document.querySelector('#index-quality-report [data-result=fail]') && document.querySelector('#index-quality-report').textContent.includes('252')")
   await setTriangleBudget('252')
   await waitFor("document.querySelector('#index-quality-report [data-result=pass]')")
+  await verifyIndexLanguage(webContents, waitFor, process.env.ASSET_VIEWER_SMOKE_INDEX_LANGUAGE_SCREENSHOT)
   await webContents.executeJavaScript(`
     document.querySelector('#index-metadata').elements.note.value = 'Unsaved smoke test note'
     document.querySelector('#index-watch').click()

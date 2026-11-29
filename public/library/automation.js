@@ -2,7 +2,7 @@ import { automationForm } from './automation/form.js'
 import { automationErrorText, automationLabels, phaseLabels } from './automation/labels.js'
 import { mountAutomationPreset } from './automation/preset.js'
 import { jobLines, reportLines } from './automation/report.js'
-import { bindWorkspaceLanguage } from '../shared/workspace-language.js'
+import { observeWorkspaceLanguage } from '../shared/workspace-language.js'
 
 const endpoint = '/api/index/automation'
 
@@ -17,9 +17,9 @@ function fill(list, lines) {
 export function mountAutomation(panel, { json, post, library, dialog, onSaved }) {
   const $ = name => panel.querySelector('[data-' + name + ']')
   const form = $('rule')
-  const language = panel.querySelector('#index-automation-language')
-  const text = () => automationLabels[language.value]
-  const errorText = error => automationErrorText(language.value, error)
+  let language = 'ru'
+  const text = () => automationLabels[language]
+  const errorText = error => automationErrorText(language, error)
   let dates
   let numbers
   const date = time => dates.format(new Date(time))
@@ -65,10 +65,10 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
     $('cancel').hidden = !run || !!run.finishedAt
     $('retry').hidden = !run || !['partial', 'failed'].includes(run.phase)
     $('cancel').disabled = $('retry').disabled = busy
-    const phase = run?.defoldPending ? text().defoldExporting : phaseLabels[language.value][run?.phase]
+    const phase = run?.defoldPending ? text().defoldExporting : phaseLabels[language][run?.phase]
     $('progress').textContent = run ? [phase, run.error].filter(Boolean).join(' · ') : ''
     const report = run?.report
-    fill($('report'), report ? reportLines(report, language.value, number) : [])
+    fill($('report'), report ? reportLines(report, language, number) : [])
   }
 
   function renderStatus() {
@@ -78,7 +78,7 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
 
   function renderJobs() {
     const page = jobPage?.id === currentRun()?.id ? jobPage : null
-    fill($('jobs'), page?.error ? [errorText(page.error)] : jobLines(page?.jobs ?? [], language.value))
+    fill($('jobs'), page?.error ? [errorText(page.error)] : jobLines(page?.jobs ?? [], language))
     $('prior').hidden = !page?.offset
     $('next').hidden = page?.nextOffset == null
   }
@@ -108,8 +108,8 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
     renderJobs()
   }
 
-  function translate() {
-    const locale = language.value
+  function translate(locale) {
+    language = locale
     panel.lang = locale
     dates = new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' })
     numbers = new Intl.NumberFormat(locale)
@@ -254,7 +254,7 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
     if (visible()) void refresh()
   }
   panel.addEventListener('toggle', () => panel.open ? sync() : stop())
-  bindWorkspaceLanguage(language, translate)
+  observeWorkspaceLanguage(translate)
   return { sync, stop, focus(runId) {
     requestedRun = runId
     if (state) {

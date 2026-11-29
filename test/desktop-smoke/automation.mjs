@@ -39,7 +39,7 @@ export async function verifyAutomation(webContents, waitFor, screenshot) {
   const panel = "document.querySelector('#index-automation')"
   const chosenRun = panel + ".querySelector('[data-runs]').value"
   const setLanguage = locale => webContents.executeJavaScript(`{
-    const language = document.querySelector('#index-automation-language')
+    const language = document.querySelector('#index-language')
     language.value = ${JSON.stringify(locale)}
     language.dispatchEvent(new Event('change'))
   }`)

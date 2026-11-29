@@ -13,7 +13,7 @@ export const phaseLabels = {
 
 export const automationLabels = {
   ru: {
-    title: 'Автоматизация', language: 'Язык',
+    title: 'Автоматизация',
     trigger: 'Триггер', enabled: 'Запускать автоматически', when: 'Когда', change: 'При изменении файлов',
     interval: 'По расписанию', intervalMinutes: 'Интервал, мин',
     importConditions: 'Условия импорта', unitySerialized: 'Бинарные Unity',
@@ -48,7 +48,7 @@ export const automationLabels = {
       ' · геометрия ' + geometry + ' · миниатюры ' + visual,
   },
   en: {
-    title: 'Automation', language: 'Language',
+    title: 'Automation',
     trigger: 'Trigger', enabled: 'Run automatically', when: 'When', change: 'On file changes',
     interval: 'On a schedule', intervalMinutes: 'Interval, min',
     importConditions: 'Import conditions', unitySerialized: 'Unity binary files',

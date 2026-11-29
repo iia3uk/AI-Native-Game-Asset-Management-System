@@ -22,7 +22,7 @@ export async function verifyDependencyGraph(webContents, waitFor, screenshot) {
     await execute('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
     await writeFile(screenshot, (await webContents.capturePage(undefined, { stayHidden: true })).toPNG())
   }
-  const language = panel + ".querySelector('select')"
+  const language = "document.querySelector('#index-language')"
   await execute(`{
     const language = ${language}
     language.value = 'en'

@@ -1,8 +1,14 @@
-export function mountBatchMetadata(form, { json, post, run, selectedIds, refresh }) {
+export function mountBatchMetadata(form, { json, post, run, selectedIds, refresh, labels, errorText }) {
   const { applyCategory, category, review, tagAction, tags } = form.elements
   const submit = form.querySelector('button')
   const result = form.querySelector('[data-result]')
   let busy = false
+  let message = () => ''
+
+  function show(render) {
+    message = render
+    result.textContent = message()
+  }
 
   function change() {
     const updates = {}
@@ -29,23 +35,24 @@ export function mountBatchMetadata(form, { json, post, run, selectedIds, refresh
     void run(async () => {
       try {
         const { changed } = await json('/api/index/assets/batch', post({ assetIds, change: updates }))
-        result.textContent = 'Обновлено файлов — ' + changed
+        show(() => labels().batchUpdated(changed))
         try {
           await refresh(assetIds)
         } catch (error) {
-          result.textContent += '. Обновите результаты поиска. ' + error.message
+          show(() => labels().batchUpdated(changed) + '. ' + labels().batchRefresh + ' ' + errorText(error))
         }
       } catch (error) {
-        result.textContent = error.message
+        show(() => errorText(error))
       }
     })
   })
 
   return {
     update,
+    translate() { result.textContent = message() },
     reset() {
       form.reset()
-      result.textContent = ''
+      show(() => '')
       update()
     },
   }

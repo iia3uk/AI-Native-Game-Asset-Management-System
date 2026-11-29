@@ -1,6 +1,5 @@
 .relation-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
 .relation-tools button { text-align: left; overflow-wrap: anywhere; }
-.relation-tools select { width: auto; margin-inline-start: auto; }
 .index-relations [role="status"]:empty { display: none; }
 .relation-graph {
   max-height: 25rem;

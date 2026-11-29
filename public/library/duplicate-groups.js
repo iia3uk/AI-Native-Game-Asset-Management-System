@@ -1,10 +1,9 @@
 import { similarityResult } from './asset-similarity.js'
+import { indexLabels } from './labels.js'
 
 const route = '/api/index/similarity'
 const pageSize = 20
 const delay = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))
-const fileCount = new Intl.PluralRules('ru')
-const fileLabels = { one: 'файл', few: 'файла', many: 'файлов', other: 'файла' }
 
 export function mountDuplicateGroups(panel, { json, post, openAsset, library, dialog }) {
   const $ = id => panel.querySelector('#index-duplicates-' + id)
@@ -20,24 +19,34 @@ export function mountDuplicateGroups(panel, { json, post, openAsset, library, di
   let timer
   let coverage
   let offset = 0
+  let text = indexLabels.ru
+  let fileCount = new Intl.PluralRules('ru')
+  let number = new Intl.NumberFormat('ru')
+  let message = () => ''
+  const groupLabels = new WeakMap()
 
   const visible = () => panel.open && dialog.open
   const params = extra => new URLSearchParams({ library: library(), mode: mode.value, limit: pageSize, ...extra })
 
-  function paint(info) {
+  function paint(info = () => '') {
+    message = info
+    render()
+  }
+
+  function render() {
     build.hidden = mode.value === 'bytes'
     build.disabled = !producer && (!library() || !coverage || coverage.indexed === coverage.total)
-    build.textContent = producer ? 'Остановить добавление в очередь' : 'Подготовить библиотеку'
+    build.textContent = producer ? text.stopPreparing : text.prepareLibrary
     if (mode.value === 'bytes') {
-      status.textContent = info || (groups.childElementCount ? '' : 'Побайтовых копий не найдено.')
+      status.textContent = message() || (groups.childElementCount ? '' : text.noExactCopies)
       return
     }
     status.textContent = [
-      coverage && 'Подготовлено ' + coverage.indexed + ' из ' + coverage.total,
-      coverage?.active && 'В очереди и обработке ' + coverage.active,
-      !library() && 'Выберите библиотеку, чтобы подготовить её к сравнению.',
-      !groups.childElementCount && 'Совпадений среди подготовленных ассетов нет.',
-      info,
+      coverage && text.duplicateCoverage(number.format(coverage.indexed), number.format(coverage.total)),
+      coverage?.active && text.duplicateActive(number.format(coverage.active)),
+      !library() && text.pickComparisonLibrary,
+      !groups.childElementCount && text.noSimilar,
+      message(),
     ].filter(Boolean).join(' · ')
   }
 
@@ -47,11 +56,16 @@ export function mountDuplicateGroups(panel, { json, post, openAsset, library, di
     const summary = document.createElement('summary')
     const members = document.createElement('ul')
     const more = document.createElement('button')
-    summary.textContent = group.sample + ' · ' + group.count + ' ' + fileLabels[fileCount.select(group.count)]
+    const paintLabel = () => {
+      const noun = text.duplicateFiles[fileCount.select(group.count)] ?? text.duplicateFiles.other
+      summary.textContent = group.sample + ' · ' + number.format(group.count) + ' ' + noun
+      more.textContent = text.moreDuplicates
+    }
+    groupLabels.set(item, paintLabel)
+    paintLabel()
     members.className = 'index-results'
     more.className = 'control'
     more.type = 'button'
-    more.textContent = 'Ещё файлы группы'
     more.hidden = true
     details.append(summary, members, more)
     item.append(details)
@@ -103,7 +117,7 @@ export function mountDuplicateGroups(panel, { json, post, openAsset, library, di
       next.hidden = page.nextOffset === null
       paint()
     } catch (error) {
-      if (revision === pageRevision) paint(error.message)
+      if (revision === pageRevision) paint(() => error.message)
     } finally {
       if (revision === pageRevision) prior.disabled = next.disabled = false
     }
@@ -124,7 +138,7 @@ export function mountDuplicateGroups(panel, { json, post, openAsset, library, di
           (previous.active || previous.indexed !== coverage.indexed)) void refresh(offset)
       if (coverage.active || producer) timer = setTimeout(() => void poll(), 1000)
     } catch (error) {
-      if (id === library() && visible()) paint(error.message)
+      if (id === library() && visible()) paint(() => error.message)
     }
   }
 
@@ -159,7 +173,7 @@ export function mountDuplicateGroups(panel, { json, post, openAsset, library, di
     const current = producer = Symbol()
     let cursor = 0
     let skipped = 0
-    let message = ''
+    let outcome = () => ''
     paint()
     try {
       while (producer === current && visible() && library() === id && cursor !== null) {
@@ -170,13 +184,13 @@ export function mountDuplicateGroups(panel, { json, post, openAsset, library, di
         if (!timer) void poll()
         if (batch.waiting) await delay(1000)
       }
-      message = skipped ? 'Пропущено при постановке в очередь: ' + skipped : ''
+      outcome = () => skipped ? text.duplicateSkipped(number.format(skipped)) : ''
     } catch (error) {
-      message = error.message
+      outcome = () => error.message
     } finally {
       if (producer === current) {
         producer = null
-        paint(message)
+        paint(outcome)
         void poll()
         void refresh()
       }
@@ -187,5 +201,14 @@ export function mountDuplicateGroups(panel, { json, post, openAsset, library, di
   $('refresh').addEventListener('click', sync)
   prior.addEventListener('click', () => void refresh(Math.max(0, offset - pageSize)))
   next.addEventListener('click', () => void refresh(offset + pageSize))
-  return { sync, stop }
+  return {
+    sync, stop,
+    translate(locale) {
+      text = indexLabels[locale]
+      fileCount = new Intl.PluralRules(locale)
+      number = new Intl.NumberFormat(locale)
+      render()
+      for (const item of groups.children) groupLabels.get(item)?.()
+    },
+  }
 }

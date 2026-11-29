@@ -1,10 +1,5 @@
-const display = {
-  unindexed: 'Создайте миниатюру этого ассета и подготовьте библиотеку в разделе «Дубликаты».',
-  unavailable: 'Файл или его буфер недоступен.',
-  unsupported: 'Для этого формата поиск похожих пока недоступен.',
-  limited: 'Файл превышает допустимый размер для сравнения.',
-  stale: 'Файл изменился. Пересканируйте библиотеку.',
-}
+import { indexLabels } from './labels.js'
+import { mediaLabels } from './media-labels.js'
 
 export function similarityResult(asset, openAsset, label) {
   const item = document.createElement('li')
@@ -25,24 +20,49 @@ export function mountAssetSimilarity(panel, { json, openAsset, library }) {
   const results = panel.querySelector('ul')
   let asset
   let generation = 0
+  let label = indexLabels.ru
+  let display = mediaLabels.ru.similarity
+  let number = new Intl.NumberFormat('ru')
+  let page
+  let errorMessage
+  let loading = false
+
+  const matchLabel = item => item.sameGeometry ? label.duplicateGeometry :
+    item.samePreview ? label.duplicateVisual : label.similarPreview
+
+  function paint() {
+    if (errorMessage) status.textContent = errorMessage
+    else if (loading) status.textContent = label.similarComparing
+    else if (page?.status === 'ready') {
+      const count = number.format(page.compared)
+      status.textContent = [
+        page.matches.length ? label.similarCompared(count) : label.similarNone(count),
+        page.truncated && label.similarLimit,
+      ].filter(Boolean).join(' · ')
+    } else status.textContent = display[page?.status] ?? ''
+  }
 
   async function refresh() {
     const current = ++generation
     if (!asset || panel.hidden || !panel.open) return
-    status.textContent = 'Сравниваем миниатюры…'
+    loading = true
+    page = undefined
+    errorMessage = undefined
+    paint()
     results.replaceChildren()
     try {
       const params = new URLSearchParams({ library: library() })
-      const page = await json('/api/index/assets/' + asset.id + '/similar?' + params)
+      const reply = await json('/api/index/assets/' + asset.id + '/similar?' + params)
       if (current !== generation) return
-      status.textContent = page.status === 'ready' ? [
-        (page.matches.length ? 'Сравнено ассетов: ' : 'Похожих среди подготовленных ассетов нет. Сравнено: ') + page.compared,
-        page.truncated && 'Достигнут предел сравнения.',
-      ].filter(Boolean).join(' · ') : display[page.status]
-      results.replaceChildren(...page.matches.map(item => similarityResult(item, openAsset,
-        item.sameGeometry ? 'Совпадающая геометрия' : item.samePreview ? 'Одинаковая миниатюра' : 'Похожая миниатюра')))
+      page = reply
+      results.replaceChildren(...page.matches.map(item => similarityResult(item, openAsset, matchLabel(item))))
     } catch (error) {
-      if (current === generation) status.textContent = error.message
+      if (current === generation) errorMessage = error.message
+    } finally {
+      if (current === generation) {
+        loading = false
+        paint()
+      }
     }
   }
 
@@ -53,11 +73,23 @@ export function mountAssetSimilarity(panel, { json, openAsset, library }) {
       generation++
       asset = record
       panel.hidden = !record || record.missingSince || !['glb', 'vrm', 'gltf', 'obj', 'png'].includes(record.ext)
-      status.textContent = ''
+      page = errorMessage = undefined
+      loading = false
+      paint()
       results.replaceChildren()
       if (!record) panel.open = false
       else void refresh()
     },
     refresh,
+    translate(locale) {
+      label = indexLabels[locale]
+      display = mediaLabels[locale].similarity
+      number = new Intl.NumberFormat(locale)
+      paint()
+      for (const [index, item] of (page?.matches ?? []).entries()) {
+        results.children[index].querySelector('small').textContent =
+          item.library + ' / ' + item.path + ' · ' + matchLabel(item)
+      }
+    },
   }
 }

@@ -108,7 +108,7 @@ export class AssetIndex {
   }
 
   async connect(path) {
-    const root = await folderPath(path).catch(() => { throw new IndexInputError('Папка не найдена или недоступна.') })
+    const root = await folderPath(path).catch(() => { throw new IndexInputError('Папка не найдена или недоступна.', { code: 'index-folder-unavailable' }) })
     return this.registerLibrary(root, basename(root) || root)
   }
 
@@ -176,7 +176,7 @@ export class AssetIndex {
     return transaction(this.#db, () => {
       const library = this.#db.prepare('UPDATE libraries SET watch_enabled = ? WHERE id = ? AND enabled = 1 RETURNING id')
         .get(Number(enabled), id)
-      if (!library) throw new IndexInputError('Библиотека не подключена.')
+      if (!library) throw new IndexInputError('Библиотека не подключена.', { code: 'index-library-disconnected' })
       if (!enabled && !this.#automationWatching(id) &&
           !this.#db.prepare('SELECT 1 FROM package_watch_libraries WHERE library_id = ?').get(id)) this.jobs.cancelWatch(id)
       return { id, watching: enabled }
@@ -189,7 +189,7 @@ export class AssetIndex {
     if (typeof format !== 'string' || !watchedPackageRecipe(format)) throw new IndexInputError('Выберите формат автоимпорта.')
     return transaction(this.#db, () => {
       const library = this.#db.prepare('SELECT root, watch_enabled AS watching FROM libraries WHERE id = ? AND enabled = 1').get(id)
-      if (!library) throw new IndexInputError('Библиотека не подключена.')
+      if (!library) throw new IndexInputError('Библиотека не подключена.', { code: 'index-library-disconnected' })
       if (enabled) {
         if (ignoredPaths.some(path => inside(path, library.root))) throw new IndexInputError('Выберите папку с исходными пакетами вне каталогов результатов и кеша.')
         const { changes } = this.#db.prepare('INSERT OR IGNORE INTO package_watch_libraries (library_id, format) VALUES (?, ?)')
@@ -244,7 +244,7 @@ export class AssetIndex {
 
   async #scan(id, signal, onProgress, beforeCommit, onCommit) {
     const library = this.#db.prepare('SELECT * FROM libraries WHERE id = ? AND enabled = 1').get(id)
-    if (!library) throw new IndexInputError('Библиотека не подключена.')
+    if (!library) throw new IndexInputError('Библиотека не подключена.', { code: 'index-library-disconnected' })
     const scope = this.libraryStorage(id)
     const verifyScope = () => {
       if (scope && !sharedDirectoryAvailable(scope)) throw new IndexInputError('Общая папка библиотеки недоступна.')
@@ -564,7 +564,7 @@ export class AssetIndex {
     validateMetadataChange(change)
     return transaction(this.#db, () => {
       const before = this.asset(id)
-      if (!before) throw new IndexInputError('Ассет отсутствует.')
+      if (!before) throw new IndexInputError('Ассет отсутствует.', { code: 'index-asset-missing' })
       this.#writeMetadata(before, metadataFields({ ...before, ...change }), this.#metadataWriter())
       return this.asset(id)
     })
@@ -576,7 +576,8 @@ export class AssetIndex {
     return transaction(this.#db, () => {
       const files = ids.map(id => this.asset(id))
       if (files.some(file => !file || file.missingSince)) {
-        throw new IndexConflictError('Один из выбранных файлов недоступен. Обновите выбор.')
+        throw new IndexConflictError('Один из выбранных файлов недоступен. Обновите выбор.',
+          { code: 'index-asset-unavailable' })
       }
       const writer = this.#metadataWriter()
       let changed = 0

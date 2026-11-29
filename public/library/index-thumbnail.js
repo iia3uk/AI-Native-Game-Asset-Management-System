@@ -1,16 +1,8 @@
+import { indexLabels } from './labels.js'
+import { mediaLabels } from './media-labels.js'
+
 const $ = suffix => document.getElementById('index-thumbnail' + suffix)
 const active = status => ['pending', 'running'].includes(status)
-const labels = {
-  pending: 'Миниатюра в очереди.',
-  running: 'Создаю миниатюру…',
-  cancelled: 'Создание миниатюры отменено.',
-  interrupted: 'Создание миниатюры прервано.',
-  failed: 'Не удалось создать миниатюру.',
-  missing: '',
-  stale: 'Файл или геометрический буфер изменился. Обновите индекс.',
-  unavailable: 'Исходный файл или геометрический буфер недоступен.',
-  limited: 'Файл превышает допустимый размер для миниатюры.',
-}
 
 export function mountIndexThumbnail({ json, post, onStatusChange }) {
   const panel = $('')
@@ -24,24 +16,43 @@ export function mountIndexThumbnail({ json, post, onStatusChange }) {
   let current
   let sequence = 0
   let timer
+  let label = indexLabels.ru
+  let messages = mediaLabels.ru.thumbnail
+  let cacheStats
+  let cacheError
+  let failure
+  let brokenImage = false
 
   const path = () => '/api/index/assets/' + asset.id + '/thumbnail'
   const cachePath = '/api/index/thumbnail-cache'
-  const formatter = new Intl.NumberFormat('ru', { maximumFractionDigits: 2 })
+  let formatter = new Intl.NumberFormat('ru', { maximumFractionDigits: 2 })
+
+  function paintText() {
+    const status = current?.status
+    const message = current?.job?.cancelRequested && active(status) ? label.thumbnailCancelling :
+      failure ?? (brokenImage ? label.thumbnailUnavailable : current?.job?.error || messages[status] || '')
+    if (message !== $('-status').textContent) $('-status').textContent = message
+    generate.textContent = status === 'missing' ? label.createThumbnail : label.retryThumbnail
+    image.alt = label.thumbnailAlt
+  }
+
+  function paintCache() {
+    usage.textContent = cacheError ?? (cacheStats ? label.cacheUsage(formatter.format(cacheStats.entries),
+      formatter.format(cacheStats.bytes / 1024 ** 2), formatter.format(cacheStats.limit / 1024 ** 2)) : '')
+  }
 
   function show(preview) {
     current = preview
+    failure = undefined
+    brokenImage = false
     panel.hidden = !preview || preview.status === 'unsupported'
     if (preview?.url) {
       if (image.getAttribute('src') !== preview.url) image.src = preview.url
     } else image.removeAttribute('src')
     image.hidden = !preview?.url
     const status = preview?.status
-    const message = preview?.job?.cancelRequested && active(status) ? 'Отменяю создание миниатюры…'
-      : preview?.job?.error || labels[status] || ''
-    if (message !== $('-status').textContent) $('-status').textContent = message
+    paintText()
     generate.hidden = !['missing', 'cancelled', 'failed', 'interrupted'].includes(status)
-    generate.textContent = status === 'missing' ? 'Создать миниатюру' : 'Повторить создание'
     cancel.hidden = !active(status)
     generate.disabled = false
     cancel.disabled = Boolean(preview?.job?.cancelRequested)
@@ -50,12 +61,12 @@ export function mountIndexThumbnail({ json, post, onStatusChange }) {
   async function refreshCache(endpoint = cachePath, options) {
     clear.disabled = true
     try {
-      const stats = await json(endpoint, options)
-      usage.textContent = 'Миниатюр ' + formatter.format(stats.entries) + ' · ' + formatter.format(stats.bytes / 1024 ** 2) +
-        ' из ' + formatter.format(stats.limit / 1024 ** 2) + ' МиБ'
+      cacheStats = await json(endpoint, options)
+      cacheError = undefined
     } catch (error) {
-      usage.textContent = error.message
+      cacheError = error.message
     } finally {
+      paintCache()
       clear.disabled = false
     }
   }
@@ -77,7 +88,8 @@ export function mountIndexThumbnail({ json, post, onStatusChange }) {
     } catch (error) {
       if (request !== sequence) return
       panel.hidden = false
-      $('-status').textContent = error.message
+      failure = error.message
+      paintText()
       generate.disabled = cancel.disabled = false
     } finally {
       if (request === sequence && active(current?.status)) timer = setTimeout(() => void refresh(), 600)
@@ -92,7 +104,8 @@ export function mountIndexThumbnail({ json, post, onStatusChange }) {
   cancel.addEventListener('click', () => void refresh(() => json('/api/index/jobs/' + current.job.id + '/cancel', post({}))))
   image.addEventListener('error', () => {
     image.hidden = true
-    $('-status').textContent = 'Миниатюра недоступна.'
+    brokenImage = true
+    paintText()
   })
   cache.addEventListener('toggle', () => { if (cache.open) void refreshCache() })
   clear.addEventListener('click', async () => {
@@ -110,5 +123,12 @@ export function mountIndexThumbnail({ json, post, onStatusChange }) {
       void refresh()
     },
     refresh,
+    translate(locale) {
+      label = indexLabels[locale]
+      messages = mediaLabels[locale].thumbnail
+      formatter = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 })
+      paintText()
+      paintCache()
+    },
   }
 }

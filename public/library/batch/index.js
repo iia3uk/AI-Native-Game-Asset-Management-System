@@ -1,6 +1,8 @@
 import { mountBatchCollections } from './collections.js'
 import { mountBatchMetadata } from './metadata.js'
 
+import { indexLabels } from '../labels.js'
+
 const limit = 100
 
 export function mountAssetBatch(panel, toolbar, options) {
@@ -9,10 +11,11 @@ export function mountAssetBatch(panel, toolbar, options) {
   const count = toolbar.querySelector('[data-count]')
   const chosen = panel.querySelector('.batch-chosen')
   const selected = new Map()
+  let text = indexLabels.ru
   const metadata = mountBatchMetadata(panel.querySelector('[data-metadata]'),
-    { ...options, selectedIds: () => [...selected.keys()] })
+    { ...options, labels: () => text, selectedIds: () => [...selected.keys()] })
   const collections = mountBatchCollections(panel.querySelector('[data-collections]'),
-    { ...options, selected: () => [...selected.values()] })
+    { ...options, labels: () => text, selected: () => [...selected.values()] })
   let page = []
   let busy = false
 
@@ -27,8 +30,6 @@ export function mountAssetBatch(panel, toolbar, options) {
       label.append(path)
       remove.type = 'button'
       remove.className = 'control'
-      remove.textContent = 'Снять'
-      remove.setAttribute('aria-label', 'Снять выделение с ' + path.textContent)
       remove.addEventListener('click', () => {
         const index = Array.from(chosen.children).indexOf(row)
         selected.delete(item.id)
@@ -42,6 +43,16 @@ export function mountAssetBatch(panel, toolbar, options) {
     }))
   }
 
+  function paintChosen() {
+    const items = [...selected.values()]
+    for (const [index, button] of [...chosen.querySelectorAll('button')].entries()) {
+      const item = items[index]
+      button.textContent = text.deselect
+      button.setAttribute('aria-label', text.deselectAsset(item.library + ' / ' + item.path))
+      button.disabled = busy
+    }
+  }
+
   function pageSelection() {
     const available = page.filter(({ item }) => !item.missingSince)
     const remaining = available.filter(({ item }) => !selected.has(item.id))
@@ -51,17 +62,18 @@ export function mountAssetBatch(panel, toolbar, options) {
   function update() {
     const { available, remaining, all } = pageSelection()
     const outside = selected.size - page.filter(({ item }) => selected.has(item.id)).length
-    pageButton.textContent = all ? 'Снять выделение со страницы' : 'Выбрать страницу'
+    pageButton.textContent = all ? text.deselectPage : text.selectPage
     pageButton.disabled = busy || !available.length || selected.size + remaining.length > limit
     clear.disabled = busy
     clear.hidden = !selected.size
-    const label = 'Выбрано ' + selected.size + ' из ' + limit + (outside ? ' · вне страницы ' + outside : '')
+    const label = text.selectedCount(selected.size, limit, outside)
     if (count.textContent !== label) count.textContent = label
     for (const { item, checkbox } of page) {
+      checkbox.setAttribute('aria-label', text.selectAsset(item.library + ' / ' + item.path))
       checkbox.checked = selected.has(item.id)
       checkbox.disabled = busy || (Boolean(item.missingSince) || selected.size >= limit) && !checkbox.checked
     }
-    for (const button of chosen.querySelectorAll('button')) button.disabled = busy
+    paintChosen()
     panel.hidden = !selected.size
     metadata.update(busy)
     collections.update(busy)
@@ -99,7 +111,6 @@ export function mountAssetBatch(panel, toolbar, options) {
         const checkbox = document.createElement('input')
         label.className = 'batch-picker'
         checkbox.type = 'checkbox'
-        checkbox.setAttribute('aria-label', 'Выбрать ' + item.library + ' / ' + item.path)
         checkbox.addEventListener('change', () => {
           if (checkbox.checked) selected.set(item.id, item)
           else selected.delete(item.id)
@@ -112,6 +123,12 @@ export function mountAssetBatch(panel, toolbar, options) {
       })
       renderChosen()
       update()
+    },
+    translate(labels) {
+      text = labels
+      update()
+      metadata.translate()
+      collections.translate()
     },
     busy(value) {
       busy = value

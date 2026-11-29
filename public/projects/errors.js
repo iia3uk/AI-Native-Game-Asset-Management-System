@@ -1,6 +1,7 @@
+import { commonEnglishErrors, localizedError } from '../shared/error-labels.js'
+
 const english = {
-  'asset-source-unavailable': 'The source file is unavailable.',
-  'file-unavailable': 'The folder or file is unavailable. Check the path and try again.',
+  ...commonEnglishErrors,
   'project-not-found': 'Game project not found.',
   'project-changed': 'The project has changed. Open the saved version.',
   'project-libraries-missing': 'Select connected libraries.',
@@ -18,11 +19,6 @@ const english = {
   'project-invalid-settings': 'Check the project engine, archive status and file size.',
   'project-invalid-type': 'Select a supported asset type.',
   'project-export-changed': 'The project settings changed. Generate the export plan again.',
-  'quality-limits-required': 'Enter the quality limits.',
-  'quality-setting-unknown': 'The quality setting is unknown.',
-  'quality-setting-invalid': 'The quality setting has an invalid value.',
-  'quality-limit-invalid': 'A technical budget limit is outside its allowed range.',
-  'quality-limit-order': 'The minimum dimension exceeds the maximum dimension.',
   'export-destination-invalid': 'Choose an existing export folder.',
   'export-destination-protected': 'Choose a folder outside connected libraries, game projects and application data.',
   'export-destination-changed': 'The destination folder changed. Generate the export plan again.',
@@ -56,7 +52,5 @@ const english = {
 }
 
 export function projectError(error, locale) {
-  const message = locale === 'en' && Object.hasOwn(english, error.code) ? english[error.code] : null
-  return typeof message === 'function' && error.details ? message(error.details) :
-    typeof message === 'string' ? message : error.message
+  return localizedError(error, locale, english)
 }

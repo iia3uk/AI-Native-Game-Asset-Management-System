@@ -1,6 +1,7 @@
 import { collectionMembersUrl, listProjects, projectsUrl } from '../../projects/data.js'
+import { projectError } from '../../projects/errors.js'
 
-export function mountBatchCollections(panel, { json, post, run, selected }) {
+export function mountBatchCollections(panel, { json, post, run, selected, labels, locale }) {
   const form = panel.querySelector('form')
   const { project, collection } = form.elements
   const submit = form.querySelector('button')
@@ -12,6 +13,12 @@ export function mountBatchCollections(panel, { json, post, run, selected }) {
   let busy = false
   let listing = 0
   let detail = 0
+  let message = () => ''
+
+  function show(render) {
+    message = render
+    status.textContent = message()
+  }
 
   function buttons() {
     project.disabled = busy || loading || project.options.length < 2
@@ -21,7 +28,7 @@ export function mountBatchCollections(panel, { json, post, run, selected }) {
 
   function clearCollections() {
     detail++
-    collection.replaceChildren(new Option('Выберите коллекцию', ''))
+    collection.replaceChildren(new Option(labels().pickCollection, ''))
     buttons()
   }
 
@@ -32,7 +39,7 @@ export function mountBatchCollections(panel, { json, post, run, selected }) {
       (!entry.scoped || assets.every(item => entry.libraryIds.includes(item.libraryId))))
     empty.hidden = loading || !loaded || allowed.length > 0
     const id = project.value
-    project.replaceChildren(new Option('Выберите проект', ''), ...allowed.map(entry => new Option(entry.name, entry.id)))
+    project.replaceChildren(new Option(labels().pickProject, ''), ...allowed.map(entry => new Option(entry.name, entry.id)))
     if (allowed.some(entry => entry.id === id)) project.value = id
     if (project.value !== id) clearCollections()
     buttons()
@@ -43,7 +50,7 @@ export function mountBatchCollections(panel, { json, post, run, selected }) {
     try {
       loading = true
       empty.hidden = true
-      status.textContent = 'Загружаются проекты…'
+      show(() => labels().loadingProjects)
       buttons()
       const records = await listProjects(json, { keepGoing: () => request === listing })
       if (request !== listing) return
@@ -51,13 +58,13 @@ export function mountBatchCollections(panel, { json, post, run, selected }) {
       loading = false
       loaded = true
       update()
-      status.textContent = ''
+      show(() => '')
     } catch (error) {
       if (request !== listing) return
       loading = false
       loaded = false
       buttons()
-      status.textContent = error.message
+      show(() => projectError(error, locale()))
     }
   }
 
@@ -66,7 +73,7 @@ export function mountBatchCollections(panel, { json, post, run, selected }) {
   })
   project.addEventListener('change', async () => {
     clearCollections()
-    status.textContent = ''
+    show(() => '')
     if (!project.value) return
     const request = detail
     try {
@@ -75,7 +82,7 @@ export function mountBatchCollections(panel, { json, post, run, selected }) {
       collection.append(...collections.map(entry => new Option(entry.name, entry.id)))
       if (collections.length === 1) collection.value = collections[0].id
     } catch (error) {
-      if (request === detail) status.textContent = error.message
+      if (request === detail) show(() => projectError(error, locale()))
     } finally {
       buttons()
     }
@@ -89,20 +96,24 @@ export function mountBatchCollections(panel, { json, post, run, selected }) {
     void run(async () => {
       try {
         const { changed } = await json(url, post({ action: 'add', assetIds }))
-        status.textContent = 'Добавлено файлов — ' + changed
+        show(() => labels().batchAdded(changed))
       } catch (error) {
-        status.textContent = error.message
+        show(() => projectError(error, locale()))
       }
     })
   })
   return {
     update,
+    translate() {
+      if (collection.options[0]) collection.options[0].textContent = labels().pickCollection
+      status.textContent = message()
+    },
     reset() {
       listing++
       loading = false
       projects = []
       panel.open = false
-      status.textContent = ''
+      show(() => '')
       clearCollections()
       update()
     },

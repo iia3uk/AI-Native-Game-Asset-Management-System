@@ -14,6 +14,11 @@ export async function verifyBatchAssets(webContents, waitFor, screenshot) {
     document.querySelector('#index-mode').click()
   }`)
   await waitFor(dialog + '.open && ' + idle)
+  const setLanguage = language => execute(
+    "document.querySelector('#index-language').value = " + JSON.stringify(language) +
+    "; document.querySelector('#index-language').dispatchEvent(new Event('change'))"
+  )
+  await setLanguage('en')
   await execute(`{
     document.querySelector('#index-library').value = ''
     document.querySelector('#index-search-mode').value = 'text'
@@ -31,11 +36,11 @@ export async function verifyBatchAssets(webContents, waitFor, screenshot) {
   let row = await find('woodland-cabin.glb')
   const cabin = await execute('(' + row + ').querySelector("button").dataset.id')
   await execute("document.querySelector('#index-selection [data-page]').click()")
-  await waitFor(selected + ".textContent === 'Выбрано 1 из 100'")
+  await waitFor(selected + ".textContent === '1 of 100 selected'")
   row = await find('pine-tree.glb')
   const pine = await execute('(' + row + ').querySelector("button").dataset.id')
   await execute('(' + row + ').querySelector("input").click()')
-  assert.match(await execute(selected + '.textContent'), /Выбрано 2 из 100 · вне страницы 1/)
+  assert.match(await execute(selected + '.textContent'), /2 of 100 selected · 1 on other pages/)
   await execute('(' + row + ').querySelector("button").click()')
   await waitFor(idle + " && document.querySelector('#index-name').textContent === 'pine-tree.glb'")
   await execute(`{
@@ -51,7 +56,7 @@ export async function verifyBatchAssets(webContents, waitFor, screenshot) {
   }`)
   const note = "document.querySelector('#index-note')"
   const metadata = "document.querySelector('#index-metadata')"
-  await waitFor(idle + " && document.querySelector('#index-batch [data-result]').textContent === 'Обновлено файлов — 2'")
+  await waitFor(idle + " && document.querySelector('#index-batch [data-result]').textContent === 'Files updated — 2'")
   assert.equal(await execute(note + '.value'), 'Несохранённая заметка')
   assert.match(await execute(metadata + '.elements.tags.value'), /проверено/)
   const project = await execute(`(async () => {
@@ -69,7 +74,7 @@ export async function verifyBatchAssets(webContents, waitFor, screenshot) {
   }`)
   await waitFor('!' + projectForm + ".querySelector('button').disabled")
   await execute(projectForm + '.requestSubmit()')
-  await waitFor(projectForm + ".querySelector('[role=status]').textContent === 'Добавлено файлов — 2' && " + idle)
+  await waitFor(projectForm + ".querySelector('[role=status]').textContent === 'Files added — 2' && " + idle)
   const ids = await execute(`(async () => {
     const params = new URLSearchParams({ collection: ${projectForm}.elements.collection.value })
     const response = await fetch('/api/index/projects/' + ${JSON.stringify(project.id)} + '/members?' + params)
@@ -83,7 +88,7 @@ export async function verifyBatchAssets(webContents, waitFor, screenshot) {
     await writeFile(screenshot, (await webContents.capturePage(undefined, { stayHidden: true })).toPNG())
   }
   await execute("document.querySelector('#index-selection [data-clear]').click()")
-  await waitFor(selected + ".textContent === 'Выбрано 0 из 100' && document.querySelector('#index-batch').hidden")
+  await waitFor(selected + ".textContent === '0 of 100 selected' && document.querySelector('#index-batch').hidden")
   await execute("document.querySelector('#index-close').click()")
   console.log('Desktop batch: selected files across filters, saved metadata, retained a draft and added both files to a collection.')
 }

@@ -1,6 +1,6 @@
 import { node, renderGraph } from './graph.js'
 import { relationLabels } from './labels.js'
-import { bindWorkspaceLanguage } from '../../shared/workspace-language.js'
+import { observeWorkspaceLanguage } from '../../shared/workspace-language.js'
 
 export function mountAssetRelations(panel, { json, openAsset }) {
   const summary = panel.querySelector('summary')
@@ -12,8 +12,8 @@ export function mountAssetRelations(panel, { json, openAsset }) {
   const documentName = documentBox.querySelector('strong')
   const closeDocument = documentBox.querySelector('button')
   const back = panel.querySelector('[data-back]')
-  const language = panel.querySelector('select')
-  const text = () => relationLabels[language.value]
+  let locale = 'ru'
+  const text = () => relationLabels[locale]
   const history = []
   let selected
   let pending
@@ -41,9 +41,8 @@ export function mountAssetRelations(panel, { json, openAsset }) {
 
   function renderLabels() {
     const labels = text()
-    panel.lang = language.value
+    panel.lang = locale
     summary.textContent = labels.title + (group?.members.length ? ' · ' + group.members.length : '')
-    language.setAttribute('aria-label', labels.language)
     closeDocument.textContent = labels.close
     const previous = history.at(-1)
     back.hidden = !previous
@@ -139,7 +138,10 @@ export function mountAssetRelations(panel, { json, openAsset }) {
     const destination = history.at(-1)
     if (destination) void navigate(destination.id, true)
   })
-  bindWorkspaceLanguage(language, render)
+  observeWorkspaceLanguage(language => {
+    locale = language
+    render()
+  })
   return {
     select(record) {
       if (record?.id === selected?.id) return

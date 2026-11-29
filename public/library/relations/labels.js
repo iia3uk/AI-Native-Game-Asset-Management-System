@@ -1,6 +1,6 @@
 export const relationLabels = {
   ru: {
-    title: 'Состав ассета', graph: 'Схема зависимостей', language: 'Язык схемы',
+    title: 'Состав ассета', graph: 'Схема зависимостей',
     current: 'Выбранный файл', shared: 'Связь с показанным файлом', fromFile: 'Ссылка из файла',
     fromPackage: 'Ссылка из отчёта импорта', other: 'Файлы группы без показанной связи',
     back: 'Назад к', loading: 'Загрузка связей…', reading: 'Чтение описания…', close: 'Закрыть описание',
@@ -17,7 +17,7 @@ export const relationLabels = {
     },
   },
   en: {
-    title: 'Asset composition', graph: 'Dependency graph', language: 'Graph language',
+    title: 'Asset composition', graph: 'Dependency graph',
     current: 'Selected file', shared: 'Link to a file already shown', fromFile: 'File reference',
     fromPackage: 'Import report reference', other: 'Group files without a displayed link',
     back: 'Back to', loading: 'Loading dependencies…', reading: 'Reading description…', close: 'Close description',
