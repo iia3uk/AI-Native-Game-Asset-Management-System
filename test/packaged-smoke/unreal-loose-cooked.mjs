@@ -20,16 +20,19 @@ test('The packaged workflow converts a grouped Unreal Content folder and stages 
   const root = await testDirectory(t)
   const incoming = join(root, 'incoming')
   const content = join(incoming, 'Content')
+  const example = join(content, 'Example')
   const destination = join(root, 'handoff')
-  await Promise.all([mkdir(content, { recursive: true }), mkdir(destination)])
+  await Promise.all([mkdir(example, { recursive: true }), mkdir(destination)])
+  const textureRef = '/Game/Example/CookedColor'
   const source = [
     { path: 'EditorColor.uasset', content: sourceArtPackage(sourceArtPng(), { earlyTexture: true, compressed: true }) },
     ...cookedTexture({ name: 'CookedColor', format: 'PF_G8', width: 1, height: 1, pixels: Buffer.from([86]), external: true }),
-    ...cookedMaterial({ name: 'CookedPaint', textures: [{ parameter: 'BaseColor', value: '/Game/CookedColor' }] }),
+    ...cookedMaterial({ name: 'MI_Panel', textures: [{ parameter: 'BaseColor', value: textureRef }],
+      streaming: [{ path: textureRef }] }),
     ...cookedStaticMesh({ name: 'CookedModel', external: true }),
     ...cookedSoundWave({ name: 'CookedTone', streaming: true, format: 'OGG', payload: zenOgg }),
   ]
-  await Promise.all(source.map(file => writeFile(join(content, file.path), file.content)))
+  await Promise.all(source.map(file => writeFile(join(example, file.path), file.content)))
   const executable = join(packaged, 'Asset Viewer.exe')
   const cli = join(packaged, 'resources', 'app.asar', 'scripts', 'asset-viewer.mjs')
   const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1', ASSET_VIEWER_DATA_DIR: join(root, 'data'), ASSET_VIEWER_CUE4PARSE: '' }
@@ -57,13 +60,13 @@ test('The packaged workflow converts a grouped Unreal Content folder and stages 
   assert.deepEqual(job.result.report.unrealCooked.meshes.derivatives, { fbx: 0, glb: 2 })
   const output = job.result.directory
   const manifest = JSON.parse(await readFile(join(output, 'manifest.json')))
-  const [sourceArt] = manifest.assets.find(row => row.sourcePath === 'EditorColor.uasset').exports
+  const [sourceArt] = manifest.assets.find(row => row.sourcePath === 'Example/EditorColor.uasset').exports
   assert.equal(sourceArt.channelOrder, 'bgra-to-rgba')
   assert.deepEqual(readPngRgb(await readFile(join(output, sourceArt.path))).rows, rgbaSourceRows)
-  const [texture] = manifest.assets.find(row => row.sourcePath === 'CookedColor.uasset').exports
-  const [material] = manifest.assets.find(row => row.sourcePath === 'CookedPaint.uasset').exports
-  const model = manifest.assets.find(row => row.sourcePath === 'CookedModel.uasset').exports
-  const [audio] = manifest.assets.find(row => row.sourcePath === 'CookedTone.uasset').exports
+  const [texture] = manifest.assets.find(row => row.sourcePath === 'Example/CookedColor.uasset').exports
+  const [material] = manifest.assets.find(row => row.sourcePath === 'Example/MI_Panel.uasset').exports
+  const model = manifest.assets.find(row => row.sourcePath === 'Example/CookedModel.uasset').exports
+  const [audio] = manifest.assets.find(row => row.sourcePath === 'Example/CookedTone.uasset').exports
   assert.deepEqual(await readFile(join(output, audio.path)), zenOgg)
   const previews = model.filter(entry => entry.format === 'glb')
   assert.deepEqual(previews.map(entry => [entry.lod, entry.metrics.triangles]), [[0, 2], [1, 1]])
@@ -81,5 +84,5 @@ test('The packaged workflow converts a grouped Unreal Content folder and stages 
   assert.equal(handoff.native.texturePreset, 'mobile')
   const nativeModel = handoff.native.objects.find(object => object.type === 'model')
   assert.match(await readFile(join(delivery.directory, nativeModel.component), 'utf8'), /texture: ".*\.png"/)
-  for (const file of source) assert.deepEqual(await readFile(join(content, file.path)), file.content)
+  for (const file of source) assert.deepEqual(await readFile(join(example, file.path)), file.content)
 })
