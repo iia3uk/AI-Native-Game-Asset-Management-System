@@ -1,7 +1,7 @@
 import { verifiedPrefabCollision } from '../../unity/bridge/prefab-collision.mjs'
 import { supportsDefoldCollisionMesh } from '../build-target.mjs'
 import { identityRotation, validCollisionShape, valueLimit } from './shapes.mjs'
-import { solidHull } from './hull.mjs'
+import { solidHull } from '../../../conversion/geometry/solid-hull.mjs'
 
 function toDefold({ type, center: [x, y, z], rotation: [qx, qy, qz, qw], size, vertices, indices }) {
   // The Unity FBX Exporter and Blender path reflects X when expressed in glTF world space.

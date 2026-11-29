@@ -24,6 +24,7 @@ export async function exportPackage({ output, scratch, entries, formats, blender
   let modelsConverted = 0
   let prefabCollisionShapes = 0
   const nativePrefabs = { converted: 0, requiresEngine: 0, collisionShapes: 0 }
+  const meshBudget = { remaining: 262_144 }
   for (const [index, entry] of entries.entries()) {
     signal?.throwIfAborted()
     entry.exports = []
@@ -45,7 +46,7 @@ export async function exportPackage({ output, scratch, entries, formats, blender
     }
     if (textPrefabs && entry.kind === 'prefab' && entry.output) {
       const artifacts = deadline.aborted ? [{ format: 'glb', role: 'prefab', status: 'failed', issue: 'batch-time-limit' }] :
-        await publishTextPrefab(entry, { store, sources, scratch, signal: nativeSignal })
+        await publishTextPrefab(entry, { store, sources, scratch, signal: nativeSignal, meshBudget })
       entry.exports.push(...artifacts)
       const [model, collision] = artifacts
       if (model.status === 'converted') nativePrefabs.converted++

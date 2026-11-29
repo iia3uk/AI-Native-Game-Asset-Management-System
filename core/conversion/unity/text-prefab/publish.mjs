@@ -10,10 +10,9 @@ import { savePrefabCollision } from '../prefab-collision.mjs'
 import { PrefabInputError, prefabMethod, prefabVersion, requirePrefab, verifiedUnityText } from './documents.mjs'
 import { readStaticPrefab } from './hierarchy.mjs'
 import { staticPrefabCollision } from './collision.mjs'
-import { readTextMesh } from './mesh.mjs'
+import { readReferencedTextMesh } from './mesh-source.mjs'
 
 const materialIssue = 'unity-prefab-material-unsupported'
-const referenceIssue = 'unity-prefab-mesh-reference'
 const linear = value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
 
 async function buildGlb(hierarchy, sources, root, signal) {
@@ -79,14 +78,10 @@ async function buildGlb(hierarchy, sources, root, signal) {
     if (node.parentIndex !== null) (nodes[node.parentIndex].children ??= []).push(index)
     if (!node.active || !node.render) continue
     const { mesh, material } = node.render
-    const source = sources.byGuid.get(mesh?.guid)
-    requirePrefab(source?.output && source.fileIDs.includes(mesh.fileID) && /\.asset$/i.test(source.sourcePath), referenceIssue)
-    const key = source.id + ':' + mesh.fileID
+    const key = mesh?.guid + ':' + mesh?.fileID
     if (!geometries.has(key)) {
       requirePrefab(geometries.size < 64, 'unity-prefab-geometry-limit')
-      const text = await verifiedUnityText(root, source, signal)
-      requirePrefab(text, referenceIssue)
-      const geometry = readTextMesh(text, mesh.fileID, signal)
+      const geometry = await readReferencedTextMesh(root, sources.byGuid, mesh, signal)
       const attributes = Object.fromEntries([...geometry.channels].map(([name, channel]) => [name, accessor(channel, 34962)]))
       const submeshes = geometry.submeshes.map(indices => accessor(indices, 34963))
       geometries.set(key, { name: geometry.name, attributes, submeshes })
@@ -102,7 +97,7 @@ async function buildGlb(hierarchy, sources, root, signal) {
   return { bytes: encodeGlb(document, buffers, size), bindings }
 }
 
-export async function publishTextPrefab(entry, { store, scratch, signal, sources }) {
+export async function publishTextPrefab(entry, { store, scratch, signal, sources, meshBudget }) {
   const details = { format: 'glb', role: 'prefab', method: prefabMethod, unityGUID: entry.id, converterVersion: prefabVersion }
   let directory
   try {
@@ -120,7 +115,7 @@ export async function publishTextPrefab(entry, { store, scratch, signal, sources
     if (color.restored) file = await modelArtifact(directory, 'asset.glb', 'glb', signal)
     requirePrefab(file, 'unity-prefab-invalid-glb')
     const name = posix.basename(entry.sourcePath, posix.extname(entry.sourcePath))
-    const shapes = staticPrefabCollision(hierarchy)
+    const shapes = await staticPrefabCollision(hierarchy, { root: store.root, sources: sources.byGuid, meshBudget, signal })
     const model = await store.save('Previews/' + entry.id + '/Prefab/' + name + '.glb', file, {
       ...details, status: 'converted', ...(color.sources?.length && { embeddedSourceTextures: color.sources }),
       ...(shapes.status === 'partial' && { issues: ['unity-prefab-collision-partial'] }),

@@ -16,7 +16,7 @@ async function responseJson(response, status) {
   return body
 }
 
-export async function autoImportUnityPrefab(server, root, fixture, unityEditorVersion, shapes = 5) {
+export async function autoImportUnityPrefab(server, root, fixture, unityEditorVersion) {
   const folder = join(root, 'watched-prefabs')
   const destination = join(root, 'automatic-handoff')
   await Promise.all([mkdir(folder), mkdir(destination)])
@@ -47,7 +47,7 @@ export async function autoImportUnityPrefab(server, root, fixture, unityEditorVe
   assert.deepEqual(finished.report.defold.issues, [])
   const deliveries = finished.report.defold.projects.flatMap(project => project.exports)
   assert.ok(deliveries.length && deliveries.every(delivery => delivery.compatibility === 'bob-build-pass'))
-  assert.equal(deliveries.reduce((count, delivery) => count + (delivery.collisionShapes ?? 0), 0), shapes)
+  assert.equal(deliveries.reduce((count, delivery) => count + (delivery.collisionShapes ?? 0), 0), 5)
   assert.ok(finished.report.previews.indexed > 0)
   const { jobs } = await responseJson(await server.request(automation + '/' + finished.id + '/jobs'), 200)
   const packages = jobs.filter(job => job.type === 'package-import')
@@ -62,7 +62,7 @@ export async function verifyUnityPrefabDefold(t, server, root, job, row, { engin
   const model = row.exports.find(file => file.role === 'prefab' && file.format === 'glb')
   assert.equal(model?.status, 'converted', JSON.stringify(row.exports))
   const collision = row.exports.find(file => file.role === 'collision-shapes')
-  const shapes = ['box', 'sphere', 'capsule', ...(!engineless ? ['hull', 'mesh'] : [])]
+  const shapes = ['box', 'sphere', 'capsule', 'hull', 'mesh']
   assert.equal(collision?.shapes, shapes.length)
   const document = JSON.parse(await readFile(join(job.result.directory, collision.path), 'utf8'))
   assert.equal(document.status, 'partial')
@@ -107,9 +107,8 @@ export async function verifyUnityPrefabDefold(t, server, root, job, row, { engin
   const generated = handoff.native.objects.find(object => object.sourceId === plan.source.id)
   assert.equal(generated.collisionShapeCount, shapes.length)
   const meshScene = handoff.native.files.find(file => file.path.endsWith('/collision-5.glb'))
-  assert.equal(Boolean(meshScene), !engineless)
-  assert.match(await readFile(join(handoff.directory, generated.collision), 'utf8'),
-    engineless ? /shape_type: TYPE_CAPSULE/ : /shape_type: TYPE_MESH/)
+  assert.ok(meshScene)
+  assert.match(await readFile(join(handoff.directory, generated.collision), 'utf8'), /shape_type: TYPE_MESH/)
   assert.match(await readFile(join(handoff.directory, generated.component), 'utf8'), /textures \{ sampler:/)
   const project = join(root, 'prefab-project')
   await mkdir(project)
@@ -119,7 +118,7 @@ export async function verifyUnityPrefabDefold(t, server, root, job, row, { engin
   await writeFile(config, originalConfig)
   const options = { asset: plan.source.id, editorVersion: handoff.native.bob.version, editorSha1: handoff.native.bob.sha1,
     protectedRoots: [], signal: AbortSignal.timeout(30_000) }
-  if (!engineless) await assert.rejects(() => installDefoldHandoff(handoff.directory, config,
+  await assert.rejects(() => installDefoldHandoff(handoff.directory, config,
     { ...options, editorVersion: '1.13.1', editorSha1: undefined }), { code: 'collision-needs-defold-mesh' })
   const installPlan = await installDefoldHandoff(handoff.directory, config, options)
   const installed = await installDefoldHandoff(handoff.directory, config, { ...options, key: installPlan.key })
@@ -131,7 +130,7 @@ export async function verifyUnityPrefabDefold(t, server, root, job, row, { engin
     writeFile(join(project, 'probe.collection'), 'name: "probe"\ninstances { id: "asset" prototype: ' +
       JSON.stringify(installed.objects[0]) + ' }\ninstances { id: "probe" prototype: "/probe.go" }\n'),
     writeFile(join(project, 'probe.go'), 'components { id: "probe" component: "/probe.script" }\n'),
-    writeFile(join(project, 'probe.script'), probe(engineless)),
+    writeFile(join(project, 'probe.script'), probe()),
   ])
   const bundle = join(root, 'prefab-bundle')
   await run('java', ['-jar', bob, '--root', project, '--archive', '--variant', 'debug',
@@ -162,7 +161,7 @@ export async function verifyUnityPrefabDefold(t, server, root, job, row, { engin
   t.diagnostic('Bob ' + handoff.native.bob.version + ' built and ran ' + shapes.length + ' installed colliders')
 }
 
-function probe(engineless) {
+function probe() {
   // Test the shape positions, heights and a point beyond the X-aligned capsule center.
   const boxX = -(1.2 + 0.2 * Math.cos(Math.PI / 6) + 0.1 * Math.sin(Math.PI / 6))
   const boxZ = 0.85 - 0.2 * Math.sin(Math.PI / 6) + 0.1 * Math.cos(Math.PI / 6)
@@ -172,7 +171,7 @@ function probe(engineless) {
     [-2.75, 2.5, 0.65], [-1.25, 2.5, 0.65], [-2, 3.25, 0.65], [-2, 2.5]]
   return `local group = { hash("asset") }
 local rays = {
-${(engineless ? rays.slice(0, 5) : rays).map(ray => '    {' + ray.join(', ') + '},').join('\n')}
+${rays.map(ray => '    {' + ray.join(', ') + '},').join('\n')}
 }
 function init(self)
     timer.delay(0.2, false, function()

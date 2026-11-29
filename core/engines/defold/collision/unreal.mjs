@@ -3,7 +3,7 @@ import { unrealCollisionTriangles } from '../../../conversion/unreal/collision/t
 import { complexAsSimple } from '../../unreal/collision/physx.mjs'
 import { supportsDefoldCollisionMesh } from '../build-target.mjs'
 import { collisionRotation, collisionVector, identityRotation, shapeLimit, validCollisionShape, valueLimit } from './shapes.mjs'
-import { solidHull } from './hull.mjs'
+import { solidHull } from '../../../conversion/geometry/solid-hull.mjs'
 
 const radians = Math.PI / 180
 const unit = 0.01

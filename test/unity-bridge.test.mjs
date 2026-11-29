@@ -172,9 +172,9 @@ test('a Unity-authored static Prefab imports and runs in Defold with the engine-
     entry: join(resolve(packaged), 'resources/app.asar/server.mjs'),
   }) : await startServer(root, env)
   try {
-    const { job, path: watched } = await autoImportUnityPrefab(server, root, path, '', 3)
+    const { job, path: watched } = await autoImportUnityPrefab(server, root, path, '')
     assert.equal(job.status, 'completed', job.error)
-    assert.deepEqual(job.result.report.export.nativePrefabs, { converted: 1, requiresEngine: 1, collisionShapes: 3 })
+    assert.deepEqual(job.result.report.export.nativePrefabs, { converted: 1, requiresEngine: 1, collisionShapes: 5 })
     assert.equal(job.result.report.export.unity, undefined)
     const manifest = JSON.parse(await readFile(join(job.result.directory, 'manifest.json'), 'utf8'))
     const row = manifest.assets.find(asset => asset.sourcePath.endsWith('/PhysicsPrefab.prefab'))

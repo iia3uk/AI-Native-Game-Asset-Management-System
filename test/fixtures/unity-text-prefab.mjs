@@ -5,15 +5,18 @@ const header = '%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n'
 const links = '  m_CorrespondingSourceObject: {fileID: 0}\n  m_PrefabInstance: {fileID: 0}\n  m_PrefabAsset: {fileID: 0}\n'
 const doc = (type, id, name, fields) => '--- !u!' + type + ' &' + id + '\n' + name + ':\n' + links + fields
 const ids = { mesh: '1'.repeat(32), prefab: '2'.repeat(32), unsupported: '3'.repeat(32),
-  material: '4'.repeat(32), texture: '5'.repeat(32), invalid: '6'.repeat(32) }
+  material: '4'.repeat(32), texture: '5'.repeat(32), invalid: '6'.repeat(32), collider: '7'.repeat(32) }
 
-function mesh() {
-  const data = Buffer.alloc(3 * 32)
-  const vertices = [
-    [0, 0, 0, 0, 0, 1, 0, 0],
-    [1, 0, 0, 0, 0, 1, 1, 0],
-    [0, 1, 0, 0, 0, 1, 0, 1],
-  ]
+const triangle = [
+  [0, 0, 0, 0, 0, 1, 0, 0],
+  [1, 0, 0, 0, 0, 1, 1, 0],
+  [0, 1, 0, 0, 0, 1, 0, 1],
+]
+
+function mesh(vertices, indices) {
+  const data = Buffer.alloc(vertices.length * 32)
+  const indexBuffer = Buffer.alloc(indices.length * 2)
+  indices.forEach((value, index) => indexBuffer.writeUInt16LE(value, index * 2))
   for (const [index, fields] of vertices.entries()) {
     fields.forEach((value, field) => data.writeFloatLE(value, index * 32 + field * 4))
   }
@@ -22,11 +25,11 @@ function mesh() {
     return '    - stream: 0\n      offset: ' + offset + '\n      format: 0\n      dimension: ' + dimension + '\n'
   }).join('')
   return header + doc(43, 4300000, 'Mesh', '  m_Name: Mesh\n  serializedVersion: 12\n' +
-    '  m_SubMeshes:\n  - serializedVersion: 2\n    firstByte: 0\n    indexCount: 3\n    topology: 0\n' +
-    '    baseVertex: 0\n    firstVertex: 0\n    vertexCount: 3\n' +
-    '  m_BindPose: []\n  m_MeshCompression: 0\n  m_IndexFormat: 0\n  m_IndexBuffer: 000001000200\n' +
-    '  m_VertexData:\n    serializedVersion: 3\n    m_VertexCount: 3\n    m_Channels:\n' + channels +
-    '    m_DataSize: 96\n    _typelessdata: ' + data.toString('hex') + '\n  m_StreamData:\n    size: 0\n    path:\n')
+    '  m_SubMeshes:\n  - serializedVersion: 2\n    firstByte: 0\n    indexCount: ' + indices.length + '\n    topology: 0\n' +
+    '    baseVertex: 0\n    firstVertex: 0\n    vertexCount: ' + vertices.length + '\n' +
+    '  m_BindPose: []\n  m_MeshCompression: 0\n  m_IndexFormat: 0\n  m_IndexBuffer: ' + indexBuffer.toString('hex') +
+    '\n  m_VertexData:\n    serializedVersion: 3\n    m_VertexCount: ' + vertices.length + '\n    m_Channels:\n' + channels +
+    '    m_DataSize: ' + data.length + '\n    _typelessdata: ' + data.toString('hex') + '\n  m_StreamData:\n    size: 0\n    path:\n')
 }
 
 function prefab(meshId) {
@@ -39,18 +42,26 @@ function prefab(meshId) {
     '  m_Children:' + (children.length ? '\n' + children.map(value => '  - {fileID: ' + value + '}\n').join('') : ' []\n') +
     '  m_Father: {fileID: ' + parent + '}\n')
   return header + gameObject(1, 'Root', [2]) + transform(2, 1, 0, [11], '{x: 0, y: 0, z: 0}') +
-    gameObject(10, 'Static panel', [11, 12, 13, 14]) + transform(11, 10, 2, [], '{x: 2, y: 1, z: -3}') +
+    gameObject(10, 'Static panel', [11, 12, 13, 14, 15, 16]) + transform(11, 10, 2, [], '{x: 2, y: 1, z: -3}') +
     doc(33, 12, 'MeshFilter', '  m_GameObject: {fileID: 10}\n  m_Mesh: {fileID: ' + meshId + ', guid: ' + ids.mesh + ', type: 2}\n') +
     doc(23, 13, 'MeshRenderer', '  m_GameObject: {fileID: 10}\n  m_Enabled: 1\n  m_Materials:\n' +
       '  - {fileID: 2100000, guid: ' + ids.material + ', type: 2}\n') +
     doc(65, 14, 'BoxCollider', '  m_GameObject: {fileID: 10}\n  m_Material: {fileID: 0}\n' +
-      '  m_Enabled: 1\n  m_IsTrigger: 0\n  m_Size: {x: 2, y: 2, z: 1}\n  m_Center: {x: 1, y: 0, z: 0}\n')
+      '  m_Enabled: 1\n  m_IsTrigger: 0\n  m_Size: {x: 2, y: 2, z: 1}\n  m_Center: {x: 1, y: 0, z: 0}\n') +
+    doc(64, 15, 'MeshCollider', '  m_GameObject: {fileID: 10}\n  m_Material: {fileID: 0}\n' +
+      '  m_Enabled: 1\n  m_IsTrigger: 0\n  m_Convex: 0\n  m_CookingOptions: 30\n' +
+      '  m_Mesh: {fileID: 4300001, guid: ' + ids.mesh + ', type: 2}\n') +
+    doc(64, 16, 'MeshCollider', '  m_GameObject: {fileID: 10}\n  m_Material: {fileID: 0}\n' +
+      '  m_Enabled: 1\n  m_IsTrigger: 0\n  m_Convex: 1\n  m_CookingOptions: 30\n' +
+      '  m_Mesh: {fileID: 4300000, guid: ' + ids.collider + ', type: 2}\n')
 }
 
 export function unityTextPrefabEntries() {
   const staticPrefab = prefab(4300000)
   return [
-    ...unityEntries(ids.mesh, 'Assets/Mesh.asset', mesh()),
+    ...unityEntries(ids.mesh, 'Assets/Mesh.asset', mesh(triangle, [0, 1, 2])),
+    ...unityEntries(ids.collider, 'Assets/Collider.asset',
+      mesh([...triangle, [0, 0, 2, 0, 0, 1, 1, 1]], [0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3])),
     ...unityEntries(ids.prefab, 'Assets/Solid.prefab', staticPrefab),
     ...unityEntries(ids.unsupported, 'Assets/Rigged.prefab', staticPrefab + doc(137, 18, 'SkinnedMeshRenderer', '')),
     ...unityEntries(ids.invalid, 'Assets/Missing.prefab', prefab(4300001)),

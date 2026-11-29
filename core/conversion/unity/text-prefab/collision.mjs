@@ -1,17 +1,23 @@
 import { Matrix4, Quaternion, Vector3 } from 'three'
 import { unityCollection, unityField } from '../../../materials/unity/yaml.mjs'
+import { collisionMeshValueLimit } from '../../geometry/collision-mesh.mjs'
 import { localId, vector3 } from './documents.mjs'
+import { textMeshCollider } from './mesh-collider.mjs'
 
 const up = new Vector3(0, 1, 0)
 const axis = [new Vector3(1, 0, 0), up, new Vector3(0, 0, 1)]
 const identity = [0, 0, 0, 1]
 
-function solidShape(collider, world, layer) {
+function solid(body, layer) {
+  return layer === '0' && unityField(body, 'm_Enabled') === '1' && unityField(body, 'm_IsTrigger') === '0' &&
+    localId(unityField(body, 'm_Material')) === '0' &&
+    !['m_IncludeLayers', 'm_ExcludeLayers'].some(key => /^    m_Bits: (?!0\r?$)\d+/m.test(unityCollection(body, key)))
+}
+
+function solidShape(collider, world) {
   const { body, type } = collider
   const center = vector3(body, 'm_Center')
-  if (!center || layer !== '0' || unityField(body, 'm_IsTrigger') !== '0' ||
-      localId(unityField(body, 'm_Material')) !== '0' ||
-      ['m_IncludeLayers', 'm_ExcludeLayers'].some(key => /^    m_Bits: (?!0\r?$)\d+/m.test(unityCollection(body, key)))) return null
+  if (!center) return null
   const xyz = axis.map((_, i) => new Vector3().setFromMatrixColumn(world, i))
   const scale = xyz.map(vector => vector.length())
   if (Math.min(...scale) <= 1e-6) return null
@@ -37,9 +43,11 @@ function solidShape(collider, world, layer) {
   return { type: 'capsule', center: location, rotation: rotation.toArray(), size: [radius * scale[0], height * scale[0]] }
 }
 
-export function staticPrefabCollision(nodes) {
+export async function staticPrefabCollision(nodes, { root, sources, meshBudget, signal }) {
   const world = []
   const shapes = []
+  let budget = Math.min(meshBudget.remaining, collisionMeshValueLimit)
+  let meshCount = 0
   let partial = false
   for (const node of nodes) {
     const transform = new Matrix4().compose(new Vector3(...node.translation),
@@ -49,10 +57,18 @@ export function staticPrefabCollision(nodes) {
     if (!node.active) continue
     for (const collider of node.colliders) {
       if (unityField(collider.body, 'm_Enabled') === '0') continue
-      const shape = shapes.length < 64 && unityField(collider.body, 'm_Enabled') === '1' && solidShape(collider, transform, node.layer)
-      if (shape && [...shape.center, ...shape.size].every(value => Number.isFinite(value) && Math.abs(value) <= 1e8) &&
-          shape.size.every(value => value >= 1e-6)) shapes.push(shape)
-      else partial = true
+      let shape
+      if (shapes.length < 64 && solid(collider.body, node.layer)) {
+        shape = collider.type === '64' ? ++meshCount <= 64 &&
+          await textMeshCollider(collider.body, transform, root, sources, budget, signal) : solidShape(collider, transform)
+      }
+      if (shape && [...shape.center, ...(shape.size ?? [])].every(value => Number.isFinite(value) && Math.abs(value) <= 1e8) &&
+          (shape.size?.every(value => value >= 1e-6) ?? true)) {
+        const values = (shape.vertices?.length ?? 0) + (shape.indices?.length ?? 0)
+        budget -= values
+        meshBudget.remaining -= values
+        shapes.push(shape)
+      } else partial = true
     }
   }
   return { status: partial ? 'partial' : shapes.length ? 'linked' : 'none', shapes }
