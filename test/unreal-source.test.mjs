@@ -156,3 +156,20 @@ test('isolated Unreal request and validated publication use separate modules and
   await writeFile(report, JSON.stringify(response))
   assert.equal(await readUnrealResults(root, targets, editor), null)
 })
+
+test('isolated Unreal project enables only installed engine Interchange plugins', async t => {
+  const root = await testDirectory(t)
+  const engine = join(root, 'Engine')
+  const executable = join(engine, 'Binaries', 'Win64', 'UnrealEditor-Cmd.exe')
+  const readPlugins = async name => {
+    const { project } = await createUnrealProject(join(root, name), [], undefined, { executable })
+    const data = JSON.parse(await readFile(project, 'utf8'))
+    assert.equal(data.DisableEnginePluginsByDefault, true)
+    return data.Plugins.map(plugin => plugin.Name)
+  }
+  assert.deepEqual(await readPlugins('without'), ['PythonScriptPlugin'])
+  await put(join(engine, 'Plugins', 'Interchange', 'Runtime', 'Interchange.uplugin'), '{}')
+  assert.deepEqual(await readPlugins('runtime'), ['PythonScriptPlugin', 'Interchange'])
+  await put(join(engine, 'Plugins', 'Interchange', 'Editor', 'InterchangeEditor.uplugin'), '{}')
+  assert.deepEqual(await readPlugins('editor'), ['PythonScriptPlugin', 'Interchange', 'InterchangeEditor'])
+})

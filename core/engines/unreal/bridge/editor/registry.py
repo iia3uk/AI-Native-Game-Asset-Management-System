@@ -14,7 +14,8 @@ DEPENDENCY_TYPES = ASSET_TYPES | {
 PHYSICS_DEPENDENCY_TYPES = {"PhysicalMaterial"}
 ENGINE_MODULES = {
     "/script/coreuobject", "/script/engine", "/script/physicscore", "/script/unrealed",
-    "/script/interchangeengine", "/script/navigationsystem", "/script/landscape",
+    "/script/interchangeengine", "/script/interchangecore", "/script/interchangefactorynodes",
+    "/script/interchangepipelines", "/script/interchangeimport", "/script/navigationsystem", "/script/landscape",
 }
 
 

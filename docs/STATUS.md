@@ -4,6 +4,8 @@ The current development version is `0.1.6`.
 
 ## Catalog
 
+- The isolated Unreal bridge enables the installed engine's Interchange plugins when available and recognizes their engine modules. An Unreal 5.8 isolated probe exported 14 previously blocked SciFi Jungle meshes; the probe used staged dependencies and disabled texture export, so it does not verify full material recovery or a packaged application update.
+
 - Unreal mesh import accepts native material parameter collections as dependencies without exporting them as standalone assets. Twenty Stylized Tree meshes converted with Unreal 5.8; automatic color texture recovery remains incomplete.
 
 - Fab glTF previews resolve external buffers and textures within their own pack even when the dependencies are not selectable catalog entries. The Flying Fantasy Town tomato model was opened and visually checked with its texture in the browser viewer.

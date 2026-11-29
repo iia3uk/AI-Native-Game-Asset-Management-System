@@ -35,7 +35,7 @@ export async function prepareUnrealExports({ workspace, source, selection, signa
   const stage = await stageUnrealContent(source, workspace, signal)
   if (!stage.targets.length) return { ...stage, results: new Map(), summary: { status: 'no-compatible-inputs' } }
   const editor = selection.editor
-  const files = await createUnrealProject(workspace, stage.targets, signal)
+  const files = await createUnrealProject(workspace, stage.targets, signal, { executable: selection.editor.executable })
   const failure = await runUnrealCommandlet(editor, workspace, files, signal)
   const report = !failure && await readUnrealResults(workspace, stage.targets, editor)
   if (!report) return { ...stage, results: new Map(), summary: { status: 'failed',
