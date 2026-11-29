@@ -94,9 +94,23 @@ export async function verifyDefoldAutomationProfiles(app, root, defoldTarget, bo
     const [delivery] = run.report.defold.projects[0].exports
     assert.equal(delivery.compatibility, 'bob-build-pass')
     assert.deepEqual(delivery.bob, { ...defoldTarget, platform: bobPlatform })
-    assert.equal(delivery.objects, 3)
     assert.equal(delivery.skipped, 1)
     const manifest = JSON.parse(await readFile(join(delivery.directory, 'asset-viewer-handoff.json'), 'utf8'))
+    const propEntry = manifest.entries.find(entry => entry.source.name === 'Prop.gltf')
+    const spriteEntry = manifest.entries.find(entry => entry.source.name === 'Sprite.png')
+    assert.ok(propEntry?.entry && spriteEntry?.entry, 'The source model and sprite must be included')
+    const expectedObjects = {
+      [propEntry.source.id]: 'model',
+      [spriteEntry.source.id]: 'sprite',
+    }
+    // Blender can add a GLB derivative alongside the original glTF.
+    const derivative = manifest.entries.find(entry =>
+      entry.source.name === 'Prop.glb' && entry.source.path.startsWith('Previews/'))
+    if (derivative) expectedObjects[derivative.source.id] = 'model'
+    assert.equal(delivery.objects, Object.keys(expectedObjects).length)
+    assert.equal(manifest.native.objects.length, delivery.objects)
+    assert.deepEqual(Object.fromEntries(manifest.native.objects.map(({ sourceId, type }) => [sourceId, type])),
+      expectedObjects)
     assert.equal(manifest.native.texturePreset, preset)
     assert.equal(manifest.native.textureMaxEdge, maxEdge)
     const profile = await readFile(join(delivery.directory, manifest.native.textureProfiles), 'utf8')
