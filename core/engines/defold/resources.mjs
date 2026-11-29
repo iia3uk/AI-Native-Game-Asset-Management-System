@@ -128,7 +128,7 @@ export async function writeDefoldResources(stage, manifest, signal, prefix = '')
   }
   await emit(manifest.native.collection, collection)
   if (manifest.native.texturePreset) {
-    const profile = defoldTextureProfile(manifest.native.texturePreset, prefix + manifest.folder)
+    const profile = defoldTextureProfile(manifest.native.texturePreset, prefix + manifest.folder, manifest.native.textureMaxEdge)
     if (!profile) throw new Error('Unknown Defold texture profile.')
     await emit(manifest.native.textureProfiles, profile)
   }

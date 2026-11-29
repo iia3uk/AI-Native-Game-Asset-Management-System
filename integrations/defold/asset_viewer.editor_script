@@ -146,7 +146,11 @@ local function confirm_import(path, source, plan)
     end
     if not present("Confirm Asset Viewer import", message .. "\nA new resource folder will be created.", "Import") then return end
     local result = install(path, source, plan.key)
-    present("Asset Viewer import complete", source.asset and result.objects[1] or result.collection)
+    local summary = source.asset and result.objects[1] or result.collection
+    if result.textureProfiles then
+        summary = summary .. "\nTexture profiles: " .. result.textureProfiles
+    end
+    present("Asset Viewer import complete", summary)
 end
 
 local supported = { glb = true, gltf = true, png = true, jpg = true, jpeg = true, wav = true, ogg = true }

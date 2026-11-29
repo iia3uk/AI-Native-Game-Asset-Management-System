@@ -242,7 +242,8 @@ export async function prepareProjectHandoff(index, projectId, collectionId, dest
     files: [...files.values()].map(({ path, sha256, size }) => ({ path, sha256, size })),
     ...(physics && { native: { ...defoldLayout(profile.folder, collectionId), physics,
       ...(target && { target }), ...(automationProfile && { automationProfile }),
-      ...(texturePreset && { texturePreset, textureProfiles: profile.folder + '/asset-viewer.texture_profiles' }),
+      ...(texturePreset && { texturePreset, textureMaxEdge: limits.maxTextureEdge,
+        textureProfiles: profile.folder + '/asset-viewer.texture_profiles' }),
       ...(bob && { profile: bob.profile, compatibility: 'bob-build-planned', bob: bob.stamp }) } }) }
   const key = createHash('sha256').update(JSON.stringify([destination, manifest])).digest('hex')
   const ready = entries.filter(entry => entry.entry).length

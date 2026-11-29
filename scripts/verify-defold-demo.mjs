@@ -84,7 +84,7 @@ try {
       'normalTexture', 'occlusionTexture', 'emissiveTexture']) assert.ok(material.includes(name), name)
   }
   await addDemoScene(result.directory, result)
-  automationProfiles = await verifyDefoldAutomationProfiles(app, root, defoldTarget)
+  automationProfiles = await verifyDefoldAutomationProfiles(app, root, defoldTarget, bob)
   console.log('Bob compiled the unattended Unity package workflow for HTML5 and Android with the pinned Defold build.')
 } finally {
   await app.close()

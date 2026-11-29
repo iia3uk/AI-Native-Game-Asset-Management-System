@@ -9,6 +9,7 @@ import { exportDestination, verifyExportDestination, verifyExportSpace } from '.
 import { packageHashPattern, validPackageSegment } from '../../../packages/source.mjs'
 import { readDefoldProject } from '../project.mjs'
 import { defoldLayout, writeDefoldResources } from '../resources.mjs'
+import { validDefoldTextureEdge } from '../platforms.mjs'
 import { pbrProfile } from '../bob.mjs'
 import { defoldBuildTarget, defoldSha1, defoldVersion, matchesDefoldBuild, supportsDefoldCollisionMesh } from '../build-target.mjs'
 import { validCollisionShapes } from '../collision/shapes.mjs'
@@ -95,6 +96,10 @@ async function prepare(source, projectFile, asset, editorBuild, protectedRoots, 
   const native = { ...defoldLayout(folder, manifest.collection.id), physics }
   if (['desktop', 'mobile', 'html5'].includes(manifest.native?.texturePreset)) {
     native.texturePreset = manifest.native.texturePreset
+    if (manifest.native.textureMaxEdge !== undefined) {
+      if (!validDefoldTextureEdge(manifest.native.textureMaxEdge)) throw invalid()
+      native.textureMaxEdge = manifest.native.textureMaxEdge
+    }
     native.textureProfiles = folder + '/asset-viewer.texture_profiles'
   }
   const publishedBob = manifest.native?.compatibility === 'bob-build-pass' ? manifest.native.bob : null
@@ -150,6 +155,7 @@ export async function installDefoldHandoff(source, project, {
     await rename(stage.path, join(reservation.path, 'content'))
     target = join(reservation.path, 'content')
     return { ...plan, directory: target, collection: '/' + prefix + generated.collection,
+      ...(generated.textureProfiles && { textureProfiles: '/' + prefix + generated.textureProfiles }),
       objects: generated.objects.map(({ prototype }) => '/' + prefix + prototype) }
   } finally {
     if (!target) {

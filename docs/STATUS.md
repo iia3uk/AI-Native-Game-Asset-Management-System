@@ -43,6 +43,8 @@ The current development version is `0.1.0`. Product and Beta development starts 
 
 ## Defold pipeline
 
+- Defold profiles bind the saved project texture edge to the build and use Basis Universal for model maps on Android and HTML5. Bob 1.14.0 and 1.14.1 each produced a 512×256 Basis UASTC texture from a linked 960×512 model map under a 960-pixel budget. The verifier reads the compiled `.texturec` header using Bob's own schema. The source Unity package retains the same bytes.
+
 - Windows discovery also finds editors listed in Defold's launch history. The Engine manager connects an installed editor using the native picker and verifies its bundled Bob. Pinned projects use an approved editor with the matching version and engine SHA. With standalone Bob and Java removed from the test launch environment, the pipeline built and ran the native demo on the installed Defold 1.14.0 and the Steam Defold 1.13.1.
 
 - New Unreal package collections can reuse a verified material-bound glTF and its linked texture files. Embedded maps with matching bytes share a single generated file per collection. Re-running `StylizedCraftAssets` produced 102 game objects with all 65 models. The resource payload totaled 108,584,901 bytes, including 246,009 bytes of generated Defold files. The previous run generated 137,538,107 bytes before counting staged inputs. Official Bob 1.14.1 compiled both new collections, and the Windows engine loaded them with the crystal and flower assets bound to their verified color maps. The source fingerprint matched.

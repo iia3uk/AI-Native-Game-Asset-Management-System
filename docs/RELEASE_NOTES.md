@@ -31,6 +31,7 @@
 - Watch a loose Unreal asset folder as a single set, including companion files, and publish its Defold collections. Package collections split by model bytes and object count.
 - Reuse verified glTF material links for new static Unreal collections and share byte-identical model textures within a Defold export.
 - Connect installed Defold editors in the Engine manager and validate exports with their bundled Bob and Java. Windows discovery includes launch history for Steam and portable installations.
+- Apply the project's texture-edge limit to the Defold build profile. Mobile and HTML5 now compress model maps with Basis Universal alongside atlases and tile sources. The Editor extension reports the imported profile path.
 - Transfer verified Unreal box, sphere, capsule and convex colliders to their static game objects in 3D Defold handoffs. The project preview and automation report include collision coverage.
 - Preserve the authored triangle mesh from supported cooked UE4 PhysX BodySetup records in **Use Complex Collision As Simple** mode. Defold 1.13.2 or later receives a static mesh collider.
 - Transfer box, sphere and capsule colliders from supported binary Unity imports. The export marks meshes that different GameObjects use with conflicting shapes.
