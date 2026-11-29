@@ -13,14 +13,16 @@ const maxEntries = 30_000
 
 export function defoldProjectFile(value) {
   const path = typeof value === 'string' && value.length <= 2048 ? absolutePath(value.trim()) : null
-  if (!path || basename(path) !== 'game.project') throw new IndexInputError('Укажите полный путь к файлу game.project.')
+  if (!path || basename(path) !== 'game.project') {
+    throw new IndexInputError('Укажите полный путь к файлу game.project.', { code: 'defold-project-path' })
+  }
   return path
 }
 
 export async function readDefoldProject(input, { signal, scanResources = true } = {}) {
   const path = defoldProjectFile(input)
   const root = await folderPath(dirname(path)).catch(() => null)
-  const fail = () => new IndexInputError('Не удалось прочитать выбранный game.project.')
+  const fail = () => new IndexInputError('Не удалось прочитать выбранный game.project.', { code: 'defold-project-unreadable' })
   if (!root) throw fail()
   const config = await readBoundedText(root, 'game.project', 256 * 1024).catch(() => null)
   if (config === null) throw fail()

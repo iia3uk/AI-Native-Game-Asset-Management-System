@@ -277,7 +277,7 @@ export function indexRoutes({ paths, ignoredWatchPaths = [], exportProtectedRoot
         const asset = index.asset(id)
         const scope = asset && index.libraryStorage(asset.libraryId)
         if (!asset || asset.missingSince || (scope && !sharedDirectoryAvailable(scope)) || !await fileInfo(asset.root, asset.path)) {
-          return json(response, 404, { error: 'Исходный файл недоступен.' })
+          return json(response, 404, { error: 'Исходный файл недоступен.', code: 'asset-source-unavailable' })
         }
         const folder = await openFolder(asset, scope)
         const file = folder.files.get(asset.path)
@@ -290,11 +290,13 @@ export function indexRoutes({ paths, ignoredWatchPaths = [], exportProtectedRoot
     } catch (error) {
       if (shutdown.signal.aborted) return json(response, 503, { error: 'Сервер завершает работу.' })
       if (error instanceof IndexInputError || error instanceof IndexConflictError) {
-        return json(response, error instanceof IndexInputError ? 400 : 409, { error: error.message, code: error.code })
+        return json(response, error instanceof IndexInputError ? 400 : 409, {
+          error: error.message, code: error.code, details: error.details,
+        })
       }
       if (error instanceof ScanChangeError) return json(response, 409, { error: error.message })
       if (['EACCES', 'EPERM', 'ENOENT', 'ENOTDIR'].includes(error.code)) {
-        return json(response, 409, { error: 'Каталог или файл недоступен. Проверьте путь и повторите операцию.' })
+        return json(response, 409, { error: 'Каталог или файл недоступен. Проверьте путь и повторите операцию.', code: 'file-unavailable' })
       }
       throw error
     }

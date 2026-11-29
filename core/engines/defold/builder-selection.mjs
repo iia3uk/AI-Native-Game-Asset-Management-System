@@ -6,7 +6,9 @@ import { assertBobTarget, defoldVersion } from './build-target.mjs'
 
 function candidates(text) {
   if (!text) return new Map()
-  const invalid = () => new IndexInputError('ASSET_VIEWER_DEFOLD_BOBS должен содержать JSON с версиями и абсолютными путями к bob.jar.')
+  const invalid = () => new IndexInputError('ASSET_VIEWER_DEFOLD_BOBS должен содержать JSON с версиями и абсолютными путями к bob.jar.', {
+    code: 'defold-bob-config',
+  })
   if (text.length > 32_768) throw invalid()
   let data
   try { data = JSON.parse(text) } catch { throw invalid() }

@@ -12,7 +12,7 @@ export function defoldBuildTarget(value) {
   const version = defoldVersion(value.version)
   const sha1 = defoldSha1(value.sha1)
   if (!version || (value.sha1 !== undefined && !sha1) || typeof value !== 'object' || Array.isArray(value)) {
-    throw new IndexInputError('Укажите версию Defold в формате 1.14.1 и, при необходимости, SHA-1 сборки.')
+    throw new IndexInputError('Укажите версию Defold в формате 1.14.1 и, при необходимости, SHA-1 сборки.', { code: 'defold-target-invalid' })
   }
   return { version, ...(sha1 && { sha1 }) }
 }
@@ -24,5 +24,8 @@ export function matchesDefoldBuild(target, actual) {
 export function assertBobTarget(target, stamp) {
   if (!target || !stamp || matchesDefoldBuild(target, stamp)) return
   const label = ({ version, sha1 }) => version + (sha1 ? ' (' + sha1 + ')' : '')
-  throw new IndexConflictError('Проект нацелен на Defold ' + label(target) + ', выбран Bob ' + label(stamp) + '.')
+  const details = { target: label(target), bob: label(stamp) }
+  throw new IndexConflictError('Проект нацелен на Defold ' + details.target + ', выбран Bob ' + details.bob + '.', {
+    code: 'defold-bob-mismatch', details,
+  })
 }

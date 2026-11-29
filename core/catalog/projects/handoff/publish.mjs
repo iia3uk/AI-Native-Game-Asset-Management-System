@@ -12,13 +12,13 @@ import { packageHashPattern } from '../../../packages/source.mjs'
 import { prepareProjectHandoff } from './plan.mjs'
 import { automaticHandoffName, reusableHandoff } from './reuse.mjs'
 
-const stale = () => new IndexConflictError('План передачи изменился. Проверьте его снова.')
+const stale = () => new IndexConflictError('План передачи изменился. Проверьте его снова.', { code: 'project-handoff-stale' })
 
 export async function projectHandoff(index, projectId, collectionId, input, {
   protectedRoots = [], preview, signal, libraryIds, engine, importDirectory, automatic, beforePublish, trackStages,
 } = {}) {
   if (!preview && (typeof input?.key !== 'string' || !packageHashPattern.test(input.key))) {
-    throw new IndexInputError('Проверьте план перед передачей файлов.')
+    throw new IndexInputError('Проверьте план перед передачей файлов.', { code: 'project-handoff-review' })
   }
   const deadline = AbortSignal.timeout(10 * 60_000)
   const task = signal ? AbortSignal.any([signal, deadline]) : deadline
@@ -31,7 +31,7 @@ export async function projectHandoff(index, projectId, collectionId, input, {
     const { plan, manifest, destination, files } = await prepare()
     if (preview) return plan
     if (plan.key !== input.key) throw stale()
-    if (!plan.ready) throw new IndexInputError('В плане нет готовых файлов для передачи.')
+    if (!plan.ready) throw new IndexInputError('В плане нет готовых файлов для передачи.', { code: 'project-handoff-empty' })
     if (automatic) {
       const reused = await reusableHandoff(destination, plan, manifest, task)
       if (reused) return reused
@@ -49,7 +49,9 @@ export async function projectHandoff(index, projectId, collectionId, input, {
         const temporary = join(stage.path, path)
         await mkdir(dirname(temporary), { recursive: true })
         if (!await checkedPath(stage.path, dirname(temporary))) throw stale()
-        const changed = () => new IndexConflictError('Не удалось подтвердить SHA-256 файла ' + sourcePath + '.')
+        const changed = () => new IndexConflictError('Не удалось подтвердить SHA-256 файла ' + sourcePath + '.', {
+          code: 'project-handoff-hash', details: { path: sourcePath },
+        })
         const verified = await readVerifiedFile(root, file, { temporary, signal: task, changed })
         if (verified.hash !== sha256) throw changed()
       }
@@ -102,8 +104,8 @@ export async function projectHandoff(index, projectId, collectionId, input, {
       }
     }
   } catch (error) {
-    if (deadline.aborted) throw new IndexConflictError('Истекло время передачи файлов.')
-    if (error.code === 'ENOSPC') throw new IndexConflictError('Недостаточно свободного места для передачи.')
+    if (deadline.aborted) throw new IndexConflictError('Истекло время передачи файлов.', { code: 'project-handoff-timeout' })
+    if (error.code === 'ENOSPC') throw new IndexConflictError('Недостаточно свободного места для передачи.', { code: 'export-space' })
     throw error
   }
 }

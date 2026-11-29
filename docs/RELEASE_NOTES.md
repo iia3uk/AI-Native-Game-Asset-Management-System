@@ -21,6 +21,7 @@
 - Use **Asset Assistant** to match several game tasks offline, see the reasons and gaps, and save selected results to a project collection.
 - Prepare a native Defold collection from a completed Unity or Unreal package, check it with the selected Bob build and import a game object or collection from the optional editor extension. [Defold workflow](DEFOLD.md).
 - Open Asset Viewer, search its local index and import approved resources from Defold Editor using the installed Windows application and its bundled runtime.
+- Use Russian or English in the main navigation and game projects, including Defold setup, collection actions and export messages.
 - Choose an installed Defold version for each project. Export reports show the intended engine build and the Bob build used. A configured builder with a different version or engine SHA-1 stops publication.
 - Save a staging folder in a library workflow to publish Defold collections after each indexed package import. The run reports the export path and can recover a verified collection after a restart.
 - Transfer verified Unreal box, sphere, capsule and convex colliders to their static game objects in 3D Defold handoffs. The project preview and automation report include collision coverage.

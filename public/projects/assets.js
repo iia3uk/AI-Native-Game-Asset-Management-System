@@ -1,11 +1,11 @@
 import { collectionMembersUrl, projectsUrl } from './data.js'
 import { mountProjectHandoff } from './handoff/index.js'
+import { projectAssetRow } from './asset-row.js'
+import { projectLabels } from './labels.js'
 
 const $ = name => document.getElementById('projects-' + name)
 const route = projectsUrl + '/'
 const pageSize = 12
-const reasonSource = { name: 'имя', path: 'папка', technical: 'классификация', metadata: 'метаданные' }
-const format = new Intl.NumberFormat('ru')
 
 function savePlan(plan) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(plan, null, 2) + '\n'], { type: 'application/json' }))
@@ -16,16 +16,20 @@ function savePlan(plan) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export function mountProjectAssets({ json, post, run, update, inspect, preview }) {
+export function mountProjectAssets({ json, post, run, update, inspect, preview, language, notify }) {
   const search = $('search')
   const results = $('results')
   const selected = new Set()
   let project
-  let collections
+  let collections = []
   let mode = 'recommend'
   let offset = 0
   let nextOffset = null
   let records = []
+  let rows = []
+  let summary = () => ''
+  const text = () => projectLabels[language()]
+  const number = value => new Intl.NumberFormat(language()).format(value)
   const collectionId = () => $('collection').value
   const collection = () => collections.find(entry => entry.id === collectionId())
   const membersUrl = () => collectionMembersUrl(project.id, collectionId())
@@ -35,76 +39,54 @@ export function mountProjectAssets({ json, post, run, update, inspect, preview }
     const count = selected.size
     const options = records.filter(asset => mode === 'collections' || asset.available)
     const all = options.length > 0 && options.every(asset => selected.has(asset.id))
-    $('select-all').textContent = all ? 'Снять выделение' : 'Выбрать всё на странице'
+    $('select-all').textContent = all ? text().clearSelection : text().selectAll
     $('select-all').disabled = !options.length || project?.archived
-    $('bulk').textContent = (mode === 'collections' ? 'Убрать из коллекции' : 'Добавить в коллекцию') + (count ? ' · ' + count : '')
+    $('bulk').textContent = (mode === 'collections' ? text().remove : text().add) + (count ? ' · ' + number(count) : '')
     $('bulk').disabled = !count || !collectionId() || project?.archived
   }
 
-  function item(asset) {
-    const row = document.createElement('li')
-    const checkbox = document.createElement('input')
-    const text = document.createElement('div')
-    const title = document.createElement('strong')
-    const path = document.createElement('small')
-    const evidence = document.createElement('small')
-    const buttons = document.createElement('div')
-    checkbox.type = 'checkbox'
-    checkbox.value = asset.id
-    checkbox.setAttribute('aria-label', 'Выбрать ' + asset.name)
-    checkbox.disabled = project.archived || (mode === 'recommend' && !asset.available)
-    checkbox.addEventListener('change', () => {
-      if (checkbox.checked) selected.add(asset.id)
-      else selected.delete(asset.id)
-      bulkButtons()
-    })
-    title.textContent = asset.name
-    path.textContent = asset.library + ' / ' + asset.path
-    const details = [
-      asset.classification?.description.ru,
-      asset.available ? '' : 'Файл недоступен',
-      asset.defoldFormat === 'conversion-required' ? 'Для Defold нужна конвертация' : '',
-      ...((asset.reasons ?? []).slice(0, 3).map(reason => (reason.label?.ru ?? reason.term) + ' (' + reasonSource[reason.source] + ')')),
-    ].filter(Boolean)
-    evidence.textContent = details.join(' · ')
-    text.append(title, path, evidence)
-    buttons.className = 'projects-result-buttons'
-    for (const [label, action, enabled] of [['Карточка', inspect, asset.available], ['Открыть', preview, asset.available]]) {
-      const button = document.createElement('button')
-      button.type = 'button'
-      button.className = 'control'
-      button.textContent = label
-      button.disabled = !enabled
-      button.addEventListener('click', () => void run(() => action(asset.id)))
-      buttons.append(button)
-    }
-    row.append(checkbox, text, buttons)
-    return row
+  function select(id, checked) {
+    if (checked) selected.add(id)
+    else selected.delete(id)
+    bulkButtons()
   }
 
-  function render(assets, status, from = 0, next = null) {
+  function translate() {
+    for (const row of rows) row.translate(language())
+    const options = $('collection').options
+    for (let i = 0; i < collections.length && i < options.length; i++) {
+      options[i].textContent = collections[i].name + ' · ' + number(collections[i].count)
+    }
+    $('results-status').textContent = summary(text())
+    bulkButtons()
+  }
+
+  function render(assets, describe = () => '', from = 0, next = null) {
     records = assets
     offset = from
     nextOffset = next
+    summary = describe
     selected.clear()
-    results.replaceChildren(...assets.map(item))
-    $('results-status').textContent = status
+    rows = assets.map(asset => projectAssetRow(asset, {
+      enabled: !project.archived && (mode === 'collections' || asset.available), select,
+      inspect: id => void run(() => inspect(id)), preview: id => void run(() => preview(id)),
+    }))
+    results.replaceChildren(...rows.map(item => item.row))
     $('prev').hidden = mode !== 'collections' || offset === 0
     $('next').hidden = mode !== 'collections' || nextOffset === null
     $('plan').disabled = !assets.length
-    bulkButtons()
+    translate()
   }
 
   async function recommend() {
     const params = new URLSearchParams({ q: search.elements.q.value, type: search.elements.type.value })
     const page = await json(route + project.id + '/recommend?' + params)
-    const status = [
-      page.assets.length ? 'Подобрано ' + format.format(page.assets.length) : 'Совпадений в заданных библиотеках и бюджете нет.',
-      page.limits.maxTriangles !== undefined && 'До ' + format.format(page.limits.maxTriangles) + ' треугольников',
-      page.rejected > 0 && 'Отклонено при проверке бюджета ' + format.format(page.rejected),
-      page.limited && 'Уточните запрос, чтобы сузить выборку.',
-    ].filter(Boolean).join(' · ')
-    render(page.assets, status)
+    render(page.assets, label => [
+      page.assets.length ? label.matches(number(page.assets.length)) : label.noMatches,
+      page.limits.maxTriangles !== undefined && label.triangleLimit(number(page.limits.maxTriangles)),
+      page.rejected > 0 && label.rejected(number(page.rejected)),
+      page.limited && label.refine,
+    ].filter(Boolean).join(' · '))
   }
 
   async function readMembers(from = 0) {
@@ -112,7 +94,7 @@ export function mountProjectAssets({ json, post, run, update, inspect, preview }
     if (from > 0 && !page.assets.length) return readMembers(Math.max(0, from - pageSize))
     const total = collection()?.count
     handoff.select(total ? project.id : null, collectionId())
-    render(page.assets, total ? 'В коллекции ' + format.format(total) : 'Добавьте файлы из результатов подбора.', from, page.nextOffset)
+    render(page.assets, label => total ? label.members(number(total)) : label.noMembers, from, page.nextOffset)
   }
 
   function paintMode() {
@@ -133,6 +115,8 @@ export function mountProjectAssets({ json, post, run, update, inspect, preview }
     handoff.reset()
     if (!project) {
       handoff.select(null, null)
+      $('collection').replaceChildren()
+      render([])
       return
     }
     if (fresh) {
@@ -141,7 +125,7 @@ export function mountProjectAssets({ json, post, run, update, inspect, preview }
     }
     if (collectionsView) mode = 'collections'
     const preferred = active ?? collectionId()
-    $('collection').replaceChildren(...collections.map(entry => new Option(entry.name + ' · ' + entry.count, entry.id)))
+    $('collection').replaceChildren(...collections.map(entry => new Option(entry.name + ' · ' + number(entry.count), entry.id)))
     if (collections.some(entry => entry.id === preferred)) $('collection').value = preferred
     paintMode()
     if (mode === 'recommend') return recommend()
@@ -155,7 +139,7 @@ export function mountProjectAssets({ json, post, run, update, inspect, preview }
       void run(async () => {
         mode = view
         paintMode()
-        render([], '')
+        render([])
         await (mode === 'recommend' ? recommend() : readMembers())
       })
     })
@@ -177,7 +161,7 @@ export function mountProjectAssets({ json, post, run, update, inspect, preview }
     const action = mode === 'collections' ? 'remove' : 'add'
     const { changed } = await json(membersUrl(), post({ action, assetIds: [...selected] }))
     await update(collectionId())
-    $('status').textContent = (action === 'add' ? 'Добавлено ' : 'Убрано из коллекции ') + format.format(changed)
+    notify(action === 'add' ? 'added' : 'removed', changed)
   }))
   $('collection-form').addEventListener('submit', event => {
     event.preventDefault()
@@ -191,9 +175,9 @@ export function mountProjectAssets({ json, post, run, update, inspect, preview }
     const params = new URLSearchParams({ collection: collectionId(), limit: pageSize, offset })
     const plan = await json(route + project.id + '/export-plan?' + params)
     savePlan(plan)
-    $('status').textContent = 'План страницы подготовлен · ' + format.format(plan.assets.length) + ' файлов'
+    notify('planReady', plan.assets.length)
   }))
   $('prev').addEventListener('click', () => void run(() => readMembers(Math.max(0, offset - pageSize))))
   $('next').addEventListener('click', () => void run(() => readMembers(nextOffset)))
-  return { show }
+  return { show, translate }
 }

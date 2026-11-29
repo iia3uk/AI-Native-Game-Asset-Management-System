@@ -1,13 +1,13 @@
 const $ = name => document.getElementById('projects-' + name)
 const numericLimits = ['maxTriangles', 'maxTextureEdge']
 
-export function projectEditor(form, libraries) {
+export function projectEditor(form, libraries, text, number) {
   const fields = form.elements
   const choices = $('libraries')
   const values = () => [...choices.querySelectorAll('input:checked')].map(input => input.value)
   const summary = () => {
     const count = values().length
-    $('scope-summary').textContent = 'Библиотеки · ' + (count || 'все')
+    $('scope-summary').textContent = text().scope(count ? number(count) : '')
   }
   choices.addEventListener('change', summary)
 
@@ -15,7 +15,7 @@ export function projectEditor(form, libraries) {
     form.reset()
     const selected = new Set(project?.libraryIds ?? [])
     const available = new Map(libraries().map(library => [library.id, library.name]))
-    for (const id of selected) if (!available.has(id)) available.set(id, 'Отключённая библиотека · ' + id.slice(0, 8))
+    for (const id of selected) if (!available.has(id)) available.set(id, null)
     choices.replaceChildren(...[...available].map(([id, name]) => {
       const label = document.createElement('label')
       const input = document.createElement('input')
@@ -23,10 +23,13 @@ export function projectEditor(form, libraries) {
       input.type = 'checkbox'
       input.value = id
       input.checked = selected.has(id)
-      label.append(input, name)
+      const caption = document.createElement('span')
+      if (name === null) caption.dataset.missingLibrary = id.slice(0, 8)
+      else caption.textContent = name
+      label.append(input, caption)
       return label
     }))
-    summary()
+    translate()
     for (const field of ['name', 'engine', 'genre', 'style', 'platform', 'brief', 'maxFileMiB', 'defoldProject']) {
       fields[field].value = project?.[field] ?? (field === 'engine' ? 'defold' : '')
     }
@@ -34,6 +37,13 @@ export function projectEditor(form, libraries) {
     fields.requireVerifiedDependencies.checked = Boolean(project?.limits.requireVerifiedDependencies)
     fields.defoldVersion.value = project?.defoldTarget?.version ?? ''
     fields.defoldBuildSha.value = project?.defoldTarget?.sha1 ?? ''
+  }
+
+  function translate() {
+    for (const caption of choices.querySelectorAll('[data-missing-library]')) {
+      caption.textContent = text().missingLibrary(caption.dataset.missingLibrary)
+    }
+    summary()
   }
 
   function read(project) {
@@ -53,5 +63,5 @@ export function projectEditor(form, libraries) {
       archived: project?.archived ?? false, ...(project && { revision: project.revision }) }
   }
 
-  return { show, read }
+  return { show, read, translate }
 }

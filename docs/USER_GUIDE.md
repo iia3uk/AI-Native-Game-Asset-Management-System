@@ -106,7 +106,7 @@ The build command handles one page. When it returns `nextCursor`, use that value
 
 ### Automate a library
 
-In the Automation panel, choose **Язык / Language** to switch the workflow form, preset messages, dates and run reports between Russian and English. The same selection applies to Overview, Processing Queue, System, Asset Assistant and the dependency graph for this session. Drafts, selected runs and file names keep their existing values.
+Use **Язык / Language** in Projects, Automation or Settings to switch between Russian and English. The choice also controls the main navigation, Overview, Processing Queue, Asset Assistant and the dependency graph. The viewer remembers your choice at the same local address. Project drafts, selected assets, workflow settings and file names keep their values when the language changes.
 
 Select a connected library under **Индекс** and open **Автоматизация**. Choose **При изменении файлов** or **По расписанию** under **Триггер**. Under **Условия импорта**, select package formats and optionally a relative subfolder such as `Incoming/Reviewed` and a maximum package size in MiB. The subfolder includes its descendants. The size includes recorded companions such as Unity resource files and IoStore partitions.
 

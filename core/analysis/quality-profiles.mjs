@@ -33,21 +33,27 @@ function presetFor(id) {
 }
 
 export function validateQualityLimits(input) {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new IndexInputError('Укажите пороги профиля.')
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw new IndexInputError('Укажите пороги профиля.', { code: 'quality-limits-required' })
+  }
   const limits = {}
   for (const [key, value] of Object.entries(input)) {
     const field = Object.hasOwn(qualityFields, key) && qualityFields[key]
-    if (!field) throw new IndexInputError('Неизвестная настройка профиля.')
+    if (!field) throw new IndexInputError('Неизвестная настройка профиля.', { code: 'quality-setting-unknown' })
     if (field.type === 'boolean') {
-      if (typeof value !== 'boolean') throw new IndexInputError('Некорректное значение настройки профиля.')
+      if (typeof value !== 'boolean') {
+        throw new IndexInputError('Некорректное значение настройки профиля.', { code: 'quality-setting-invalid' })
+      }
       if (value) limits[key] = true
     } else {
       if (!Number.isFinite(value) || (field.type === 'integer' && !Number.isSafeInteger(value)) ||
-          value < field.min || value > field.max) throw new IndexInputError('Некорректный порог профиля.')
+          value < field.min || value > field.max) throw new IndexInputError('Некорректный порог профиля.', { code: 'quality-limit-invalid' })
       limits[key] = value
     }
   }
-  if (limits.minExtent > limits.maxExtent) throw new IndexInputError('Минимальный габарит больше максимального.')
+  if (limits.minExtent > limits.maxExtent) {
+    throw new IndexInputError('Минимальный габарит больше максимального.', { code: 'quality-limit-order' })
+  }
   return limits
 }
 

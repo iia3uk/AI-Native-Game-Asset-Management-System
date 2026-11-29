@@ -78,7 +78,7 @@ export async function verifyAssistant(webContents, waitFor, screenshot) {
   assert.equal(await execute(coverage + '.textContent'), 'Matches for 2 of 3 tasks')
   assert.match(await execute(selection + '.textContent'), /2 selected/)
   await execute("document.querySelector('#assistant-open-collection').click()")
-  await waitFor("document.querySelector('#projects-dialog').open && document.querySelector('#projects-results-status').textContent === 'В коллекции 2'")
+  await waitFor("document.querySelector('#projects-dialog').open && document.querySelector('#projects-results-status').textContent === '2 assets in collection'")
   assert.deepEqual((await execute("Array.from(document.querySelectorAll('#projects-results strong')).map(card => card.textContent)")).sort(),
     ['pine-tree.glb', 'woodland-cabin.glb'])
   await execute("document.querySelector('#projects-close').click()")

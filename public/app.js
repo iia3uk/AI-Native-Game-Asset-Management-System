@@ -19,10 +19,12 @@ import { mountProjects } from './projects/workspace.js'
 import { mountDashboard } from './dashboard/index.js'
 import { mountAssistant } from './assistant/index.js'
 import { mountDesktopDrop } from './desktop-drop/controller.js'
+import { mountTopbar } from './navigation/topbar.js'
 
 const $ = id => document.getElementById(id)
+const topbar = mountTopbar(document.querySelector('.topbar'))
 const ui = Object.fromEntries([
-  'all-packs', 'candidate-packs', 'candidate-count', 'library-stats', 'search', 'category', 'result-count', 'pack-list',
+  'all-packs', 'candidate-packs', 'candidate-count', 'search', 'category', 'result-count', 'pack-list',
   'pack-category', 'pack-title', 'pack-author', 'stage-canvas', 'stage-image', 'audio-preview', 'stage-audio', 'audio-loop', 'stage-empty', 'stage-label',
   'fit', 'zoom-in', 'zoom-out', 'rotate', 'wireframe', 'texture-tools', 'texture-variant', 'animation-tools', 'animation', 'animation-in-place', 'play', 'model-stats',
   'view-options', 'lighting', 'part-tools', 'preview-part', 'color-source',
@@ -530,9 +532,7 @@ async function activateCatalog(folder, selection = {}) {
   fillCategories(ui.category, 'Все категории', false)
   ui.category.value = ''
   const total = state.packs.reduce((sum, pack) => sum + pack.models, 0)
-  ui['library-stats'].textContent = folder
-    ? counted(total, 'модель', 'модели', 'моделей') + ' · ' + counted(activeFolders().length, 'ветка', 'ветки', 'веток')
-    : counts(state.packs.length) + ' наборов · ' + counts(total) + ' 3D-файлов'
+  topbar.show({ models: total, packs: state.packs.length, roots: folder ? activeFolders().length : null })
   renderPacks()
   const first = state.packs.find(pack => pack.originalGroup === selection.pack && pack.originalFiles?.has(selection.file)) ??
     state.packs.find(pack => pack.id === selection.pack) ??
@@ -899,6 +899,6 @@ try {
     if (!ui['folder-dialog'].open) ui['folder-dialog'].showModal()
   }
 } catch (error) {
-  ui['library-stats'].textContent = 'Каталог недоступен'
+  topbar.show(null)
   status(error.message)
 }

@@ -2,7 +2,7 @@ const build = ({ version, sha1 }) => version + (sha1 ? ' (' + sha1.slice(0, 10) 
 
 export const handoffLabels = {
   ru: {
-    title: 'Передать файлы в движок', language: 'Язык', destination: 'Папка назначения', browse: 'Обзор…',
+    title: 'Передать файлы в движок', destination: 'Папка назначения', browse: 'Обзор…',
     preview: 'Проверить коллекцию', publish: 'Копировать файлы', heading: 'Файлы и замечания',
     publishDefold: 'Экспортировать в Defold', restoredMaterials: count => 'Восстановлено материалов ' + count,
     checking: 'Проверяем коллекцию…', copying: 'Копируем и сверяем файлы…',
@@ -43,13 +43,14 @@ export const handoffLabels = {
     },
   },
   en: {
-    title: 'Prepare files for the engine', language: 'Language', destination: 'Destination folder', browse: 'Browse…',
+    title: 'Prepare files for the engine', destination: 'Destination folder', browse: 'Browse…',
     preview: 'Review collection export', publish: 'Copy files', heading: 'Files and issues',
     publishDefold: 'Export to Defold', restoredMaterials: count => count + ' material slots restored',
     checking: 'Checking the collection…', copying: 'Copying and verifying files…',
-    result: (ready, skipped, files, bytes) => ready + ' ready · ' + skipped + ' skipped · ' + files + ' files · ' + bytes,
-    done: (files, folder) => files + ' files copied · ' + folder,
-    objects: count => count + ' objects',
+    result: (ready, skipped, files, bytes) => ready + ' ready · ' + skipped + ' skipped · ' + files +
+      (files === '1' ? ' file · ' : ' files · ') + bytes,
+    done: (files, folder) => files + (files === '1' ? ' file copied · ' : ' files copied · ') + folder,
+    objects: count => count + (count === '1' ? ' object' : ' objects'),
     collisionShapes: count => count + ' collision shapes',
     target: value => 'Defold target ' + build(value),
     compatibility: {

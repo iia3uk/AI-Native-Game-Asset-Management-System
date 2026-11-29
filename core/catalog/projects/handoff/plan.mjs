@@ -112,13 +112,17 @@ export async function prepareProjectHandoff(index, projectId, collectionId, dest
 } = {}) {
   signal.throwIfAborted()
   const project = index.projects.get(projectId)
-  if (engine && project.engine !== engine) throw new IndexInputError('Проект не использует выбранный движок.')
-  if (bob && bob.stamp.platform !== bobPlatform(project.platform)) throw new IndexConflictError('Платформа проекта изменилась.')
+  if (engine && project.engine !== engine) {
+    throw new IndexInputError('Проект не использует выбранный движок.', { code: 'project-engine-mismatch' })
+  }
+  if (bob && bob.stamp.platform !== bobPlatform(project.platform)) {
+    throw new IndexConflictError('Платформа проекта изменилась.', { code: 'project-platform-changed' })
+  }
   assertBobTarget(project.defoldTarget, bob?.stamp)
   const options = { limit: handoffAssetLimit, libraryIds }
   const scope = libraryScope(project, libraryIds)
   const { collection, assets, nextOffset } = index.projects.members(projectId, collectionId, options)
-  if (nextOffset !== null) throw new IndexInputError('В одной передаче можно подготовить до 100 ассетов.')
+  if (nextOffset !== null) throw new IndexInputError('В одной передаче можно подготовить до 100 ассетов.', { code: 'project-handoff-count' })
   const roots = [...protectedRoots, ...index.libraries().map(library => library.root), ...index.packageStorage.paths()]
   if (project.defoldProject) roots.push(dirname(project.defoldProject))
   const destination = await exportDestination(destinationPath, roots)
@@ -151,27 +155,31 @@ export async function prepareProjectHandoff(index, projectId, collectionId, dest
         prefix = prefix ? prefix + '/' + segment : segment
         const key = portableKey(prefix)
         const prior = spellings.get(key)
-        if (prior && prior !== prefix) throw new IndexConflictError('Имена файлов совпадают при переносе между платформами.')
+        if (prior && prior !== prefix) {
+          throw new IndexConflictError('Имена файлов совпадают при переносе между платформами.', { code: 'project-handoff-name' })
+        }
         spellings.set(key, prefix)
       }
       const key = portableKey(file.path)
       const prior = files.get(key)
       if (prior) {
         if (prior.id !== file.id || prior.path !== file.path || prior.sha256 !== file.sha256) {
-          throw new IndexConflictError('Имена файлов совпадают при переносе между платформами.')
+          throw new IndexConflictError('Имена файлов совпадают при переносе между платформами.', { code: 'project-handoff-name' })
         }
         continue
       }
       files.set(key, file)
       bytes += file.size
-      if (bytes > byteLimit || files.size > fileLimit) throw new IndexInputError('Превышен лимит размера передачи.')
+      if (bytes > byteLimit || files.size > fileLimit) {
+        throw new IndexInputError('Превышен лимит размера передачи.', { code: 'project-handoff-size' })
+      }
     }
     entries.push({ source, entry: input[0].path, files: input.map(file => file.path), ...details })
   }
   const snapshot = index.projects.members(projectId, collectionId, options)
   if (index.projects.get(projectId).revision !== project.revision || snapshot.nextOffset !== null ||
       JSON.stringify(snapshot.assets.map(asset => asset.id)) !== JSON.stringify(assets.map(asset => asset.id))) {
-    throw new IndexConflictError('Коллекция или проект изменились. Проверьте план снова.')
+    throw new IndexConflictError('Коллекция или проект изменились. Проверьте план снова.', { code: 'project-handoff-changed' })
   }
   if (checkSpace && files.size) await verifyExportSpace(destination.path, bytes)
   const manifest = { version: 1, project: { id: projectId, name: project.name, engine: project.engine, platform: project.platform,

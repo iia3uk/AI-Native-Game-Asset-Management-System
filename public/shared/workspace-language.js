@@ -1,18 +1,29 @@
+const key = 'asset-viewer-language'
+const selectors = new Set()
+const updates = new Set()
+const supported = value => value === 'en' ? 'en' : 'ru'
 let language = 'ru'
-const workspaces = new Map()
+
+try { language = supported(globalThis.localStorage?.getItem(key)) } catch { /* Storage can be disabled. */ }
+
+export function observeWorkspaceLanguage(render) {
+  updates.add(render)
+  render(language)
+}
 
 export function bindWorkspaceLanguage(select, render) {
-  workspaces.set(select, render)
+  selectors.add(select)
   select.value = language
-  render()
+  observeWorkspaceLanguage(render)
   select.addEventListener('change', () => {
-    const next = select.value === 'en' ? 'en' : 'ru'
+    const next = supported(select.value)
     if (next === language) {
       select.value = language
       return
     }
     language = next
-    for (const field of workspaces.keys()) field.value = language
-    for (const update of workspaces.values()) update()
+    try { globalThis.localStorage?.setItem(key, language) } catch { /* Keep the current session usable. */ }
+    for (const field of selectors) field.value = language
+    for (const update of updates) update(language)
   })
 }

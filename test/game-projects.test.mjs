@@ -113,7 +113,7 @@ test('game projects shortlist by text, allowed libraries and measured limits, an
     assert.equal((await request(mixedUrl + '/export-plan' + mixedQuery)).assets[0].budget, 'pass')
 
     const { collection } = await post(url + '/collections', { name: 'Сосны' }, 201)
-    await post(url + '/collections', { name: 'сосны' }, 409)
+    assert.equal((await post(url + '/collections', { name: 'сосны' }, 409)).code, 'project-collection-exists')
     const members = url + '/members?collection=' + collection.id
     const plan = url + '/export-plan?collection=' + collection.id
     await post(members, { action: 'add', assetIds: [pine.id, secret.id] }, 400)

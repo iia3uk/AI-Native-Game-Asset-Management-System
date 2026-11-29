@@ -38,7 +38,7 @@ export async function projectExportPlan(index, projectId, collectionId, {
       issues: group.issues, truncated: group.truncated, ...(group.origin && { package: group.origin }) })
   }
   if (index.projects.get(projectId).revision !== project.revision) {
-    throw new IndexConflictError('Параметры проекта изменились. Постройте план снова.')
+    throw new IndexConflictError('Параметры проекта изменились. Постройте план снова.', { code: 'project-export-changed' })
   }
   return { version: 1, project: { id: project.id, name: project.name, engine: project.engine, platform: project.platform },
     handoffProfile: handoffProfile(project.engine), collection: page.collection, offset, nextOffset: page.nextOffset, assets }

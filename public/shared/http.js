@@ -6,6 +6,7 @@ export async function json(url, options) {
   if (!response.ok || !body) {
     const error = new Error(body?.error || 'Локальный сервер вернул HTTP ' + response.status)
     if (typeof body?.code === 'string') error.code = body.code
+    if (body?.details && typeof body.details === 'object') error.details = body.details
     throw error
   }
   return body

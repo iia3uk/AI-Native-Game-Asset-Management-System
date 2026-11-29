@@ -301,6 +301,16 @@ void launchSmoke().then(async ({ window, origin }) => {
   await verifyBatchAssets(webContents, waitFor, process.env.ASSET_VIEWER_SMOKE_BATCH_SCREENSHOT)
   await verifyAssistant(webContents, waitFor, process.env.ASSET_VIEWER_SMOKE_ASSISTANT_SCREENSHOT)
   await verifyStartupWithoutInterface()
+  await webContents.executeJavaScript(`{
+    const language = document.querySelector('#projects-language')
+    language.value = 'en'
+    language.dispatchEvent(new Event('change'))
+  }`)
+  const loaded = new Promise(resolve => webContents.once('did-finish-load', resolve))
+  webContents.reload()
+  await loaded
+  await waitFor("document.documentElement?.dataset.viewerReady === 'true' && document.querySelector('#projects-language').value === 'en' && document.querySelector('#projects-mode').textContent === 'Projects'")
+  console.log('Desktop language: the English locale survived a renderer reload.')
   assert.deepEqual(externalRequests, [])
   assert.equal(window.isVisible(), false)
   console.log('Desktop startup, demo, local audio playback, library watching, thumbnail cache, analysis, metadata, package import, pause, export, PBR material preview and renderer isolation passed.')

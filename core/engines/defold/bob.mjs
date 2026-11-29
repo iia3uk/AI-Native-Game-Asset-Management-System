@@ -14,7 +14,9 @@ export const baseProfile = 'defold-base-color-v1'
 export const pbrProfile = 'defold-gltf-pbr-v1'
 
 const run = promisify(execFile)
-const failure = detail => new IndexConflictError('Проверка Bob не прошла. ' + detail)
+const failure = (code, message, details) => new IndexConflictError('Проверка Bob не прошла. ' + message, {
+  code: 'defold-bob-' + code, details,
+})
 
 export function bobPlatform(target) {
   if (['ios', 'arm64-ios'].includes(target.trim().toLowerCase())) return 'arm64-ios'
@@ -30,18 +32,19 @@ export async function inspectBob(builder, target, signal) {
   const jar = absolutePath(builder)
   const file = jar && await lstat(jar).catch(() => null)
   if (extname(jar ?? '').toLowerCase() !== '.jar' || !file?.isFile()) {
-    throw failure('Укажите локальный bob.jar в ASSET_VIEWER_DEFOLD_BOB.')
+    throw failure('jar', 'Укажите локальный bob.jar в ASSET_VIEWER_DEFOLD_BOB.')
   }
   const platform = bobPlatform(target)
   const options = { timeout: 15_000, signal, windowsHide: true, maxBuffer: 4 * 1024 ** 2 }
   const { stdout } = await run('java', ['-jar', jar, '--version'], options).catch(error => {
     signal.throwIfAborted()
-    throw failure(error.killed ? 'Сборщик не ответил.' : 'Проверьте Java и bob.jar.')
+    if (error.killed) throw failure('unresponsive', 'Сборщик не ответил.')
+    throw failure('java', 'Проверьте Java и bob.jar.')
   })
   const identity = /bob\.jar version:\s*(\S+)\s+sha1:\s*([a-f0-9]{40})\b/i.exec(stdout)
   const version = defoldVersion(identity?.[1])
   const sha1 = defoldSha1(identity?.[2])
-  if (!version || !sha1) throw failure('Версия и SHA сборщика не определены.')
+  if (!version || !sha1) throw failure('identity', 'Версия и SHA сборщика не определены.')
   const archive = await run('jar', ['tf', jar], options).catch(() => null)
   signal.throwIfAborted()
   const files = new Set(archive?.stdout.split(/\r?\n/))
@@ -54,7 +57,7 @@ export async function buildDefoldHandoff(stage, { collection, physics, texturePr
   const { jar, file, stamp } = builder
   const current = await lstat(jar).catch(() => null)
   if (!current?.isFile() || current.ino !== file.ino || current.dev !== file.dev || !sameFile(current, file)) {
-    throw failure('Сборщик изменился после проверки.')
+    throw failure('jar-changed', 'Сборщик изменился после проверки.')
   }
   const config = join(stage.path, 'game.project')
   const binding = join(stage.path, 'asset-viewer.input_binding')
@@ -75,15 +78,17 @@ export async function buildDefoldHandoff(stage, { collection, physics, texturePr
     const output = [error.stderr, error.stdout].filter(Boolean).join('\n').split(/\r?\n/)
     const errors = output.findIndex(line => /^\s*ERROR:/.test(line))
     const at = errors >= 0 ? errors : output.findIndex(line => /SEVERE|Exception|Could not load/.test(line))
-    const detail = at < 0 ? '' : output.slice(at, at + 4).map(line => line.trim()).filter(Boolean).join(' ')
-    throw failure(detail.slice(0, 700) || (error.killed ? 'Превышено время сборки.' :
-      'Сборщик завершился с кодом ' + (error.code ?? 'unknown') + '.'))
+    const detail = at < 0 ? '' : output.slice(at, at + 4).map(line => line.trim()).filter(Boolean).join(' ').slice(0, 700)
+    if (detail) throw failure('build-output', detail, { output: detail })
+    if (error.killed) throw failure('timeout', 'Превышено время сборки.')
+    const exit = error.code ?? 'unknown'
+    throw failure('exit', 'Сборщик завершился с кодом ' + exit + '.', { exit })
   }
   await verifyExportDestination(stage)
   const build = await lstat(output)
-  if (!await checkedPath(stage.path, output) || !build.isDirectory()) throw failure('Каталог проверки изменился.')
+  if (!await checkedPath(stage.path, output) || !build.isDirectory()) throw failure('build-changed', 'Каталог проверки изменился.')
   await removeDirectory(stage, { path: output, dev: build.dev, ino: build.ino })
-  if (await lstat(output).catch(() => null)) throw failure('Каталог проверки остался занят.')
+  if (await lstat(output).catch(() => null)) throw failure('build-busy', 'Каталог проверки остался занят.')
   await unlink(config)
   await unlink(binding)
   return { compatibility: 'bob-build-pass', bob: stamp }

@@ -17,14 +17,17 @@ const json = data => JSON.stringify(data, null, 2) + '\n'
 const hashText = text => createHash('sha256').update(text).digest('hex')
 
 export async function exportDestination(input, protectedRoots, { exactIdentity = false } = {}) {
+  const invalid = () => new IndexInputError('Выберите существующую папку для экспорта.', { code: 'export-destination-invalid' })
   if (typeof input !== 'string' || input.length > 4096 || /[\x00-\x1f]/.test(input)) {
-    throw new IndexInputError('Выберите существующую папку для экспорта.')
+    throw invalid()
   }
   const path = await folderPath(input).catch(() => null)
-  if (!path) throw new IndexInputError('Выберите существующую папку для экспорта.')
+  if (!path) throw invalid()
   const canonicalRoots = await Promise.all(protectedRoots.filter(Boolean).map(root => realpath(root).catch(() => root)))
   if (canonicalRoots.some(root => inside(root, path))) {
-    throw new IndexInputError('Выберите папку вне подключённых библиотек и каталогов данных приложения.')
+    throw new IndexInputError('Выберите папку вне подключённых библиотек и каталогов данных приложения.', {
+      code: 'export-destination-protected',
+    })
   }
   if (exactIdentity) {
     const { dev, ino } = await stat(path, { bigint: true })
@@ -37,13 +40,15 @@ export async function exportDestination(input, protectedRoots, { exactIdentity =
 export async function verifyExportDestination({ path, dev, ino }) {
   const info = await stat(path).catch(() => null)
   if (!info?.isDirectory() || info.dev !== dev || info.ino !== ino || !await checkedPath(path, path)) {
-    throw new IndexConflictError('Папка назначения изменилась. Составьте план экспорта снова.')
+    throw new IndexConflictError('Папка назначения изменилась. Составьте план экспорта снова.', { code: 'export-destination-changed' })
   }
 }
 
 export async function verifyExportSpace(path, bytes) {
   const { bavail, bsize } = await statfs(path, { bigint: true })
-  if (bavail * bsize < BigInt(bytes + spaceReserve)) throw new IndexConflictError('Недостаточно свободного места для экспорта.')
+  if (bavail * bsize < BigInt(bytes + spaceReserve)) {
+    throw new IndexConflictError('Недостаточно свободного места для экспорта.', { code: 'export-space' })
+  }
 }
 
 async function collectFiles(directory, rows, byteLimit, signal) {

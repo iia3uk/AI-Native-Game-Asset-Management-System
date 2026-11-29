@@ -1,20 +1,19 @@
 import { byteSize } from '../../shared/byte-size.js'
-import { bindWorkspaceLanguage } from '../../shared/workspace-language.js'
+import { observeWorkspaceLanguage } from '../../shared/workspace-language.js'
 import { projectsUrl } from '../data.js'
 import { handoffLabels } from './labels.js'
 
 export function mountProjectHandoff(panel, { json, post, run, chooseFolder }) {
   const $ = key => panel.querySelector('[data-' + key + ']')
-  const language = $('language')
   const form = panel.querySelector('form')
   const destination = form.elements.destination
   let context
   let plan
   let progress
   let outcome
+  let locale
 
   function render() {
-    const locale = language.value
     const text = handoffLabels[locale]
     const number = new Intl.NumberFormat(locale)
     panel.lang = locale
@@ -92,7 +91,10 @@ export function mountProjectHandoff(panel, { json, post, run, chooseFolder }) {
     submit(true)
   })
   $('publish').addEventListener('click', () => submit(false))
-  bindWorkspaceLanguage(language, render)
+  observeWorkspaceLanguage(language => {
+    locale = language
+    render()
+  })
   return {
     select(projectId, collectionId) {
       panel.hidden = !projectId || !collectionId

@@ -6,6 +6,14 @@ import { dirname, join, sep } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { dialog } from 'electron'
 
+async function projectLanguage(webContents, value) {
+  await webContents.executeJavaScript(`{
+    const field = document.querySelector('#projects-language')
+    field.value = ${JSON.stringify(value)}
+    field.dispatchEvent(new Event('change'))
+  }`)
+}
+
 async function selectDefoldBuild(webContents, waitFor) {
   const edit = code => webContents.executeJavaScript(code)
   const panel = "document.querySelector('#projects-defold')"
@@ -41,6 +49,11 @@ async function selectDefoldBuild(webContents, waitFor) {
 }
 
 export async function verifyGameProjects(webContents, waitFor, screenshot) {
+  const game = join(process.env.ASSET_VIEWER_DATA_DIR, 'defold-project-smoke')
+  const projectFile = join(game, 'game.project')
+  await mkdir(game)
+  await writeFile(projectFile, '[project]\ntitle = Project resources smoke\n')
+  await writeFile(join(game, 'main.collection'), 'name: "main"\n')
   await webContents.executeJavaScript(`
     document.querySelector('#index-close').click()
     document.querySelector('#projects-mode').click()
@@ -55,11 +68,31 @@ export async function verifyGameProjects(webContents, waitFor, screenshot) {
     form.elements.platform.value = 'ПК'
     form.elements.brief.value = 'Рыбалка у озера в сосновом лесу. Нужны сосны и дома.'
     form.elements.maxTriangles.value = '5000'
-    form.requestSubmit()
+    form.elements.defoldProject.value = ${JSON.stringify(projectFile)}
   }`)
+  await projectLanguage(webContents, 'en')
+  assert.deepEqual(await webContents.executeJavaScript(`(() => {
+    const form = document.querySelector('#projects-form')
+    return [document.querySelector('#projects-heading').textContent,
+      document.querySelector('#projects-mode').textContent,
+      document.querySelector('#projects-handoff').lang,
+      form.elements.name.value, form.elements.defoldProject.value, form.elements.defoldVersion.value, form.elements.brief.placeholder]
+  })()`), ['Game projects', 'Projects', 'en', 'Сосновое озеро', projectFile, '1.14.1',
+    'Stylized fishing by a lake in a pine forest'])
+  await webContents.executeJavaScript("document.querySelector('#projects-form').requestSubmit()")
   const list = "document.querySelector('#projects-results')"
   await waitFor(list + ".textContent.includes('woodland-cabin.glb') && " + list + ".textContent.includes('pine-tree.glb')")
+  await waitFor("document.querySelector('#projects-status').textContent === 'Project saved.' && document.querySelector('#projects-collection').selectedOptions[0].textContent === 'Shortlist · 0'")
   assert.equal(await webContents.executeJavaScript("document.querySelector('[name=defoldVersion]').value"), '1.14.1')
+  const resources = "document.querySelector('#projects-defold [data-status]')"
+  await webContents.executeJavaScript(`
+    document.querySelector('#projects-defold').open = true
+    document.querySelector('#projects-defold [data-scan]').click()
+  `)
+  await waitFor(resources + ".textContent === 'Project resources smoke · 2D · 1 resource'")
+  await projectLanguage(webContents, 'ru')
+  assert.equal(await webContents.executeJavaScript(resources + '.textContent'), 'Project resources smoke · 2D · 1 ресурс')
+  await projectLanguage(webContents, 'en')
   if (screenshot) {
     await mkdir(dirname(screenshot), { recursive: true })
     await webContents.executeJavaScript('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
@@ -70,11 +103,31 @@ export async function verifyGameProjects(webContents, waitFor, screenshot) {
     for (const name of ['woodland-cabin.glb', 'pine-tree.glb']) {
       items.find(item => item.querySelector('strong').textContent === name).querySelector('input').click()
     }
-    document.querySelector('#projects-bulk').click()
+    items.find(item => item.querySelector('strong').textContent === 'pine-tree.glb').querySelector('input').focus()
   }`)
-  await waitFor("document.querySelector('#projects-status').textContent === 'Добавлено 2'")
+  await projectLanguage(webContents, 'ru')
+  assert.deepEqual(await webContents.executeJavaScript(`(() => {
+    const rows = Array.from(${list}.querySelectorAll('li:has(input:checked)'))
+    return [rows.map(row => row.querySelector('strong').textContent).sort(),
+      rows.every(row => row.querySelector('button').textContent === 'Карточка'),
+      document.activeElement.getAttribute('aria-label')]
+  })()`), [['pine-tree.glb', 'woodland-cabin.glb'], true, 'Выбрать pine-tree.glb'])
+  await projectLanguage(webContents, 'en')
+  assert.equal(await webContents.executeJavaScript("document.activeElement.getAttribute('aria-label')"), 'Select pine-tree.glb')
+  await webContents.executeJavaScript("document.querySelector('#projects-bulk').click()")
+  await waitFor("document.querySelector('#projects-status').textContent === 'Added 2'")
   await webContents.executeJavaScript("document.querySelector('#projects-collections-tab').click()")
-  await waitFor("document.querySelector('#projects-results-status').textContent === 'В коллекции 2'")
+  await waitFor("document.querySelector('#projects-results-status').textContent === '2 assets in collection'")
+  await webContents.executeJavaScript(`{
+    const form = document.querySelector('#projects-collection-form')
+    form.elements.name.value = 'Shortlist'
+    form.requestSubmit()
+  }`)
+  await waitFor("document.querySelector('#projects-status').textContent === 'A collection with that name already exists.'")
+  await projectLanguage(webContents, 'ru')
+  assert.equal(await webContents.executeJavaScript("document.querySelector('#projects-status').textContent"), 'Коллекция с таким названием уже есть.')
+  assert.equal(await webContents.executeJavaScript("document.querySelector('#projects-collection-form input').value"), 'Shortlist')
+  await projectLanguage(webContents, 'en')
   const output = join(process.env.ASSET_VIEWER_DATA_DIR, 'project-plan-smoke.json')
   let downloaded
   const download = new Promise(resolve => {
@@ -86,7 +139,7 @@ export async function verifyGameProjects(webContents, waitFor, screenshot) {
   })
   try {
     await webContents.executeJavaScript("document.querySelector('#projects-plan').click()")
-    await waitFor("document.querySelector('#projects-status').textContent.includes('План страницы подготовлен')")
+    await waitFor("document.querySelector('#projects-status').textContent.includes('Page export plan ready')")
     assert.equal(await Promise.race([download, delay(3000, 'timeout', { ref: false })]), 'completed')
     const plan = JSON.parse(await readFile(output, 'utf8'))
     assert.equal(plan.project.engine, 'defold')
@@ -95,10 +148,11 @@ export async function verifyGameProjects(webContents, waitFor, screenshot) {
     webContents.session.removeListener('will-download', downloaded)
   }
   await verifyProjectHandoff(webContents, waitFor, process.env.ASSET_VIEWER_SMOKE_PROJECT_HANDOFF_SCREENSHOT)
+  assert.equal(await readFile(projectFile, 'utf8'), '[project]\ntitle = Project resources smoke\n')
   await webContents.executeJavaScript(`Array.from(${list}.querySelectorAll('li'))
     .find(item => item.querySelector('strong').textContent === 'woodland-cabin.glb').querySelector('button').click()`)
   await waitFor("document.querySelector('#index-dialog').open && document.querySelector('#index-name').textContent === 'woodland-cabin.glb' && document.querySelector('#index-results').getAttribute('aria-busy') === 'false'")
-  console.log('Desktop projects: saved a project, selected two recommendations, downloaded a plan and opened the indexed card.')
+  console.log('Desktop projects: switched languages with drafts, focus, selections and scan results intact, then exported to Defold.')
 }
 
 async function verifyProjectHandoff(webContents, waitFor, screenshot) {
@@ -111,14 +165,15 @@ async function verifyProjectHandoff(webContents, waitFor, screenshot) {
       assert.ok(options.properties.includes('openDirectory'))
       return { canceled: false, filePaths: [destination] }
     }
+    await projectLanguage(webContents, 'en')
     await webContents.executeJavaScript(`{
       const panel = ${panel}
       panel.open = true
-      const language = panel.querySelector('[data-language]')
-      language.value = 'en'
-      language.dispatchEvent(new Event('change'))
-      panel.querySelector('[data-browse]').click()
+      panel.querySelector('input').value = 'relative-export-folder'
+      panel.querySelector('form').requestSubmit()
     }`)
+    await waitFor("document.querySelector('#projects-status').textContent === 'Choose an existing export folder.'")
+    await webContents.executeJavaScript(panel + ".querySelector('[data-browse]').click()")
     await waitFor(panel + ".querySelector('input').value === " + JSON.stringify(destination))
     await webContents.executeJavaScript(panel + ".querySelector('form').requestSubmit()")
     await waitFor(status + ".includes('2 ready · 0 skipped · 2 files')")
@@ -145,11 +200,7 @@ async function verifyProjectHandoff(webContents, waitFor, screenshot) {
         new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))`)
       await writeFile(screenshot, (await webContents.capturePage(undefined, { stayHidden: true })).toPNG())
     }
-    await webContents.executeJavaScript(`{
-      const language = ${panel}.querySelector('[data-language]')
-      language.value = 'ru'
-      language.dispatchEvent(new Event('change'))
-    }`)
+    await projectLanguage(webContents, 'ru')
     console.log('Desktop handoff: reviewed a Defold collection in English and verified both GLBs and their native objects.')
   } finally {
     dialog.showOpenDialog = showOpenDialog

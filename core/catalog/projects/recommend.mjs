@@ -28,7 +28,7 @@ export function recommendProject(index, projectId, options) {
 
 export function recommendAssets(index, project, { q = '', type = '', limit = 24, libraryIds } = {}) {
   pageSize(limit, 0, 50)
-  if (type && !assetTypes.has(type)) throw new IndexInputError('Некорректный тип ассета.')
+  if (type && !assetTypes.has(type)) throw new IndexInputError('Некорректный тип ассета.', { code: 'project-invalid-type' })
   const request = smartQuery(projectText(q, 300))
   const brief = smartQuery([project.style, project.genre, project.brief].join(' '))
   const required = topics(request.terms).slice(0, 28)

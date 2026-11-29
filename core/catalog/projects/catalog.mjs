@@ -42,7 +42,7 @@ export class GameProjectCatalog {
   get(id) {
     const row = this.#db.prepare(`SELECT id, name, settings, archived, revision, created_at AS createdAt, updated_at AS updatedAt
       FROM game_projects WHERE id = ?`).get(projectId(id))
-    if (!row) throw new IndexInputError('Игровой проект не найден.')
+    if (!row) throw new IndexInputError('Игровой проект не найден.', { code: 'project-not-found' })
     return this.#shape(row)
   }
 
@@ -52,12 +52,12 @@ export class GameProjectCatalog {
     return transaction(this.#db, () => {
       const stored = id && this.get(id)
       if (stored && (!Number.isSafeInteger(input.revision) || input.revision !== stored.revision)) {
-        throw new IndexConflictError('Проект уже изменился. Откройте сохранённую версию.')
+        throw new IndexConflictError('Проект уже изменился. Откройте сохранённую версию.', { code: 'project-changed' })
       }
       const available = this.#db.prepare('SELECT enabled FROM libraries WHERE id = ?')
       for (const library of libraryIds) {
         if (!available.get(library)?.enabled && !stored?.libraryIds.includes(library)) {
-          throw new IndexInputError('Выберите подключённые библиотеки.')
+          throw new IndexInputError('Выберите подключённые библиотеки.', { code: 'project-libraries-missing' })
         }
       }
       const now = timeNow()
@@ -66,7 +66,7 @@ export class GameProjectCatalog {
       this.#writeProject(key, name, { ...settings, ...(savedTarget && { defoldTarget: savedTarget }),
         ...(stored?.packageJobId && { packageJobId: stored.packageJobId }) },
         archived, libraryIds, now)
-      if (!stored) this.#insertCollection(key, 'Отбор', now)
+      if (!stored) this.#insertCollection(key, input.language === 'en' ? 'Shortlist' : 'Отбор', now)
       return this.get(key)
     })
   }
@@ -117,7 +117,7 @@ export class GameProjectCatalog {
 
   createCollection(id, input) {
     return transaction(this.#db, () => {
-      if (this.get(id).archived) throw new IndexConflictError('Восстановите проект, чтобы добавить коллекцию.')
+      if (this.get(id).archived) throw new IndexConflictError('Восстановите проект, чтобы добавить коллекцию.', { code: 'project-restore-to-create' })
       return this.#insertCollection(id, input)
     })
   }
@@ -128,14 +128,14 @@ export class GameProjectCatalog {
     const uuid = randomUUID()
     const { changes } = this.#db.prepare(`INSERT INTO game_collections VALUES (?, ?, ?, ?, ?)
       ON CONFLICT(project_id, name_key) DO NOTHING`).run(uuid, id, name, key, now)
-    if (!changes) throw new IndexConflictError('Коллекция с таким названием уже есть.')
+    if (!changes) throw new IndexConflictError('Коллекция с таким названием уже есть.', { code: 'project-collection-exists' })
     return { id: uuid, projectId: id, name, createdAt: now, count: 0 }
   }
 
   collection(id, collectionId) {
     const collection = this.#db.prepare(`SELECT ${collectionFields} FROM game_collections c WHERE c.id = ? AND c.project_id = ?`)
       .get(projectId(collectionId), projectId(id))
-    if (!collection) throw new IndexInputError('Коллекция проекта не найдена.')
+    if (!collection) throw new IndexInputError('Коллекция проекта не найдена.', { code: 'project-collection-missing' })
     return collection
   }
 
@@ -153,15 +153,17 @@ export class GameProjectCatalog {
 
   updateMembers(id, collectionId, input) {
     const assetIds = projectIds(input?.assetIds)
-    if (!assetIds.length || !['add', 'remove'].includes(input?.action)) throw new IndexInputError('Выберите файлы и действие.')
+    if (!assetIds.length || !['add', 'remove'].includes(input?.action)) {
+      throw new IndexInputError('Выберите файлы и действие.', { code: 'project-member-action' })
+    }
     return transaction(this.#db, () => {
       const project = this.get(id)
-      if (project.archived) throw new IndexConflictError('Восстановите проект, чтобы изменить коллекцию.')
+      if (project.archived) throw new IndexConflictError('Восстановите проект, чтобы изменить коллекцию.', { code: 'project-restore-to-edit' })
       this.collection(id, collectionId)
       const { filter, args } = filterLibraries(libraryScope(project))
       const find = this.#db.prepare(`SELECT 1 FROM ${assetTables} WHERE a.id = ? AND l.enabled = 1 AND a.missing_since IS NULL${filter}`)
       if (input.action === 'add' && assetIds.some(assetId => !find.get(assetId, ...args))) {
-        throw new IndexInputError('Один из выбранных файлов недоступен в библиотеках проекта.')
+        throw new IndexInputError('Один из выбранных файлов недоступен в библиотеках проекта.', { code: 'project-member-unavailable' })
       }
       const statement = this.#db.prepare(input.action === 'add' ?
         'INSERT OR IGNORE INTO game_collection_assets VALUES (?, ?, ?)' :

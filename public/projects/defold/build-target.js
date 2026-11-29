@@ -1,6 +1,6 @@
 const buildKey = (version, sha) => sha ? version + '@' + sha : version
 
-export function mountDefoldBuildTarget(panel, { form, json }) {
+export function mountDefoldBuildTarget(panel, { form, json, text }) {
   const version = form.elements.defoldVersion
   const sha = form.elements.defoldBuildSha
   const picker = panel.querySelector('[data-build-picker]')
@@ -13,7 +13,8 @@ export function mountDefoldBuildTarget(panel, { form, json }) {
     const selected = buildKey(version.value.trim(), sha.value)
     select.value = builds?.has(selected) ? selected : ''
     status.hidden = !sha.value
-    status.textContent = sha.value ? 'SHA-1 движка ' + sha.value : ''
+    status.textContent = sha.value ? text().engineSha(sha.value) : ''
+    if (select.options.length) select.options[0].textContent = text().chooseBuild
   }
 
   async function discover() {
@@ -25,7 +26,7 @@ export function mountDefoldBuildTarget(panel, { form, json }) {
       for (const { version, engineSha } of inventory.defold ?? []) {
         if (version) builds.set(buildKey(version, engineSha), { version, engineSha })
       }
-      select.replaceChildren(new Option('Выбрать версию…', ''), ...[...builds].map(([key, item]) =>
+      select.replaceChildren(new Option(text().chooseBuild, ''), ...[...builds].map(([key, item]) =>
         new Option(item.version + (item.engineSha ? ' · ' + item.engineSha.slice(0, 7) : ''), key)))
       picker.hidden = !builds.size
       render()
@@ -48,8 +49,5 @@ export function mountDefoldBuildTarget(panel, { form, json }) {
     render()
   })
   panel.addEventListener('toggle', () => void discover())
-  return () => {
-    render()
-    void discover()
-  }
+  return { translate: render, discover }
 }
