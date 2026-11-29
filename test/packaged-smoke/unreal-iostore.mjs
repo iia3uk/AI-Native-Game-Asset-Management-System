@@ -49,15 +49,19 @@ test('the packaged workflow publishes a textured Unreal IoStore model for Defold
   const cli = async (...args) => JSON.parse((await run(executable, [script, ...args, '--json'],
     { env, windowsHide: true, timeout: 55_000 })).stdout)
   const { id } = await cli('connect', incoming)
+  const mobile = await cli('project-save', '--set-json', JSON.stringify({ name: 'Mobile export', engine: 'defold', platform: 'Mobile' }))
   await cli('automation-set', id, '--set-json', JSON.stringify({ enabled: false, revision: 0,
-    defoldDestination: destination, settings: { formats: ['unreal-iostore'], exportFormats: 'glb',
+    defoldDestination: destination, defoldProfileProject: mobile.id, settings: { formats: ['unreal-iostore'], exportFormats: 'glb',
       previews: false, duplicates: false } }))
   const workflow = await cli('automation-run', id)
   assert.equal(workflow.phase, 'complete', JSON.stringify(workflow.report))
   assert.deepEqual(workflow.report.defold.issues, [])
-  const [{ directory, compatibility }] = workflow.report.defold.projects[0].exports
+  const [{ directory, compatibility, bob }] = workflow.report.defold.projects[0].exports
+  assert.equal(workflow.report.defold.profile.id, mobile.id)
   assert.equal(compatibility, env.ASSET_VIEWER_DEFOLD_BOB ? 'bob-build-pass' : 'bob-not-run')
+  if (bob) assert.equal(bob.platform, 'arm64-android')
   const { native } = JSON.parse(await readFile(join(directory, 'asset-viewer-handoff.json'), 'utf8'))
+  assert.equal(native.texturePreset, 'mobile')
   const model = native.objects.find(object => object.type === 'model')
   assert.ok(model, 'a native model is generated')
   const component = await readFile(join(directory, model.component), 'utf8')

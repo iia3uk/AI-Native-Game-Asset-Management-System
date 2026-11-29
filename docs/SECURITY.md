@@ -10,6 +10,8 @@ Direct editor import opens the catalog read-only and accepts one indexed asset I
 
 Automated Defold export requires an explicitly saved local staging destination. The worker rechecks directory identity and rejects destinations under a `game.project` before publication. A mismatched existing export is reported for review. Resume cleanup only considers recorded temporary siblings whose identities still match.
 
+The local automation profile copies a saved workspace's export settings and reads the linked project's physics setting through the existing read-only inspector. It stores the physics type with the rule. The game path stays in the source workspace. The worker's manifest and confirmation key cover the run's saved profile. A pinned build must match locally configured Bob before publication.
+
 Defold reads authored Unreal shapes only from the recorded import that produced the exact model. It verifies the bounded shape document against the package artifact hash and rejects stale publication keys when the shape evidence changes. Editor import validates the embedded shapes and the destination's physics mode.
 
 Defold's lower-LOD selection stays in the scoped library and the same recorded Unreal mesh. The planner matches paths, sizes and SHA-256 records against the index, and publication verifies the selected files by hash. A stale or ambiguous candidate cannot replace a collection member.

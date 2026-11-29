@@ -4,6 +4,8 @@
 
 Direct editor imports of saved collections reuse the scoped handoff planner with physics from the editor's open project. The confirmed installer preserves the project settings and rechecks membership, media evidence and the target before the final rename.
 
+The automation rule can capture export settings from an active Defold workspace. `core/processing/automation/defold-profile.mjs` resolves the platform, effective quality limits, optional build and linked physics. The run copies the rule's settings and passes this profile to the shared handoff planner. The source workspace and package collection keep their existing settings.
+
 `server.mjs` is the loopback HTTP adapter. The browser renderer starts in `public/app.js`. Fab remains a separate file-backed source. The browser components use the following boundaries.
 
 - `public/catalog/` owns folder sessions, saved categories, and the pack and file list views.

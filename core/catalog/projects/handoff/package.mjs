@@ -31,8 +31,12 @@ export async function prepareDefoldPackage(index, id, importDirectory, signal) {
   for (const asset of managed.assets) {
     signal.throwIfAborted()
     const seen = new Set()
-    const artifacts = packageArtifactPaths(asset).filter(file => recordedArtifact(file) &&
+    const available = packageArtifactPaths(asset).filter(file => recordedArtifact(file) &&
       formats.has(extension(file.path)) && !/preview|animation|collision/i.test(file.role ?? ''))
+    const originalModel = available.find(file => file.role === 'source' && models.includes(extension(file.path)))
+    // Keep the source-relative dependency paths for byte-identical original copies.
+    const artifacts = originalModel ? available.filter(file => file.method !== 'original-copy' ||
+      file.sha256 !== originalModel.sha256 || extension(file.path) !== extension(originalModel.path)) : available
     const lods = artifacts.filter(file => models.includes(extension(file.path)) && Number.isInteger(file.lod))
     const best = lods.length ? Math.min(...lods.map(file => file.lod)) : null
     const replaced = new Set(artifacts.filter(file => models.includes(extension(file.path)) &&

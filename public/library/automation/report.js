@@ -1,5 +1,5 @@
 import { labels as queueLabels } from '../../processing-queue/labels.js'
-import { automationLabels } from './labels.js'
+import { automationErrorText, automationLabels } from './labels.js'
 
 const jobStatusLabel = (job, labels) => labels[job.status === 'failed' ? 'failedJob' : job.status]
 
@@ -10,6 +10,9 @@ export function reportLines(report, locale, number) {
   const collisionShapes = exports.reduce((sum, item) => sum + (item.collisionShapes ?? 0), 0)
   const collisionWarnings = exports.reduce((sum, item) => sum + (item.collisionWarnings ?? 0), 0)
   const lowerLods = exports.reduce((sum, item) => sum + (item.lowerLods ?? 0), 0)
+  const skipped = exports.reduce((sum, item) => sum + (item.skipped ?? 0), 0) +
+    (report.defold?.issues ?? []).reduce((sum, issue) => sum + (issue.skipped ?? 0), 0)
+  const profile = report.defold?.profile
   return [
     labels.sourceFiles(number(report.scan.assets)),
     ...(report.scan.packageSourcesChanged ? [labels.changedPackages(number(report.scan.packageSourcesChanged))] : []),
@@ -21,6 +24,8 @@ export function reportLines(report, locale, number) {
     ] : []),
     ...(report.defold ? [
       labels.defoldOutputs(number(exports.length)),
+      ...(profile ? [labels.defoldProfileRun([profile.name, profile.platform].filter(Boolean).join(' · '))] : []),
+      ...(skipped ? [labels.defoldSkipped(number(skipped))] : []),
       ...(collisionShapes ? [labels.defoldCollisionShapes(number(collisionShapes))] : []),
       ...(collisionWarnings ? [labels.defoldCollisionWarnings(number(collisionWarnings))] : []),
       ...(lowerLods ? [labels.defoldLowerLods(number(lowerLods))] : []),
@@ -30,7 +35,7 @@ export function reportLines(report, locale, number) {
           labels.defoldBuild(item.bob.version, item.bob.platform),
         item.compatibility === 'bob-not-run' && labels.defoldUnverified,
       ].filter(Boolean).join(' · ')),
-      ...report.defold.issues.slice(0, 12).map(issue => issue.error),
+      ...report.defold.issues.slice(0, 12).map(issue => automationErrorText(locale, { code: issue.code, message: issue.error })),
     ] : []),
   ]
 }

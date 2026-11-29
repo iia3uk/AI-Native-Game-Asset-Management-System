@@ -3,6 +3,7 @@ import { automationErrorText, automationLabels, phaseLabels } from './automation
 import { mountAutomationPreset } from './automation/preset.js'
 import { jobLines, reportLines } from './automation/report.js'
 import { observeWorkspaceLanguage } from '../shared/workspace-language.js'
+import { listProjects } from '../projects/data.js'
 
 const endpoint = '/api/index/automation'
 
@@ -24,7 +25,7 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
   let numbers
   const date = time => dates.format(new Date(time))
   const number = count => numbers.format(count)
-  const ruleForm = automationForm(form)
+  const ruleForm = automationForm(form, text, number)
   let id
   let state
   let request = 0
@@ -38,6 +39,7 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
   let statusError
   let jobPage
   let inventory
+  let defoldProjects
   const visible = () => dialog.open && panel.open
   const currentRun = () => state?.runs.find(run => run.id === $('runs').value)
   const preset = mountAutomationPreset($('preset'), {
@@ -45,8 +47,9 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
     readSettings: () => ruleForm.get().settings,
     text, errorText,
     applySettings(settings) {
-      const { enabled, defoldDestination, unityEditorVersion } = ruleForm.get()
-      ruleForm.set({ enabled, settings, defoldDestination, unityEditorVersion })
+      const { enabled, defoldDestination, unityEditorVersion, defoldProfileProject } = ruleForm.get()
+      ruleForm.set({ enabled, settings, defoldDestination, unityEditorVersion, defoldProfileProject,
+        defoldProfile: state?.defoldProfile })
       markDirty()
     },
   })
@@ -117,6 +120,7 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
     numbers = new Intl.NumberFormat(locale)
     for (const node of panel.querySelectorAll('[data-label]')) node.textContent = text()[node.dataset.label]
     for (const node of panel.querySelectorAll('[data-placeholder]')) node.placeholder = text()[node.dataset.placeholder]
+    ruleForm.toggle()
     preset.translate()
     paint()
   }
@@ -240,6 +244,8 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
     request++
     jobRequest++
     preset.reset()
+    defoldProjects?.abort()
+    defoldProjects = null
   }
   function sync() {
     if (id !== library()) {
@@ -255,6 +261,15 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
     }
     if (visible()) {
       void refresh()
+      if (!defoldProjects) {
+        const controller = new AbortController()
+        defoldProjects = controller
+        listProjects(json, { signal: controller.signal }).then(projects => {
+          if (defoldProjects === controller) ruleForm.setDefoldProjects(projects)
+        }).catch(() => {
+          if (defoldProjects === controller) defoldProjects = null
+        })
+      }
       if (!inventory) {
         inventory = json('/api/index/engines').then(result => ruleForm.setEditors(result.unity.map(editor => editor.version)))
           .catch(() => { inventory = null })

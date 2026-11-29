@@ -67,6 +67,8 @@ For development, **Configure application** also accepts the trusted checkout's `
 
 In **Automation**, choose **Defold auto-export folder** and save the workflow. Use an existing local folder outside asset libraries and Defold projects. For each successful indexed package, the workflow prepares and publishes Defold collections during its report step. The report shows the export paths and errors. **Retry failed jobs** can retry a failed export, including after recovering a verified result. The destination is local to the saved workflow and stays outside downloaded presets. Clear the field and save to turn off automatic export for future runs.
 
+Select **Defold project settings** to apply an active workspace's platform, effective budget, engine build and linked project's physics type to package exports. Save the workflow again to pick up project edits. Running and retried jobs keep their own saved settings. With a pinned engine version, the workflow requires a matching Bob and reports a retryable export error if the builder is unavailable. The export uses the package's indexed library and records the selected settings and skipped assets in the handoff. The saved profile stays outside portable presets.
+
 Turning off package import keeps the saved destination dormant. Enabling import again uses that destination for later runs.
 
 For automatic text Prefab conversion, enable the `.unitypackage` format and pick an installed version in **Unity для .unitypackage**. Save the workflow with automatic runs enabled. A new package then goes through the Unity bridge and Blender, enters the catalog, and publishes to the configured Defold folder. The version stays in the local workflow and its run history. If Unity or Blender is unavailable, the run reports the failed job and lets you retry it. Choose **Без редактора** to return to independent extraction. [Unity Editor command line](https://docs.unity.com/en-us/engine/6000.0/manual/unity-editor/command-line-arguments/editor).
@@ -86,7 +88,9 @@ asset-viewer defold-collections --json
 asset-viewer defold-import-collection PROJECT_ID COLLECTION_ID "C:/games/MyGame/game.project" --json
 ```
 
-Without `--destination`, `automation-defold` prepares projects from completed package jobs in that workflow run. With an explicit destination it publishes reviewed-format collections to new folders and reports failures and skipped assets. `defold-install` previews by default. Pass the returned `--plan-key` to install. Use `--asset` with an indexed asset ID for one object or omit it for a collection. Pass `--editor-version` and `--editor-sha1` on both calls to check against the handoff's Bob build.
+`automation-defold` prepares projects from completed package jobs. Pass `--destination` to publish collections using the run's saved Defold export settings. Set `defoldProfileProject` to the workspace ID in the `automation-set` JSON. Use an empty string to return to default export settings.
+
+`defold-install` previews by default. Pass the returned `--plan-key` to install. Use `--asset` with an indexed asset ID for one object or omit it for a collection. Pass `--editor-version` and `--editor-sha1` on both calls to check against the handoff's Bob build.
 
 `defold-import-asset` provides the editor search-to-import path for scripts and CLI callers. Preview the selected indexed asset with the desired editor version and SHA-1. Pass the returned `--plan-key` with the same options to install the generated object.
 

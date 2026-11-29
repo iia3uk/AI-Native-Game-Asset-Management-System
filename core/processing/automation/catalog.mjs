@@ -8,6 +8,7 @@ import { automationPreset } from './preset.mjs'
 import { automationError } from './errors.mjs'
 import { DefoldActionState } from './defold-state.mjs'
 import { workflowUnityEditorVersion } from './unity-editor.mjs'
+import { verifyDefoldProfile } from './defold-profile.mjs'
 
 const identifier = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/
 const checkId = id => {
@@ -15,8 +16,9 @@ const checkId = id => {
 }
 const iso = time => time === null ? null : new Date(time).toISOString()
 const ruleSettings = settings => {
-  const { defoldTarget, unityEditorVersion, ...draft } = settings
+  const { defoldTarget, defoldProfile, unityEditorVersion, ...draft } = settings
   return { settings: draft, ...(defoldTarget && { defoldDestination: defoldTarget.path }),
+    ...(defoldProfile && { defoldProfile }),
     ...(unityEditorVersion && { unityEditorVersion }) }
 }
 const shape = row => {
@@ -69,7 +71,7 @@ export class AutomationCatalog {
       ...ruleSettings(rule ? storedAutomation(rule.settings) : defaultAutomation), nextAt: iso(rule?.next_at ?? null), runs }
   }
 
-  save(id, input, ignoredPaths = [], time = Date.now(), defoldTarget) {
+  save(id, input, ignoredPaths = [], time = Date.now(), defoldTarget, defoldProfile) {
     const library = this.#library(id)
     if (!input || typeof input.enabled !== 'boolean' || !Number.isSafeInteger(input.revision) || input.revision < 0) {
       throw automationError('state-required', 'Укажите состояние и версию сценария.')
@@ -91,8 +93,12 @@ export class AutomationCatalog {
       }
       const stored = previous && storedAutomation(previous.settings)
       const target = defoldTarget === undefined ? stored?.defoldTarget : defoldTarget
+      if (defoldProfile && !target) throw automationError('defold-profile-destination', 'Укажите папку автоэкспорта Defold.')
+      verifyDefoldProfile(this.#index.projects, defoldProfile)
+      const profile = target && (defoldProfile === undefined ? stored?.defoldProfile : defoldProfile)
       const selectedEditor = editor ?? stored?.unityEditorVersion
       const snapshot = { ...settings, ...(target && { defoldTarget: target }),
+        ...(profile && { defoldProfile: profile }),
         ...(selectedEditor && { unityEditorVersion: selectedEditor }) }
       this.#db.prepare(`INSERT INTO automation_rules (library_id, enabled, settings, next_at)
         VALUES (?, ?, ?, ?) ON CONFLICT(library_id) DO UPDATE SET enabled = excluded.enabled,

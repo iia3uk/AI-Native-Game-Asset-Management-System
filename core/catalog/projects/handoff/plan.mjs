@@ -31,7 +31,7 @@ export async function prepareIndexedDefoldAsset(index, id, { physics, importDire
   if (!asset || asset.missingSince || !asset.hash) throw new IndexInputError('Выбранный ассет недоступен.')
   const profile = handoffProfile('defold')
   const collisions = defoldCollisionLookup(index, importDirectory, null, signal, defoldVersion)
-  const { files, issue, ...options } = await planAsset(index, details, profile, { maxFileMiB: null }, {},
+  const { files, issue, ...options } = await planAsset(index, details, profile, null, {},
     signal, physics, collisions)
   if (!files) throw new IndexInputError('Ассет пока нельзя импортировать в Defold. ' + issue, { code: issue })
   const bytes = files.reduce((total, file) => total + file.size, 0)
@@ -72,11 +72,11 @@ function inspectEntry(index, entry, libraryIds) {
   return details
 }
 
-async function planAsset(index, { asset, analysis }, profile, project, limits, signal, physics, authoredCollision, tags) {
+async function planAsset(index, { asset, analysis }, profile, maxFileMiB, limits, signal, physics, authoredCollision, tags) {
   const { ext } = asset
   const formats = asset.kind === 'model' ? profile.models : asset.kind === 'image' ? profile.images : profile.audio
   if (!formats.includes(ext)) return { issue: 'convert-format', formats }
-  const budget = project.maxFileMiB !== null && asset.size > project.maxFileMiB * 1024 ** 2
+  const budget = maxFileMiB !== null && asset.size > maxFileMiB * 1024 ** 2
     ? 'fail' : index.projectQuality(asset, limits).status
   if (budget === 'fail' || budget === 'unknown') return { issue: 'budget-' + budget }
 
@@ -150,7 +150,7 @@ async function useBudgetLod(index, original, options, lookup, reserved, plan) {
 }
 
 export async function prepareProjectHandoff(index, projectId, collectionId, destinationPath, protectedRoots, signal, {
-  bob, libraryIds, engine, importDirectory, checkSpace = true, editor,
+  bob, libraryIds, engine, importDirectory, checkSpace = true, editor, automationProfile,
 } = {}) {
   signal.throwIfAborted()
   const project = index.projects.get(projectId)
@@ -158,10 +158,12 @@ export async function prepareProjectHandoff(index, projectId, collectionId, dest
     throw new IndexInputError('Проект не использует выбранный движок.', { code: 'project-engine-mismatch' })
   }
   if (editor && project.archived) throw new IndexInputError('Восстановите проект, чтобы импортировать коллекцию.')
-  if (bob && bob.stamp.platform !== bobPlatform(project.platform)) {
+  const platform = automationProfile?.platform ?? project.platform
+  const target = automationProfile ? automationProfile.defoldTarget : project.defoldTarget
+  if (bob && bob.stamp.platform !== bobPlatform(platform)) {
     throw new IndexConflictError('Платформа проекта изменилась.', { code: 'project-platform-changed' })
   }
-  assertBobTarget(project.defoldTarget, bob?.stamp)
+  assertBobTarget(target, bob?.stamp)
   const options = { limit: handoffAssetLimit, libraryIds }
   const scope = libraryScope(project, libraryIds)
   const { collection, assets, nextOffset } = index.projects.members(projectId, collectionId, options)
@@ -172,16 +174,17 @@ export async function prepareProjectHandoff(index, projectId, collectionId, dest
   const profile = handoffProfile(project.engine)
   const packageJob = project.engine === 'defold' && project.packageJobId ? index.jobs.get(project.packageJobId) : null
   const use3d = packageUses3d(packageJob) && (scope === undefined || scope.includes(packageJob.result.library?.id))
-  const physics = project.engine === 'defold' ? (editor?.physics ?? (project.defoldProject ?
+  const physics = project.engine === 'defold' ? (editor?.physics ?? automationProfile?.physics ?? (project.defoldProject ?
     (await readDefoldProject(project.defoldProject, { scanResources: false, signal })).physics : use3d ? '3D' : '2D')) : null
   const authoredCollision = physics && defoldCollisionLookup(index, importDirectory, packageJob, signal,
-    editor?.version ?? bob?.stamp.version ?? project.defoldTarget?.version)
+    editor?.version ?? bob?.stamp.version ?? target?.version)
   const lods = physics && defoldLodLookup(index, importDirectory, packageJob, signal)
-  const texturePreset = physics && defoldPlatform(project.platform)
-  const limits = projectBudget(project)
+  const texturePreset = physics && defoldPlatform(platform)
+  const limits = automationProfile?.limits ?? projectBudget(project)
+  const maxFileMiB = automationProfile ? automationProfile.maxFileMiB : project.maxFileMiB
   const reserved = new Set(assets.map(asset => asset.id))
   const planMedia = (details, tags) =>
-    planAsset(index, details, profile, project, limits, signal, physics, authoredCollision, tags)
+    planAsset(index, details, profile, maxFileMiB, limits, signal, physics, authoredCollision, tags)
   const files = new Map()
   const spellings = new Map()
   const entries = []
@@ -234,11 +237,11 @@ export async function prepareProjectHandoff(index, projectId, collectionId, dest
     throw new IndexConflictError('Коллекция или проект изменились. Проверьте план снова.', { code: 'project-handoff-changed' })
   }
   if (checkSpace && files.size) await verifyExportSpace(destination.path, bytes)
-  const manifest = { version: 1, project: { id: projectId, name: project.name, engine: project.engine, platform: project.platform,
+  const manifest = { version: 1, project: { id: projectId, name: project.name, engine: project.engine, platform,
     revision: project.revision }, collection, folder: profile.folder, entries,
     files: [...files.values()].map(({ path, sha256, size }) => ({ path, sha256, size })),
     ...(physics && { native: { ...defoldLayout(profile.folder, collectionId), physics,
-      ...(project.defoldTarget && { target: project.defoldTarget }),
+      ...(target && { target }), ...(automationProfile && { automationProfile }),
       ...(texturePreset && { texturePreset, textureProfiles: profile.folder + '/asset-viewer.texture_profiles' }),
       ...(bob && { profile: bob.profile, compatibility: 'bob-build-planned', bob: bob.stamp }) } }) }
   const key = createHash('sha256').update(JSON.stringify([destination, manifest])).digest('hex')

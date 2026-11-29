@@ -639,7 +639,13 @@
               <input name="defoldDestination" maxlength="4096" data-placeholder="noDefoldExport" placeholder="Без автоэкспорта" autocomplete="off">
             </label>
             <button class="control" type="button" data-defold-browse data-label="defoldBrowse" hidden>Выбрать папку…</button>
+            <label><span data-label="defoldProfile">Настройки проекта Defold</span>
+              <select name="defoldProfileProject">
+                <option value="" data-label="defoldProfileDefault">По умолчанию</option>
+              </select>
+            </label>
           </div>
+          <p class="notice" data-defold-profile-saved hidden></p>
         </fieldset>
         <div class="index-toolbar">
           <button class="control primary-control" type="submit" data-label="save">Сохранить сценарий</button>

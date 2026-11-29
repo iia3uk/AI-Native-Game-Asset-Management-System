@@ -59,6 +59,7 @@ export async function verifyGameProjects(webContents, waitFor, screenshot) {
     document.querySelector('#projects-mode').click()
   `)
   await waitFor("document.querySelector('#projects-dialog').open && !document.querySelector('#projects-new').disabled")
+  await webContents.executeJavaScript("document.querySelector('#projects-new').click()")
   await selectDefoldBuild(webContents, waitFor)
   await webContents.executeJavaScript(`{
     const form = document.querySelector('#projects-form')

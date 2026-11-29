@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rmdir, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
@@ -135,12 +136,6 @@ export async function verifyAutomation(webContents, waitFor, screenshot) {
     return [form.elements.assetCategory.value, form.elements.assetTag.value, form.elements.assetReview.value,
       form.elements.enabled.checked, document.querySelector('#index-automation [data-start]').disabled]
   })()`), ['Лес', 'проверено', 'candidate', false, true])
-  if (screenshot) {
-    await mkdir(dirname(screenshot), { recursive: true })
-    await webContents.executeJavaScript(`${panel}.scrollIntoView({ block: 'start' })
-      new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))`)
-    await writeFile(screenshot, (await webContents.capturePage(undefined, { stayHidden: true })).toPNG())
-  }
   const saved = "fetch('/api/index/automation?library=' + document.querySelector('#index-library').value).then(response => response.json())"
   assert.equal((await webContents.executeJavaScript(saved)).settings.assetFilter.category, 'Другая')
   await webContents.executeJavaScript("document.querySelector('#index-automation [data-rule]').requestSubmit()")
@@ -148,10 +143,54 @@ export async function verifyAutomation(webContents, waitFor, screenshot) {
   assert.deepEqual((await webContents.executeJavaScript(saved)).settings.assetFilter, preset.settings.assetFilter)
   assert.equal((await webContents.executeJavaScript(saved)).unityEditorVersion ?? '', installedVersion)
   assert.equal(await webContents.executeJavaScript(presetNotice), '')
+  await verifyDefoldProfile(webContents, waitFor, panel, saved, setLanguage, screenshot)
   await setLanguage('ru')
   await webContents.executeJavaScript(`
     ${panel}.querySelector('[data-job-panel]').open = false
     ${panel}.open = false
   `)
   console.log('Desktop automation: ran a filtered rule, translated its report and jobs, and validated and saved a preset in English.')
+}
+
+async function verifyDefoldProfile(webContents, waitFor, panel, saved, setLanguage, screenshot) {
+  const destination = await mkdtemp(join(tmpdir(), 'asset-viewer-workflow-profile-'))
+  try {
+    const { project } = await webContents.executeJavaScript(`fetch('/api/index/projects', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Web sample', engine: 'defold', platform: 'HTML5', limits: { maxTriangles: 250 } }),
+    }).then(response => response.json())`)
+    assert.ok(project)
+    const picker = panel + ".querySelector('[name=defoldProfileProject]')"
+    await webContents.executeJavaScript(`${panel}.open = false
+      new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))`)
+    await webContents.executeJavaScript(`${panel}.open = true; true`)
+    await waitFor(`[...${picker}.options].some(option => option.value === ${JSON.stringify(project.id)})`)
+    await webContents.executeJavaScript(`{
+      const form = ${panel}.querySelector('[data-rule]')
+      form.elements.imports.checked = true
+      form.elements.defoldDestination.value = ${JSON.stringify(destination)}
+      form.elements.defoldDestination.dispatchEvent(new Event('input', { bubbles: true }))
+      form.elements.defoldProfileProject.value = ${JSON.stringify(project.id)}
+      form.elements.defoldProfileProject.dispatchEvent(new Event('input', { bubbles: true }))
+      form.requestSubmit()
+    }`)
+    const hint = panel + ".querySelector('[data-defold-profile-saved]')"
+    await waitFor(`${hint}.textContent.includes('Profile revision 1 · up to 250 triangles')`)
+    await setLanguage('ru')
+    assert.equal(await webContents.executeJavaScript(`${picker}.value`), project.id)
+    assert.match(await webContents.executeJavaScript(`${hint}.textContent`), /Редакция профиля 1 · до 250 треугольников/)
+    const stored = await webContents.executeJavaScript(saved)
+    assert.equal(stored.defoldProfile.id, project.id)
+    assert.equal(stored.defoldProfile.limits.maxTriangles, 250)
+    assert.equal(stored.settings.defoldProfile, undefined)
+    if (screenshot) {
+      await mkdir(dirname(screenshot), { recursive: true })
+      await webContents.executeJavaScript(`${hint}.scrollIntoView({ block: 'center' })
+        new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))`)
+      await writeFile(screenshot, (await webContents.capturePage(undefined, { stayHidden: true })).toPNG())
+    }
+    console.log('Desktop automation: selected and saved the HTML5 project profile and switched its language.')
+  } finally {
+    await rmdir(destination)
+  }
 }

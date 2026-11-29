@@ -77,7 +77,9 @@ test('the packaged app classifies assets, searches offline and imports into Defo
     unityEntries('2'.repeat(32), 'Assets/ignored-texture.png', fixtureTexture))
   const destination = join(root, 'defold')
   await mkdir(destination)
+  const web = await query('project-save', '--set-json', JSON.stringify({ name: 'Web export', engine: 'defold', platform: 'HTML5' }))
   await query('automation-set', id, '--set-json', JSON.stringify({ enabled: false, revision: 0, defoldDestination: destination,
+    defoldProfileProject: web.id,
     settings: { formats: ['unitypackage'], packageFolder: 'Selected', maxPackageMiB: 1,
       exportFormats: 'glb', previews: false, duplicates: true } }))
   const run = await query('automation-run', id)
@@ -91,9 +93,12 @@ test('the packaged app classifies assets, searches offline and imports into Defo
   assert.deepEqual((await query('search', 'ignored-texture.png')).assets, [])
   const exported = run.report.defold
   assert.deepEqual(exported.issues, [])
-  const [{ directory, collection, objects, compatibility }] = exported.projects[0].exports
+  const [{ directory, collection, objects, compatibility, bob }] = exported.projects[0].exports
+  assert.equal(exported.profile.platform, 'HTML5')
+  assert.equal(exported.profile.id, web.id)
   assert.equal(objects, 1)
   assert.equal(compatibility, env.ASSET_VIEWER_DEFOLD_BOB ? 'bob-build-pass' : 'bob-not-run')
+  if (bob) assert.equal(bob.platform, 'wasm-web')
   assert.match(await readFile(join(directory, collection), 'utf8'), /prototype:.*\.go"/)
   const game = join(root, 'editor-project')
   await mkdir(game)

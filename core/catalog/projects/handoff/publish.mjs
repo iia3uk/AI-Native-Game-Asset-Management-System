@@ -16,6 +16,7 @@ const stale = () => new IndexConflictError('План передачи измен
 
 export async function projectHandoff(index, projectId, collectionId, input, {
   protectedRoots = [], preview, signal, libraryIds, engine, importDirectory, automatic, beforePublish, trackStages,
+  automationProfile,
 } = {}) {
   if (!preview && (typeof input?.key !== 'string' || !packageHashPattern.test(input.key))) {
     throw new IndexInputError('Проверьте план перед передачей файлов.', { code: 'project-handoff-review' })
@@ -24,9 +25,12 @@ export async function projectHandoff(index, projectId, collectionId, input, {
   const task = signal ? AbortSignal.any([signal, deadline]) : deadline
   try {
     const selected = index.projects.get(projectId)
-    const bob = selected.engine === 'defold' ? await selectDefoldBob(selected, task) : null
+    const bob = selected.engine === 'defold' ? await selectDefoldBob(automationProfile ?? selected, task) : null
+    if (automationProfile?.defoldTarget && !bob) {
+      throw new IndexInputError('Для выбранной версии Defold настройте локальный Bob.', { code: 'automation-defold-builder-missing' })
+    }
     const prepare = () => prepareProjectHandoff(index, projectId, collectionId, input?.destination, protectedRoots, task, {
-      bob, libraryIds, engine, importDirectory, checkSpace: !automatic,
+      bob, libraryIds, engine, importDirectory, checkSpace: !automatic, automationProfile,
     })
     const { plan, manifest, destination, files } = await prepare()
     if (preview) return plan

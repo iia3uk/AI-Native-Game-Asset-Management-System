@@ -8,6 +8,7 @@ import { checker, model, tone } from '../examples/defold-demo/media.mjs'
 import { addDemoScene } from '../examples/defold-demo/scene.mjs'
 import { inspectBob } from '../core/engines/defold/bob.mjs'
 import { startServer } from '../test/server-fixture.mjs'
+import { verifyDefoldAutomationProfiles } from '../test/fixtures/defold-automation-profile.mjs'
 
 const run = promisify(execFile)
 const cli = fileURLToPath(new URL('./asset-viewer.mjs', import.meta.url))
@@ -34,10 +35,13 @@ const fixture = { 'Panel.gltf': JSON.stringify(panel.document), 'Panel.bin': pan
   'Review.obj': 'v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n' }
 await Promise.all(Object.entries(fixture).map(([name, data]) => writeFile(join(libraryRoot, name), data)))
 
-const app = await startServer(root)
+const builderEnvironment = { ASSET_VIEWER_DEFOLD_BOB: fallbackBob,
+  ASSET_VIEWER_DEFOLD_BOBS: JSON.stringify({ [version]: bob }) }
+const app = await startServer(root, builderEnvironment)
 const env = { ...process.env, ASSET_VIEWER_DATA_DIR: join(root, 'data'), FAB_ASSETS_ROOT: app.fab,
-  ASSET_VIEWER_DEFOLD_BOB: fallbackBob, ASSET_VIEWER_DEFOLD_BOBS: JSON.stringify({ [version]: bob }) }
+  ...builderEnvironment }
 let result
+let automationProfiles
 try {
   async function read(response) {
     const body = await response.text()
@@ -80,6 +84,8 @@ try {
       'normalTexture', 'occlusionTexture', 'emissiveTexture']) assert.ok(material.includes(name), name)
   }
   await addDemoScene(result.directory, result)
+  automationProfiles = await verifyDefoldAutomationProfiles(app, root, defoldTarget)
+  console.log('Bob compiled the unattended Unity package workflow for HTML5 and Android with the pinned Defold build.')
 } finally {
   await app.close()
 }
@@ -130,9 +136,7 @@ console.log('Bob compiled the game object imported directly from the index and i
 await writeFile(targetConfig, settings)
 const invokeCli = async (...args) => JSON.parse((await run(process.execPath, [cli, ...args, '--json'], { env })).stdout)
 const catalog = await invokeCli('defold-collections')
-assert.deepEqual(catalog.collections.map(({ id, projectId }) => [id, projectId]), [
-  [result.collection.id, result.project.id],
-])
+assert.ok(catalog.collections.some(({ id, projectId }) => id === result.collection.id && projectId === result.project.id))
 const reviewId = result.entries.find(entry => entry.source.ext === 'obj').source.id
 const collectionArgs = ['defold-import-collection', result.project.id, result.collection.id, targetConfig,
   '--editor-version', version, '--editor-sha1', sha1]
@@ -189,7 +193,7 @@ if (mode === '--run') {
 }
 await writeFile(join(root, 'verification.json'), JSON.stringify({ bobVersion, defoldTarget, bob: stamp, project: result.directory,
   executable: join(cwd, exe), collection: result.native.collection, runtime: mode === '--run' ? 'pass' : 'not-run',
-  profile: result.native.profile,
+  profile: result.native.profile, automationProfiles,
   indexedImport: { status: direct.compatibility, profile: direct.profile, resources: direct.objects, files: direct.files },
   indexedCollection: { status: collectionImport.compatibility, profile: collectionImport.profile,
     resources: collectionImport.objects, collection: collectionImport.collection },

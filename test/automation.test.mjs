@@ -14,6 +14,7 @@ import { encodePngScanlines } from '../core/files/png.mjs'
 import { writeUnityFixture, unityEntries, fixtureModel } from './fixtures/unitypackage.mjs'
 import { makePak, wavTone } from './fixtures/unreal-pak.mjs'
 import { startServer, testDirectory } from './server-fixture.mjs'
+import { model } from '../examples/defold-demo/media.mjs'
 
 const cli = fileURLToPath(new URL('../scripts/asset-viewer.mjs', import.meta.url))
 const route = '/api/index/automation'
@@ -101,11 +102,16 @@ test('a saved workflow stages Defold resources and reuses only verified exports 
   const game = join(directory, 'game')
   await Promise.all([mkdir(source), mkdir(destination), mkdir(join(game, 'imports'), { recursive: true })])
   const projectFile = join(game, 'game.project')
-  await writeFile(projectFile, '[project]\ntitle = Protected game\n')
+  const projectConfig = '[project]\ntitle = Protected game\n[physics]\ntype = 3D\n'
+  await writeFile(projectFile, projectConfig)
   const packageFile = join(source, 'Textures.unitypackage')
-  await writeUnityFixture(packageFile, unityEntries('7'.repeat(32), 'Assets/texture.png', texture))
+  await writeUnityFixture(packageFile, [
+    ...unityEntries('7'.repeat(32), 'Assets/texture.png', texture),
+    ...unityEntries('8'.repeat(32), 'Assets/detail.glb', model(false)),
+  ])
   const original = await readFile(packageFile)
-  let app = await startServer(directory, { ASSET_VIEWER_DEFOLD_BOB: '' })
+  const noBuilder = { ASSET_VIEWER_DEFOLD_BOB: '', ASSET_VIEWER_DEFOLD_BOBS: '' }
+  let app = await startServer(directory, noBuilder)
   const get = async path => {
     const response = await app.request(path)
     assert.equal(response.status, 200, await response.clone().text())
@@ -114,10 +120,22 @@ test('a saved workflow stages Defold resources and reuses only verified exports 
   const finished = id => settled(() => get(route + '/' + id), value => value.run.finishedAt).then(value => value.run)
   try {
     const { library } = await (await app.post('/api/index/libraries', { path: source })).json()
+    const projects = '/api/index/projects'
+    const settings = { name: 'Web game', engine: 'defold', platform: 'HTML5', limits: { maxTriangles: 1 }, defoldProject: projectFile }
+    const configuredProject = await app.post(projects, settings)
+    assert.equal(configuredProject.status, 201, await configuredProject.clone().text())
+    const { project } = await configuredProject.json()
     const input = { libraryId: library.id, revision: 0, enabled: true, defoldDestination: destination,
+      defoldProfileProject: project.id,
       settings: { formats: ['unitypackage'], exportFormats: 'glb', previews: false, duplicates: false } }
     for (const [alternate, code] of [[source, 'automation-defold-destination'], [join(game, 'imports'), 'automation-defold-game-project']]) {
       const rejected = await app.post(route, { ...input, defoldDestination: alternate })
+      assert.equal(rejected.status, 400)
+      assert.equal((await rejected.json()).code, code)
+    }
+    for (const [change, code] of [[{ defoldDestination: '' }, 'automation-defold-profile-destination'],
+      [{ defoldProfileProject: 'invalid' }, 'automation-defold-profile-project']]) {
+      const rejected = await app.post(route, { ...input, ...change })
       assert.equal(rejected.status, 400)
       assert.equal((await rejected.json()).code, code)
     }
@@ -126,12 +144,26 @@ test('a saved workflow stages Defold resources and reuses only verified exports 
     const saved = await configured.json()
     assert.equal(saved.defoldDestination, destination)
     assert.equal(JSON.stringify(saved.settings).includes(destination), false)
+    assert.equal(saved.defoldProfile.platform, 'HTML5')
+    assert.deepEqual(saved.defoldProfile.limits, { maxTriangles: 1, maxTextureEdge: 2048 })
+    assert.equal(saved.defoldProfile.physics, '3D')
+    assert.equal(JSON.stringify(saved.defoldProfile).includes(projectFile), false)
     const { id } = saved.runs[0]
     const first = await finished(id)
     assert.equal(first.phase, 'complete', JSON.stringify(first))
     const [output] = first.report.defold.projects[0].exports
     assert.equal(output.objects, 1)
+    assert.equal(output.skipped, 1)
     assert.equal(output.reused, false)
+    const manifest = JSON.parse(await readFile(join(output.directory, 'asset-viewer-handoff.json'), 'utf8'))
+    assert.equal(manifest.project.platform, 'HTML5')
+    assert.equal(manifest.native.texturePreset, 'html5')
+    assert.equal(manifest.native.physics, '3D')
+    assert.equal(manifest.entries.find(entry => entry.source.ext === 'glb').issue, 'budget-fail')
+    assert.deepEqual(manifest.native.automationProfile, saved.defoldProfile)
+    assert.deepEqual(first.report.defold.profile, saved.defoldProfile)
+    const updated = await app.post(projects + '/' + project.id, { ...settings, platform: 'Mobile', revision: project.revision })
+    assert.equal(updated.status, 200, await updated.clone().text())
     const relative = output.collection
     const asset = join(output.directory, relative)
     const contents = await readFile(asset, 'utf8')
@@ -150,9 +182,10 @@ test('a saved workflow stages Defold resources and reuses only verified exports 
       db.prepare("UPDATE automation_runs SET phase = 'report', finished_at = NULL, report = ? WHERE id = ?")
         .run(JSON.stringify({ defoldAction: { owner: 'expired-worker', lease: Date.now() - 1, stages: [{ path: stale, dev, ino }] } }), id)
     } finally { db.close() }
-    app = await startServer(directory, { ASSET_VIEWER_DEFOLD_BOB: '' })
+    app = await startServer(directory, noBuilder)
     const resumed = await finished(id)
     assert.equal(resumed.phase, 'complete', JSON.stringify(resumed))
+    assert.deepEqual(resumed.defoldProfile, saved.defoldProfile)
     const [reused] = resumed.report.defold.projects[0].exports
     assert.equal(reused.directory, output.directory)
     assert.equal(reused.reused, true)
@@ -165,7 +198,7 @@ test('a saved workflow stages Defold resources and reuses only verified exports 
       interrupted.prepare("UPDATE automation_runs SET phase = 'report', finished_at = NULL, report = ? WHERE id = ?")
         .run(JSON.stringify({ defoldAction: {} }), id)
     } finally { interrupted.close() }
-    app = await startServer(directory, { ASSET_VIEWER_DEFOLD_BOB: '' })
+    app = await startServer(directory, noBuilder)
     const partial = await finished(id)
     assert.equal(partial.phase, 'partial')
     assert.match(partial.report.defold.issues[0].error, /экспорт изменился/)
@@ -177,7 +210,20 @@ test('a saved workflow stages Defold resources and reuses only verified exports 
     assert.equal(retried.report.defold.projects[0].exports[0].reused, true)
     assert.deepEqual(await readdir(destination), [wrapper])
     assert.deepEqual(await readFile(packageFile), original)
-    assert.equal(await readFile(projectFile, 'utf8'), '[project]\ntitle = Protected game\n')
+    assert.equal(await readFile(projectFile, 'utf8'), projectConfig)
+    const pinned = await app.post(projects + '/' + project.id, { ...settings, platform: 'Mobile', revision: project.revision + 1,
+      defoldTarget: { version: '1.14.1' } })
+    assert.equal(pinned.status, 200, await pinned.clone().text())
+    const fresh = await app.post(route, { ...input, enabled: false, revision: saved.revision })
+    assert.equal(fresh.status, 200, await fresh.clone().text())
+    await writeUnityFixture(join(source, 'New.unitypackage'), unityEntries('9'.repeat(32), 'Assets/New.png', texture))
+    const started = await app.post(route + '/' + library.id + '/start', {})
+    assert.equal(started.status, 202)
+    const failed = await finished((await started.json()).run.id)
+    assert.equal(failed.phase, 'partial')
+    assert.equal(failed.report.defold.profile.platform, 'Mobile')
+    assert.ok(failed.report.defold.issues.some(issue => issue.code === 'automation-defold-builder-missing'))
+    assert.deepEqual(await readdir(destination), [wrapper])
   } finally { await app.close() }
 })
 

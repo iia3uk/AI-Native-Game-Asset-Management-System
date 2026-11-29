@@ -7,20 +7,23 @@ import { verifyDefoldDestination } from './defold-destination.mjs'
 export async function automationDefold(index, runId, { importDirectory, destination, protectedRoots, signal }) {
   const run = index.automations.get(runId)
   if (!run?.finishedAt) throw new IndexInputError('Выберите завершённый запуск автоматизации.')
+  let target
   if (destination !== undefined) {
-    await exportDestination(destination, [...protectedRoots, ...index.libraries().map(library => library.root),
+    target = await exportDestination(destination, [...protectedRoots, ...index.libraries().map(library => library.root),
       ...index.packageStorage.paths()])
   }
-  return prepareDefoldExports(index, runId, { importDirectory, destination, protectedRoots, signal })
+  return prepareDefoldExports(index, runId, { importDirectory, destination, protectedRoots, signal, target })
 }
 
 export async function prepareDefoldExports(index, runId, {
   importDirectory, destination, protectedRoots, signal, target, renew, trackStages,
 }) {
+  const automationProfile = index.automations.get(runId)?.defoldProfile
+  const automatic = Boolean(renew)
   const beforePublish = target ? async () => {
     signal.throwIfAborted()
     await verifyDefoldDestination(target)
-    renew()
+    renew?.()
     signal.throwIfAborted()
   } : undefined
   if (beforePublish) await beforePublish()
@@ -43,8 +46,8 @@ export async function prepareDefoldExports(index, runId, {
       if (destination === undefined) continue
       for (const { id } of collections) {
         if (beforePublish) await beforePublish()
-        const options = { protectedRoots, engine: 'defold', importDirectory, signal, automatic: Boolean(target),
-          beforePublish, trackStages }
+        const options = { protectedRoots, engine: 'defold', importDirectory, signal, automatic,
+          beforePublish, trackStages, automationProfile }
         const preview = await projectHandoff(index, project.id, id, { destination }, { ...options, preview: true })
         if (!preview.ready) {
           issues.push({ job: job.id, collection: id, skipped: preview.skipped, error: 'Нет ресурсов для экспорта.' })
@@ -60,13 +63,13 @@ export async function prepareDefoldExports(index, runId, {
           target: result.native.target, bob: result.native.bob,
           ...(collisionShapes && { collisionShapes }), ...(collisionWarnings && { collisionWarnings }),
           ...(lowerLods && { lowerLods }),
-          ...(target && { reused: Boolean(result.reused) }) })
+          ...(automatic && { reused: Boolean(result.reused) }) })
       }
     } catch (error) {
       signal.throwIfAborted()
       if (!(error instanceof IndexInputError) && !(error instanceof IndexConflictError)) throw error
-      issues.push({ job: job.id, error: error.message })
+      issues.push({ job: job.id, error: error.message, ...(error.code && { code: error.code }) })
     }
   }
-  return { runId, projects, issues }
+  return { runId, projects, issues, ...(automationProfile && { profile: automationProfile }) }
 }
