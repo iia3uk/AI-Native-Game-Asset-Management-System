@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { promisify } from 'node:util'
@@ -80,7 +80,8 @@ test('the packaged app classifies an indexed file and searches offline in Russia
   const { jobs: workflowJobs } = await query('automation-jobs', run.id)
   assert.deepEqual(workflowJobs.filter(job => job.type === 'package-import').map(job => [job.source, job.exportFormats]),
     [['Selected/allowed.unitypackage', 'glb']])
-  assert.equal((await query('search', 'selected-texture.png')).assets[0].classification.type, 'texture')
+  const [selectedTexture] = (await query('search', 'selected-texture.png')).assets
+  assert.equal(selectedTexture.classification.type, 'texture')
   assert.deepEqual((await query('search', 'ignored-texture.png')).assets, [])
   const exported = run.report.defold
   assert.deepEqual(exported.issues, [])
@@ -88,6 +89,18 @@ test('the packaged app classifies an indexed file and searches offline in Russia
   assert.equal(objects, 1)
   assert.equal(compatibility, env.ASSET_VIEWER_DEFOLD_BOB ? 'bob-build-pass' : 'bob-not-run')
   assert.match(await readFile(join(directory, collection), 'utf8'), /prototype:.*\.go"/)
+  const game = join(root, 'editor-project')
+  await mkdir(game)
+  const config = join(game, 'game.project')
+  const settings = '[project]\ntitle = Packaged editor import\n'
+  await writeFile(config, settings)
+  const importAsset = ['defold-import-asset', selectedTexture.id, config]
+  const reviewedImport = await query(...importAsset)
+  assert.deepEqual(await readdir(game), ['game.project'])
+  const indexedImport = await query(...importAsset, '--plan-key', reviewedImport.key)
+  assert.equal(indexedImport.objects.length, 1)
+  assert.match(await readFile(join(game, indexedImport.objects[0]), 'utf8'), /component: ".*\.sprite"/)
+  assert.equal(await readFile(config, 'utf8'), settings)
   const project = await query('project-save', '--set-json', JSON.stringify({
     name: 'Pine lakeside game', brief: 'Нужны сосны', engine: 'defold', platform: 'Desktop', libraryIds: [id],
     limits: { maxTriangles: 1 },

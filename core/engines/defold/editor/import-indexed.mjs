@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
-import { dirname } from 'node:path'
+import { dirname, join } from 'node:path'
 import { copyHandoffMedia } from '../../../catalog/projects/handoff/copy.mjs'
 import { prepareIndexedDefoldAsset } from '../../../catalog/projects/handoff/plan.mjs'
 import { writeHandoffManifest } from '../../../catalog/projects/handoff/manifest.mjs'
