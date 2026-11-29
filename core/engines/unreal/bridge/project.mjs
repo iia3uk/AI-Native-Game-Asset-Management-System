@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export const unrealBridgeVersion = 1
+export const unrealBridgeVersion = 2
 export const unrealBridgeScripts = ['entry.py', 'registry.py', 'exporters.py', 'materials.py']
 const scripts = fileURLToPath(new URL('./editor/', import.meta.url))
 

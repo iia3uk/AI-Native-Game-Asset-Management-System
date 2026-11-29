@@ -9,7 +9,7 @@ import { collectUnrealContent } from '../../../packages/unreal/inspect.mjs'
 const MiB = 1024 ** 2
 const companions = ['uexp', 'ubulk', 'uptnl', 'm.ubulk']
 const reserved = /^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])$/i
-const component = /^[\p{L}\p{N}_]{1,96}$/u
+const component = /^[\p{L}\p{N}_-]{1,96}$/u
 
 export function unrealMountName(path) {
   const stem = path.slice(0, -'.uasset'.length)

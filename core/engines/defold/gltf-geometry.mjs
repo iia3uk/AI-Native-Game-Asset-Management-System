@@ -70,11 +70,11 @@ function unitVector(data, i) {
   return Math.abs(Math.hypot(data[i], data[i + 1], data[i + 2]) - 1) <= 0.0001
 }
 
-function unitTangent(data, i) {
+export function unitTangent(data, i) {
   return unitVector(data, i) && Math.abs(data[i + 3]) === 1
 }
 
-async function geometryFor(read, primitive, positions) {
+export async function geometryFor(read, primitive, positions) {
   if (primitive.mode !== undefined && primitive.mode !== 4) return null
   const count = positions.length / 3
   const indices = primitive.indices === undefined ? Uint32Array.from({ length: count }, (_, index) => index) :
@@ -102,7 +102,7 @@ function repairedNormals(geometry, original) {
   return result
 }
 
-async function repairedTangents(read, geometry, attributes, normals, existing, count) {
+export async function repairedTangents(read, geometry, attributes, normals, existing, count) {
   if (existing && existing.length === count * 4 &&
       existing.every((_, index) => index % 4 !== 0 || unitTangent(existing, index))) return null
   const uv = await read(attributes.TEXCOORD_0, 'VEC2', [5126])
@@ -115,12 +115,17 @@ async function repairedTangents(read, geometry, attributes, normals, existing, c
   const tangent = new Vector3()
   for (let i = 0; i < data.length; i += 4) {
     if (unitTangent(data, i)) continue
-    normal.fromArray(normals, i / 4 * 3).normalize()
-    tangent.set(Math.abs(normal.x) < 0.9 ? 1 : 0, Math.abs(normal.x) < 0.9 ? 0 : 1, 0)
-    tangent.addScaledVector(normal, -tangent.dot(normal)).normalize()
+    perpendicularTangent(normal.fromArray(normals, i / 4 * 3), tangent)
     data.set([tangent.x, tangent.y, tangent.z, 1], i)
   }
   return data
+}
+
+export function perpendicularTangent(normal, tangent) {
+  if (!normal.lengthSq()) normal.set(0, 1, 0)
+  normal.normalize()
+  tangent.set(Math.abs(normal.x) < 0.9 ? 1 : 0, Math.abs(normal.x) < 0.9 ? 0 : 1, 0)
+  return tangent.addScaledVector(normal, -tangent.dot(normal)).normalize()
 }
 
 export async function restoreLegacyGeometry(root, entry, document) {

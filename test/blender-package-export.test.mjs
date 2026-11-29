@@ -9,6 +9,8 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { ExportArtifacts } from '../core/conversion/artifacts.mjs'
+import { unrealPreview } from '../core/conversion/unreal/preview.mjs'
 import { locateBatchBlender } from '../core/engines/blender/batch.mjs'
 import { fixtureModel, ids, unityEntries, writeUnityFixture } from './fixtures/unitypackage.mjs'
 import { startServer, testDirectory } from './server-fixture.mjs'
@@ -65,6 +67,15 @@ test('native Blender round-trip retains the rig, animation, UV sets and shape ke
   const glb = await new GLTFLoader().parseAsync(await artifact('glb'), '')
   checkRig(fbx, fbx.animations, 'FBX')
   checkRig(glb.scene, glb.animations, 'GLB')
+  const sourceFbx = exports.find(item => item.format === 'fbx')
+  const preview = await unrealPreview({ ...sourceFbx, role: 'skeletal-model' }, {
+    blender, output, scratch: directory, id: ids.prefab, store: new ExportArtifacts(output),
+  })
+  assert.equal(preview.status, 'converted')
+  const previewGltf = await new GLTFLoader().parseAsync(
+    Uint8Array.from(await readFile(join(output, preview.path))).buffer, '')
+  checkRig(previewGltf.scene, previewGltf.animations, 'Unreal editor GLB preview')
+  assert.ok((await readdir(directory)).every(name => !name.startsWith('preview-')))
   const blocked = assets.find(asset => asset.id === ids.prefab).exports.filter(item => item.format !== 'meta')
   assert.deepEqual(blocked.map(item => item.issue), ['missing-model-dependency', 'missing-model-dependency'])
   assert.deepEqual(await readFile(path), archive)

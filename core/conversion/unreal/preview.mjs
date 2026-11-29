@@ -20,7 +20,7 @@ export async function unrealPreview(artifact, { blender, output, scratch, id, st
     const file = issue === 'written' && await modelArtifact(workspace, 'model.glb', 'glb', signal)
     if (!file) return { ...description, status: 'failed', issue: issue && issue !== 'written' ? issue : 'invalid-converter-output' }
     const path = ['Previews', id, basename(artifact.path, '.fbx') + '.glb'].join('/')
-    return store.save(path, file, { ...description, status: 'converted', converterVersion: result.version,
+    return await store.save(path, file, { ...description, status: 'converted', converterVersion: result.version,
       sourceScene: result.metrics, issues: result.issues })
   } finally {
     await rm(workspace, { recursive: true, force: true, maxRetries: 3 })

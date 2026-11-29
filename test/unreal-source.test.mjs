@@ -87,6 +87,7 @@ test('Unreal CLI inspection stays inside Content and excludes malformed files fr
     assert.equal(unrealMountName(invalid), null)
   }
   assert.equal(unrealMountName('Props/SM_Table.uasset'), '/Game/Props/SM_Table')
+  assert.equal(unrealMountName('Polygon-MedievalCamp/SM_Table.uasset'), '/Game/Polygon-MedievalCamp/SM_Table')
   await assert.rejects(run(process.execPath, [cli, 'unreal-export', project, '--json'], { env }), error => {
     assert.equal(error.code, 1)
     assert.equal(JSON.parse(error.stdout).issue, 'unreal-version-unavailable')
@@ -119,7 +120,7 @@ test('isolated Unreal request and validated publication use separate modules and
   const outputRoot = join(root, 'BridgeOutput')
   const file = await put(join(outputRoot, id, '0.json'), JSON.stringify({ objectPath, className: 'Material', textures: [] }))
   await put(join(outputRoot, id, '1.png'), 'invalid texture')
-  const response = { version: 1, engineVersion: '5.7.1-1+++UE5+Release-5.7',
+  const response = { version: 2, engineVersion: '5.7.1-1+++UE5+Release-5.7',
     results: [{ id, products: [material, invalidTexture], dependencies: [] }] }
   const report = await put(join(root, 'bridge-result.json'), JSON.stringify(response))
   const editor = { version: '5.7.1' }

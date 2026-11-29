@@ -28,6 +28,8 @@ def export_package(target, output, packages, edges, excluded):
     directory.mkdir()
     for number, row in enumerate(sorted(packages[name], key=lambda item: str(item.asset_name))):
         kind = asset_type(row)
+        if not kind:
+            continue
         product = {"number": number, "name": str(row.asset_name), "className": kind}
         try:
             asset = row.get_asset()
@@ -46,12 +48,12 @@ def export_package(target, output, packages, edges, excluded):
 def main():
     root = Path(__file__).resolve().parent.parent
     request = json.loads((root / "bridge-request.json").read_text(encoding="utf-8"))
-    if request["version"] != 1:
+    if request["version"] != 2:
         raise RuntimeError("Unrecognized Asset Viewer bridge request")
     targets = request["targets"]
     packages, edges, excluded = read_registry(targets)
     response = {
-        "version": 1,
+        "version": 2,
         "engineVersion": unreal.SystemLibrary.get_engine_version(),
         "results": [export_package(target, root / "BridgeOutput", packages, edges, excluded) for target in targets],
     }

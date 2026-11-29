@@ -6,15 +6,21 @@ ASSET_TYPES = {
     "StaticMesh", "SkeletalMesh", "AnimSequence", "Skeleton",
     "Texture2D", "Material", "MaterialInstanceConstant", "SoundWave",
 }
+DEPENDENCY_TYPES = ASSET_TYPES | {
+    "MaterialFunction", "MaterialFunctionInstance", "MaterialFunctionMaterialLayer",
+    "MaterialFunctionMaterialLayerInstance", "MaterialFunctionMaterialLayerBlend",
+    "MaterialFunctionMaterialLayerBlendInstance",
+}
 ENGINE_MODULES = {
     "/script/coreuobject", "/script/engine", "/script/physicscore", "/script/unrealed",
+    "/script/interchangeengine", "/script/navigationsystem", "/script/landscape",
 }
 
 
-def asset_type(asset):
+def asset_type(asset, allowed=ASSET_TYPES):
     path = asset.asset_class_path
     name = str(path.asset_name)
-    if str(path.package_name) == "/Script/Engine" and name in ASSET_TYPES and not asset.is_redirector():
+    if str(path.package_name) == "/Script/Engine" and name in allowed and not asset.is_redirector():
         return name
     return None
 
@@ -45,7 +51,7 @@ def read_registry(targets):
         name = row["packageName"]
         key = name.casefold()
         assets = packages[key]
-        if not assets or len(assets) > 64 or any(not asset_type(asset) for asset in assets):
+        if not assets or len(assets) > 64 or any(not asset_type(asset, DEPENDENCY_TYPES) for asset in assets):
             excluded.add(key)
         hard = sorted(str(dep) for dep in registry.get_dependencies(name, hard_options) or [])
         soft = sorted(str(dep) for dep in registry.get_dependencies(name, soft_options) or [])

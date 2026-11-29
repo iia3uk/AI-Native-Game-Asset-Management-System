@@ -108,17 +108,22 @@ def run(inputs, workspace, formats, report, material_mode):
     report["issues"] = sorted(inputs.issues)
 
 
-root, source, workspace, formats, *material_mode = sys.argv[sys.argv.index("--") + 1:]
-workspace = Path(workspace).resolve()
-root = Path(root).resolve()
-source = Path(os.path.abspath(source))
-report = {"version": bpy.app.version_string, "outputs": {}}
-try:
-    if not source.is_relative_to(root) or source.resolve() != source or not source.is_file():
-        raise InputIssue("model-file-unavailable")
-    run(Inputs(root, source, workspace), workspace, formats.split(","), report, material_mode)
-except InputIssue as error:
-    report["error"] = str(error)
-except (RuntimeError, ValueError, TypeError, OSError, AttributeError, RecursionError):
-    report["error"] = "model-import-failed"
-(workspace / "result.json").write_text(json.dumps(report), encoding="utf-8")
+def main():
+    root, source, workspace, formats, *material_mode = sys.argv[sys.argv.index("--") + 1:]
+    workspace = Path(workspace).resolve()
+    root = Path(root).resolve()
+    source = Path(os.path.abspath(source))
+    report = {"version": bpy.app.version_string, "outputs": {}}
+    try:
+        if not source.is_relative_to(root) or source.resolve() != source or not source.is_file():
+            raise InputIssue("model-file-unavailable")
+        run(Inputs(root, source, workspace), workspace, formats.split(","), report, material_mode)
+    except InputIssue as error:
+        report["error"] = str(error)
+    except (RuntimeError, ValueError, TypeError, OSError, AttributeError, RecursionError):
+        report["error"] = "model-import-failed"
+    (workspace / "result.json").write_text(json.dumps(report), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

@@ -57,6 +57,8 @@ When a static Unreal model exceeds the triangle budget, the handoff checks the l
 
 ## Verify with Bob
 
+Some Unreal models carry tangent vectors with zero or invalid length. The handoff generates replacements from verified triangle, normal and UV data where available. It preserves valid tangent values and the original model file. The collection manifest counts the repaired vertices.
+
 Choose **Settings → Engine manager → Connect installed Defold** and select the launcher for an editor you trust. Asset Viewer verifies its built-in Bob and Java before saving it. Connect the versions you use, then pin the project to its installed version and SHA-1. An unpinned project uses the most recently connected available editor. On Windows the inventory also reads Defold's launch history, which can reveal Steam and portable installations. The connection settings are local to the app profile and shared with its CLI and editor bridge.
 
 For a headless setup, set `ASSET_VIEWER_DEFOLD_BOB` to the absolute path of a trusted official `bob.jar`. Standalone launch configuration takes precedence over connected editors. Standalone Bob uses Java on PATH, and the JDK `jar` tool lets Asset Viewer detect glTF shader resources in that exact builder. An installed editor supplies its own Java. The selected builder compiles the export in a staging project. The manifest records the Bob version, engine SHA and build platform. The build must succeed before publication. [Bob manual](https://defold.com/manuals/bob/).
