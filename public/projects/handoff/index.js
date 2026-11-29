@@ -22,7 +22,7 @@ export function mountProjectHandoff(panel, { json, post, run, chooseFolder }) {
       plan ? text.result(number.format(plan.ready), number.format(plan.skipped), number.format(plan.files.length), byteSize(plan.bytes, locale)) : ''
     const native = outcome?.native ?? plan?.native
     $('native').hidden = !native
-    $('native').textContent = native ? [native.collection, native.objects && text.objects(native.objects.length),
+    $('native').textContent = native ? [native.collection, native.objects && text.objects(number.format(native.objects.length)),
       native.target && text.target(native.target),
       text.compatibility[native.compatibility](native)].filter(Boolean).join(' · ') : ''
     $('listing').hidden = !plan
