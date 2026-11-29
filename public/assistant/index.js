@@ -9,7 +9,7 @@ export function mountAssistant({ json, post, openIndex, openAsset, openPreview, 
   const dialog = $('dialog')
   const language = $('language')
   const form = $('form')
-  const { brief, project: select } = form.elements
+  const { brief, project: select, useVisualReports } = form.elements
   const collection = $('collection')
   const groups = $('groups')
   const status = $('status')
@@ -186,6 +186,7 @@ export function mountAssistant({ json, post, openIndex, openAsset, openPreview, 
     saving = false
   })
   brief.addEventListener('input', clearPlan)
+  useVisualReports.addEventListener('change', clearPlan)
   select.addEventListener('change', () => {
     clearPlan()
     collections = []
@@ -214,7 +215,9 @@ export function mountAssistant({ json, post, openIndex, openAsset, openPreview, 
     event.preventDefault()
     if ($('find').disabled) return
     void run(async signal => {
-      const result = await json('/api/index/assistant', { ...post({ brief: brief.value, projectId: select.value || null }), signal })
+      const result = await json('/api/index/assistant', {
+        ...post({ brief: brief.value, projectId: select.value || null, useVisualReports: useVisualReports.checked }), signal,
+      })
       signal.throwIfAborted()
       message = null
       plan = result

@@ -8,6 +8,13 @@ const collectionFields = 'c.id, c.project_id AS projectId, c.name, c.created_at 
 const assetFields = `a.id, a.library_id AS libraryId, l.name AS library, a.name, a.path, a.ext, a.kind, a.size, a.hash,
   a.missing_since AS missingSince, l.enabled, i.profile AS classification`
 const assetTables = 'assets a JOIN libraries l ON l.id = a.library_id LEFT JOIN asset_intelligence i ON i.rowid = a.rowid'
+const visualSearchJoin = ` JOIN preview_intelligence p ON p.asset_id = a.id
+  JOIN asset_similarity s ON s.asset_id = a.id AND s.source_key = p.source_key
+    AND s.source_hash = a.hash AND s.image_sha256 = p.image_sha256
+  JOIN preview_intelligence_search ON preview_intelligence_search.rowid = p.rowid`
+const visualSearchFields = `, p.search_terms AS visualTerms, p.language AS visualLanguage,
+  p.source_key AS visualKey, p.image_sha256 AS visualDigest, p.analyzed_at AS visualDate, p.model AS visualModel,
+  p.provider_key AS visualProvider`
 const shapeAsset = ({ classification, enabled, ...asset }) => ({
   ...asset, available: Boolean(enabled && !asset.missingSince), classification: classification ? JSON.parse(classification) : null,
 })
@@ -173,11 +180,14 @@ export class GameProjectCatalog {
     })
   }
 
-  candidates(scope, { terms, types, maxTriangles, maxFileMiB, limit }) {
+  candidates(scope, { terms, types, maxTriangles, maxFileMiB, limit, visual = false }) {
+    if (visual && !terms.length) return []
     const { filter: libraries, args: libraryArgs } = filterLibraries(scope)
-    const join = terms.length ? ' JOIN asset_intelligence_search ON asset_intelligence_search.rowid = a.rowid' : ''
-    const relevance = terms.length ? 'bm25(asset_intelligence_search, 5, 1, 4, 3), ' : ''
-    const match = terms.length ? ' AND asset_intelligence_search MATCH ?' : ''
+    const join = visual ? visualSearchJoin :
+      terms.length ? ' JOIN asset_intelligence_search ON asset_intelligence_search.rowid = a.rowid' : ''
+    const relevance = visual ? 'bm25(preview_intelligence_search), p.analyzed_at DESC, ' :
+      terms.length ? 'bm25(asset_intelligence_search, 5, 1, 4, 3), ' : ''
+    const match = terms.length ? ' AND ' + (visual ? 'preview_intelligence_search' : 'asset_intelligence_search') + ' MATCH ?' : ''
     // FTS terms are normalized letter/number tokens from the catalog vocabulary.
     const args = terms.length ? [terms.map(term => '"' + term + '"').join(' OR ')] : []
     const type = 'json_extract(i.profile, \'$.type\')'
@@ -185,13 +195,19 @@ export class GameProjectCatalog {
     const triangles = maxTriangles === null ? '' : " AND (a.kind <> 'model' OR i.triangles BETWEEN 1 AND ?)"
     const size = maxFileMiB === null ? '' : ' AND a.size <= ?'
     return this.#db.prepare(`SELECT ${assetFields}, i.name_terms AS nameTerms, i.path_terms AS pathTerms,
-      i.technical_terms AS technicalTerms, i.metadata_terms AS metadataTerms FROM ${assetTables}${join}
+      i.technical_terms AS technicalTerms, i.metadata_terms AS metadataTerms${visual ? visualSearchFields : ''}
+      FROM ${assetTables}${join}
       WHERE l.enabled = 1 AND a.missing_since IS NULL AND a.review <> 'excluded'
       ${libraries}${match}${kind}${triangles}${size}
       ORDER BY ${relevance}(a.review = 'candidate') DESC, a.name COLLATE NOCASE, a.id LIMIT ?`)
       .all(...libraryArgs, ...args, ...types, ...(triangles ? [maxTriangles] : []),
         ...(size ? [maxFileMiB * 1024 ** 2] : []), limit)
-      .map(({ nameTerms, pathTerms, technicalTerms, metadataTerms, ...asset }) =>
-        ({ asset: shapeAsset(asset), evidence: { name: nameTerms, path: pathTerms, technical: technicalTerms, metadata: metadataTerms } }))
+      .map(({ nameTerms, pathTerms, technicalTerms, metadataTerms, visualTerms, visualLanguage, visualKey,
+        visualDigest, visualDate, visualModel, visualProvider, ...asset }) => ({
+        asset: shapeAsset(asset),
+        evidence: { name: nameTerms, path: pathTerms, technical: technicalTerms, metadata: metadataTerms },
+        ...(visual && { visual: { terms: visualTerms, language: visualLanguage, key: visualKey, digest: visualDigest,
+          analyzedAt: visualDate, model: visualModel, providerKey: visualProvider } }),
+      }))
   }
 }

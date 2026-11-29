@@ -18,6 +18,7 @@ export const assistantLabels = {
     checked: count => 'Лимиты проверены · ' + count, rejected: count => 'Отклонено по бюджету · ' + count,
     limited: 'Уточните задачу для более точной выдачи.', matches: count => 'Вариантов · ' + count,
     visualReport: 'Визуальный отчёт', visualLoading: 'Открываю сохранённый отчёт…',
+    useVisualReports: 'Искать в визуальных отчётах', visualEvidence: model => 'Совпадение в отчёте · ' + model,
     visualAlternate: 'Отчёт показан на языке, на котором был сохранён.',
     visualUnavailable: 'Отчёт для этого ассета недоступен.',
     visualError: 'Не удалось открыть отчёт. Сверните и раскройте его ещё раз.',
@@ -32,7 +33,7 @@ export const assistantLabels = {
     defoldFormats: { candidate: 'Формат поддерживается Defold', 'conversion-required': 'Нужна конвертация для Defold' },
     triangles: count => 'До ' + count + ' треугольников', size: count => 'До ' + count + ' МиБ на файл',
     restricted: count => 'Библиотек в проекте · ' + count, unrestricted: 'Все подключённые библиотеки',
-    sources: { name: 'имя', path: 'папка', technical: 'классификация', metadata: 'метаданные' },
+    sources: { name: 'имя', path: 'папка', technical: 'классификация', metadata: 'метаданные', visual: 'визуальный отчёт' },
   },
   en: {
     title: 'Asset Assistant', language: 'Language', close: 'Close', brief: 'What does your game need?',
@@ -53,6 +54,7 @@ export const assistantLabels = {
     checked: count => 'Budget checks · ' + count, rejected: count => 'Failed budget checks · ' + count,
     limited: 'Refine this task for more specific results.', matches: count => 'Matches · ' + count,
     visualReport: 'Visual report', visualLoading: 'Opening the saved report…',
+    useVisualReports: 'Search saved visual reports', visualEvidence: model => 'Report match · ' + model,
     visualAlternate: 'Showing the language in which the report was saved.',
     visualUnavailable: 'The report for this asset is unavailable.',
     visualError: 'Could not open the report. Close and expand it again.',
@@ -67,6 +69,6 @@ export const assistantLabels = {
     defoldFormats: { candidate: 'Format supported by Defold', 'conversion-required': 'Needs conversion for Defold' },
     triangles: count => 'Up to ' + count + ' triangles', size: count => 'Up to ' + count + ' MiB per file',
     restricted: count => 'Project libraries · ' + count, unrestricted: 'All connected libraries',
-    sources: { name: 'name', path: 'folder', technical: 'classification', metadata: 'metadata' },
+    sources: { name: 'name', path: 'folder', technical: 'classification', metadata: 'metadata', visual: 'visual report' },
   },
 }

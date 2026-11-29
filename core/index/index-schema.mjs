@@ -8,7 +8,7 @@ import { assetVectorsSchema } from './schema/asset-vectors.mjs'
 import { assetSimilaritySchema } from './schema/asset-similarity.mjs'
 import { automationSchema } from './schema/automation.mjs'
 import { gameProjectsSchema } from './schema/game-projects.mjs'
-import { previewIntelligenceSchema } from './schema/preview-intelligence.mjs'
+import { migratePreviewSearch, previewIntelligenceSchema } from './schema/preview-intelligence.mjs'
 import { applicationSettingsSchema } from './schema/application-settings.mjs'
 import { IntelligenceRecords } from './intelligence/records.mjs'
 
@@ -204,7 +204,7 @@ const packageImportPause = `
     CHECK (pause_requested IN (0, 1) AND (type = 'package-import' OR pause_requested = 0));
 `
 
-export const schemaVersion = 26
+export const schemaVersion = 27
 
 export function transaction(db, write) {
   db.exec('BEGIN IMMEDIATE')
@@ -264,6 +264,7 @@ export function migrate(db) {
     }
     if (lockedVersion < 25) db.exec(applicationSettingsSchema)
     if (lockedVersion < 26) db.exec(packageWatchUnityEditor)
+    if (lockedVersion < 27) migratePreviewSearch(db)
     db.exec('PRAGMA user_version = ' + schemaVersion)
   })
 }

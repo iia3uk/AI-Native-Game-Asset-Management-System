@@ -117,6 +117,10 @@ test('the packaged app classifies assets, searches offline and imports into Defo
   assert.deepEqual([assisted.covered, assisted.total], [1, 2])
   assert.ok(assisted.groups[0].assets.some(asset => asset.id === assets[0].id))
   assert.deepEqual(assisted.groups[1].assets, [])
+  const visualBrief = (env.ASSET_VIEWER_SMOKE_VISION === 'squeezenet-local' ? 'ImageNet' : 'silhouette') + ' models'
+  const visualMatches = await query('project-shortlist', project.id, visualBrief, '--visual-reports')
+  assert.deepEqual(visualMatches.groups[0].assets.map(asset => asset.id), [assets[0].id])
+  assert.equal(visualMatches.groups[0].assets[0].visualEvidence.language, 'en')
   const { collections: [selection] } = await query('project', project.id)
   await query('project-members', project.id, selection.id, '--add', assets[0].id)
   const plan = await query('project-export-plan', project.id, selection.id)

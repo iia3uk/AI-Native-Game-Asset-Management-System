@@ -23,7 +23,8 @@ export function registerProjectTools(tool, index, { libraryIds, paths, env, summ
     return { ...rest, ...(defoldProject && { defoldLinked: true }),
       libraryIds: libraryIds === undefined ? visible : visible.filter(id => libraryIds.includes(id)) }
   }
-  const match = asset => ({ ...summary(asset), reasons: asset.reasons, checks: asset.checks, defoldFormat: asset.defoldFormat })
+  const match = asset => ({ ...summary(asset), reasons: asset.reasons, checks: asset.checks, defoldFormat: asset.defoldFormat,
+    visualEvidence: asset.visualEvidence })
   tool('list_game_projects', 'List explicitly authorized game projects.', paging,
     args => {
       const page = index.projects.list({ ...args, projectIds, libraryIds })
@@ -37,9 +38,10 @@ export function registerProjectTools(tool, index, { libraryIds, paths, env, summ
       const result = recommendProject(index, allowed(id), { ...args, libraryIds })
       return { ...result, assets: result.assets.map(match) }
     })
-  tool('plan_project_shortlist', 'Group local asset recommendations by task for an authorized project. Provide up to six tasks on separate lines.',
-    { id: uuid, brief: z.string().min(1).max(1200) }, ({ id, brief }) => {
-      const plan = planShortlist(index, { projectId: allowed(id), brief }, { libraryIds })
+  tool('plan_project_shortlist', 'Group local asset recommendations by task for an authorized project. Provide up to six tasks on separate lines. Optionally match saved visual reports offline.',
+    { id: uuid, brief: z.string().min(1).max(1200), useVisualReports: z.boolean().default(false) },
+    async ({ id, brief, useVisualReports }) => {
+      const plan = await planShortlist(index, { projectId: allowed(id), brief, useVisualReports }, { libraryIds })
       return { ...plan, groups: plan.groups.map(group => ({ ...group, assets: group.assets.map(match) })) }
     })
   tool('list_project_collection', 'Read the authorized assets saved in a project collection.',

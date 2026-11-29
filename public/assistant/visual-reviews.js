@@ -44,7 +44,7 @@ export function mountVisualReviews(template, json) {
         expanded.add(key)
         render(null, { language: locale, locale })
         status.textContent = labels.visualLoading
-        const params = new URLSearchParams({ asset: asset.id, language: locale })
+        const params = new URLSearchParams({ asset: asset.id, language: asset.visualEvidence?.language ?? locale })
         if (plan.project) {
           params.set('project', plan.project.id)
           params.set('revision', plan.project.revision)

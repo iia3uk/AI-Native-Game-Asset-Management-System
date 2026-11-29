@@ -335,6 +335,9 @@
           <label for="assistant-brief" data-label="brief">Что нужно для игры?</label>
           <textarea id="assistant-brief" name="brief" required maxlength="1200" rows="5" aria-describedby="assistant-hint"></textarea>
           <p id="assistant-hint" class="notice" data-label="hint">До шести задач, по одной на строку.</p>
+          <label class="assistant-option">
+            <input type="checkbox" name="useVisualReports"> <span data-label="useVisualReports">Искать в визуальных отчётах</span>
+          </label>
           <button id="assistant-find" class="control primary-control" type="submit" data-label="find" disabled>Подобрать ассеты</button>
           <div class="assistant-actions assistant-task-actions">
             <button id="assistant-use-brief" class="control" type="button" data-label="useBrief" hidden>Взять описание проекта</button>

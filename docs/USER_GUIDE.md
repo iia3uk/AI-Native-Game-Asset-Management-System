@@ -148,6 +148,8 @@ Open **Помощник** to find assets for several tasks at once. Enter up to 
 
 Expand **Визуальный отчёт / Visual report** on a match to read its saved description, tags, suggestions and provenance. If a report is available in one language, the Assistant shows it in that language. Open **Карточка / Inspect** to run a new analysis on a supported file. Defold projects also show which file formats the export accepts and which require conversion.
 
+Enable **Искать в визуальных отчётах / Search saved visual reports** to match visible features such as a roof color even when the file name and catalog metadata have no such term. The search uses saved descriptions and tags locally, with the project's existing libraries and budgets. Report matches identify the model that produced the description. CLI callers can use `project-shortlist --visual-reports`. The scoped MCP tool `plan_project_shortlist` accepts `useVisualReports: true`.
+
 In a multiline project brief, a triangle limit applies to the task on that line when you run it through the Assistant. Put a common limit for all tasks and collection exports in **Технический бюджет**.
 
 Use **Выбрать первые варианты** or select individual files. For a project, choose a collection and use **Добавить в коллекцию**. **Открыть коллекцию** opens that selection in Projects. Without a project, **Новый проект** copies the draft into the project editor for review before saving.

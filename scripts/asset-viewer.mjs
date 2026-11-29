@@ -87,7 +87,7 @@ const commands = {
   'project-collection': { args: ['project-id', 'name'], options: {} },
   'project-members': { args: ['project-id', 'collection-id'], options: { ...paging, add: string, remove: string } },
   'project-recommend': { args: ['project-id', 'query?'], options: { type: string, limit: string } },
-  'project-shortlist': { args: ['project-id', 'brief'], options: {} },
+  'project-shortlist': { args: ['project-id', 'brief'], options: { 'visual-reports': flag } },
   'project-export-plan': { args: ['project-id', 'collection-id'], options: paging },
   'project-handoff': { args: ['project-id', 'collection-id'], options: { destination: string, 'plan-key': string } },
   'project-from-package': { args: ['completed-package-job-id'], options: {} },

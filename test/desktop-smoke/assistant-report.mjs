@@ -12,7 +12,7 @@ async function ensureSavedReport(execute, waitFor, assetId) {
   assert.ok([200, 202].includes(status), 'Could not prepare the assistant fixture thumbnail: ' + status)
   await waitFor(`fetch(${thumbnail}).then(response => response.json()).then(data => data.status === 'available')`)
   return saveFixtureVisualReport(join(process.env.ASSET_VIEWER_DATA_DIR, 'index.sqlite'), assetId,
-    { summary: 'A timber cabin with a pitched roof.', tags: ['Cabin', 'Wood'],
+    { summary: 'A timber cabin with a vermilion roof.', tags: ['Cabin', 'Wood'],
       suggestions: ['Use as a forest waystation.'] })
 }
 
@@ -47,4 +47,35 @@ export async function verifyAssistantReport(execute, waitFor) {
     assert.equal(await execute(panel + ".querySelector('[role=status]').textContent"), '')
     assert.equal(await execute(output + ".querySelector('[data-summary]').textContent"), report.summary)
   }
+}
+
+export async function verifyVisualShortlist(execute, waitFor) {
+  const form = 'document.querySelector("#assistant-form")'
+  const checkbox = form + '.elements.useVisualReports'
+  const fixture = process.env.ASSET_VIEWER_SMOKE_VISION === 'squeezenet-local' ? 'ImageNet' : 'vermilion'
+  await execute("document.querySelector('#assistant-mode').click()")
+  await waitFor(form + ".querySelector('fieldset').disabled === false")
+  await execute(`{
+    const brief = ${form}.elements.brief
+    brief.value = ${JSON.stringify(fixture + ' models')}
+    brief.dispatchEvent(new Event('input', { bubbles: true }))
+    ${form}.requestSubmit()
+  }`)
+  await waitFor("document.querySelector('#assistant-coverage').textContent === 'Matches for 0 of 1 tasks'")
+  await execute(checkbox + '.click()')
+  await execute(form + '.requestSubmit()')
+  await waitFor("document.querySelector('#assistant-coverage').textContent === 'Matches for 1 of 1 tasks'")
+  const row = resultRow('woodland-cabin.glb')
+  assert.match(await execute(row + '.textContent'), /Report match.*visual report|visual report.*Report match/)
+  await execute(row + ".querySelector('.assistant-visual summary').click()")
+  await waitFor('!' + row + ".querySelector('[data-visual-report]').hidden")
+  assert.match(await execute(row + ".querySelector('[data-summary]').textContent"), new RegExp(fixture))
+  await execute(`{
+    const language = document.querySelector('#assistant-language')
+    language.value = 'ru'
+    language.dispatchEvent(new Event('change'))
+  }`)
+  await waitFor('!' + row + ".querySelector('[data-visual-report]').hidden")
+  assert.equal(await execute(checkbox + '.checked'), true)
+  assert.match(await execute(row + '.textContent'), /Совпадение в отчёте/)
 }

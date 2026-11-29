@@ -27,6 +27,8 @@ export function assetGroups(plan, locale, labels, { toggle, inspect, preview, vi
     const body = element('div')
     body.append(name, meta)
     if (details.length) body.append(element('small', details.join(' · '), 'assistant-evidence'))
+    if (asset.visualEvidence) body.append(element('small',
+      labels.visualEvidence(asset.visualEvidence.model), 'assistant-visual-evidence'))
     const actions = element('div', '', 'assistant-actions')
     for (const [title, action] of [[labels.card, inspect], [labels.preview, preview]]) {
       const button = element('button', title, 'control')

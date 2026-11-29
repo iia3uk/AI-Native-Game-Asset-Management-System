@@ -28,7 +28,7 @@ export function runProjectCommand(index, paths, command, input, extra, values, p
     }
     case 'project-recommend': return recommendProject(index, input, { q: extra, type: values.type,
       limit: page({ limit: values.limit ?? '24' }).limit })
-    case 'project-shortlist': return planShortlist(index, { projectId: input, brief: extra })
+    case 'project-shortlist': return planShortlist(index, { projectId: input, brief: extra, useVisualReports: values['visual-reports'] })
     case 'project-export-plan': return projectExportPlan(index, input, extra, { importDirectory: paths.imports,
       ...page({ ...values, limit: values.limit ?? '12' }) })
     case 'project-handoff': return runHandoff(index, paths, input, extra, values)

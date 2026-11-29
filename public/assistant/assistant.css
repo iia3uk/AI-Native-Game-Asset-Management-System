@@ -12,6 +12,8 @@
   background: #111713; color: var(--text); border: 1px solid #354237; border-radius: 7px;
 }
 .assistant-task-actions { margin-top: 10px; }
+.assistant-dialog .assistant-option { display: flex; align-items: center; gap: 8px; margin: 8px 0 10px; }
+.assistant-dialog .assistant-option input { width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; accent-color: var(--accent); }
 .assistant-response { border-inline-start: 1px solid var(--line); padding-inline-start: 16px; min-width: 0; }
 .assistant-response header h3 { margin: 12px 0 4px; font-size: 17px; }
 .assistant-response header p { margin: 0 0 8px; }
@@ -33,6 +35,7 @@
 .assistant-match strong, .assistant-match small { display: block; overflow-wrap: anywhere; }
 .assistant-match small { color: var(--muted); font-size: 11px; margin-top: 3px; }
 .assistant-match .assistant-evidence { color: #c3d2bc; }
+.assistant-match .assistant-visual-evidence { color: var(--accent); }
 .assistant-match .control { min-height: 30px; padding-inline: 7px; font-size: 12px; }
 .assistant-visual { grid-column: 2 / -1; min-width: 0; font-size: 12px; }
 .assistant-visual summary { width: fit-content; padding: 3px 0; color: var(--accent); cursor: pointer; }

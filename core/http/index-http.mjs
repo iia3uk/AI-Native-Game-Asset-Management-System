@@ -110,7 +110,7 @@ export function indexRoutes({ paths, ignoredWatchPaths = [], exportProtectedRoot
         json, body, importDirectory, protectedRoots: exportProtectedRoots, signal: shutdown.signal,
       })
       if (method === 'POST' && resource === 'assistant' && !id && !action) {
-        return json(response, 200, planShortlist(index, await body(request).catch(() => null)))
+        return json(response, 200, await planShortlist(index, await body(request).catch(() => null), { signal: shutdown.signal }))
       }
       if (method === 'GET' && resource === 'assistant' && id === 'visual-report' && !action) {
         const result = await assistantVisualReport(index, { asset: params.get('asset'), project: params.get('project'),

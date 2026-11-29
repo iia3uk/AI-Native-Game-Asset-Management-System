@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import { verifyAssistantReport } from './assistant-report.mjs'
+import { verifyAssistantReport, verifyVisualShortlist } from './assistant-report.mjs'
 
 export async function verifyEmptyAssistant(webContents, waitFor) {
   await webContents.executeJavaScript("document.querySelector('#assistant-mode').click()")
@@ -68,11 +68,6 @@ export async function verifyAssistant(webContents, waitFor, screenshot) {
   assert.match(await execute(selection + '.textContent'), /Выбрано 2.*Выбор для 2 из 3 задач/)
   await execute("document.querySelector('#assistant-add').click()")
   await waitFor("document.querySelector('#assistant-status').textContent === 'Добавлено файлов — 2'")
-  if (screenshot) {
-    await mkdir(dirname(screenshot), { recursive: true })
-    await execute('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
-    await writeFile(screenshot, (await webContents.capturePage(undefined, { stayHidden: true })).toPNG())
-  }
   await execute(`{
     const language = document.querySelector('#assistant-language')
     language.value = 'en'
@@ -86,5 +81,17 @@ export async function verifyAssistant(webContents, waitFor, screenshot) {
   assert.deepEqual((await execute("Array.from(document.querySelectorAll('#projects-results strong')).map(card => card.textContent)")).sort(),
     ['pine-tree.glb', 'woodland-cabin.glb'])
   await execute("document.querySelector('#projects-close').click()")
-  console.log('Desktop assistant: matched tasks, reviewed saved visual evidence across languages, and reopened the saved collection.')
+  await verifyVisualShortlist(execute, waitFor)
+  if (screenshot) {
+    await mkdir(dirname(screenshot), { recursive: true })
+    await execute('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
+    await writeFile(screenshot, (await webContents.capturePage(undefined, { stayHidden: true })).toPNG())
+  }
+  await execute(`{
+    const language = document.querySelector('#assistant-language')
+    language.value = 'en'
+    language.dispatchEvent(new Event('change'))
+  }`)
+  await execute("document.querySelector('#assistant-close').click()")
+  console.log('Desktop assistant: matched saved visual evidence on request, translated the review and reopened the saved collection.')
 }

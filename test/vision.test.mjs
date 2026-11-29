@@ -16,7 +16,7 @@ import { fixtureTexture } from './fixtures/unitypackage.mjs'
 import { startServer, testDirectory } from './server-fixture.mjs'
 
 const obj = 'v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n'
-const report = { summary: 'A triangular piece', tags: ['Triangle'], suggestions: ['Use as a pennant'] }
+const report = { summary: 'A scarlet triangular piece', tags: ['Triangle'], suggestions: ['Use as a pennant'] }
 
 test('vision sends only a current verified thumbnail on request and saves a scoped readable report', { timeout: 30000 }, async t => {
   const directory = await testDirectory(t)
@@ -67,6 +67,13 @@ test('vision sends only a current verified thumbnail on request and saves a scop
         ...(selected && { project: selected.id, revision: selected.revision }) }))
     assert.deepEqual(await (await assistant('ru')).json(), { status: 'missing', language: 'ru', report: null })
     assert.equal((await assistant('ru', restricted)).status, 404)
+    const shortlist = async (brief, useVisualReports = true, selected = project) => {
+      const response = await server.post('/api/index/assistant', { brief, useVisualReports, projectId: selected.id })
+      assert.equal(response.status, 200, await response.clone().text())
+      const plan = await response.json()
+      return plan.groups[0].assets
+    }
+    assert.deepEqual(await shortlist('scarlet models'), [])
     const inspect = async (language = 'en') => (await server.request(vision + '?language=' + language)).json()
     const status = await inspect()
     assert.equal(status.provider.state, 'ready')
@@ -137,6 +144,15 @@ test('vision sends only a current verified thumbnail on request and saves a scop
     assert.deepEqual(await (await assistant('en', null)).json(), { status: 'ready', language: 'en', report: saved.report })
     assert.equal((await assistant('ru', restricted)).status, 404)
     assert.equal((await assistant('ru', { ...project, revision: project.revision + 1 })).status, 409)
+    assert.deepEqual(await shortlist('scarlet models', false), [])
+    assert.deepEqual(await shortlist('scarlet models', true, restricted), [])
+    assert.deepEqual(await shortlist('scarlet models under 1 triangle'), [])
+    assert.deepEqual(await shortlist('scarlet textures'), [])
+    assert.deepEqual(await shortlist('pennant models'), [])
+    const [match] = await shortlist('scarlet models')
+    assert.equal(match.id, asset.id)
+    assert.deepEqual(match.reasons, [{ source: 'visual', term: 'scarlet' }])
+    assert.deepEqual(match.visualEvidence, { language: 'en', model: saved.report.model, analyzedAt: saved.report.analyzedAt })
     assert.equal(calls.length, 1)
 
     answer = () => JSON.stringify({ ...report, tags: ['bad\u0000text'] })
@@ -185,6 +201,7 @@ test('vision sends only a current verified thumbnail on request and saves a scop
     assert.equal((await inspect()).status, 'stale')
     assert.equal((await inspect()).report, null)
     assert.deepEqual(await (await assistant('en')).json(), { status: 'stale', language: 'en', report: null })
+    assert.deepEqual(await shortlist('scarlet models'), [])
     assert.equal((await scan()).status, 200)
     assert.equal((await inspect()).report, null)
     assert.equal((await server.post(projects + '/' + project.id, { ...projectInput, archived: true,
