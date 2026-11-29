@@ -7,4 +7,4 @@
 
 Use the [issue templates](https://github.com/iia3uk/AI-Native-Game-Asset-Management-System/issues/new/choose) for bugs and feature requests. Include the app version, operating system, steps and expected result. Share synthetic files and redact local paths and credentials. Send vulnerabilities through the private reporting workflow. [Security policy](SECURITY.md)
 
-MIT is a proposed project license. The repository owner must approve licensing before a license is added or third-party contributions are distributed under it.
+This project's code and documentation are licensed under MIT. Preserve notices for third-party code and assets. [License](LICENSE)

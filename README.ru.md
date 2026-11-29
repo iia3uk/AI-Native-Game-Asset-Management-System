@@ -4,6 +4,8 @@ Asset Viewer — локальная библиотека игровых моде
 
 [Windows x64 Beta](https://github.com/iia3uk/AI-Native-Game-Asset-Management-System/releases/tag/v0.1.0) · [English README](README.md) · [Матрица форматов](docs/SUPPORTED_FORMATS.md) · [Пайплайн Defold](docs/DEFOLD.md)
 
+Код и документация проекта распространяются по MIT. У сторонних компонентов действуют их собственные лицензии. [Текст лицензии](LICENSE)
+
 ## Демо-видео
 
 В записи Windows-приложения показаны анимация модели, поиск по локальной папке, импорт Unity-пакета и экспорт коллекции Defold с проверкой Bob.

@@ -81,3 +81,7 @@ npm run cli -- --help
 - [`scripts/`](scripts/) contains the CLI, MCP server and build tasks. The [`test/`](test/) and [`examples/`](examples/) folders contain fixtures, verification workflows and the Defold demo.
 
 [Architecture](docs/ARCHITECTURE.md) · [Local API](docs/API.md) · [CLI and MCP](docs/MCP.md) · [Release notes](docs/RELEASE_NOTES.md) · [Development status](docs/STATUS.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+## License
+
+Asset Viewer project code and documentation are licensed under MIT. Bundled dependencies carry their own license notices. [MIT License](LICENSE)

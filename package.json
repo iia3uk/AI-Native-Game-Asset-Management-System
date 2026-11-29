@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "productName": "Asset Viewer",
   "description": "Local-first game asset browser and searchable library index",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "main": "desktop/main.mjs",
@@ -46,6 +47,7 @@
     },
     "files": [
       "package.json",
+      "LICENSE",
       "server.mjs",
       "core/**",
       "!core/engines/formats/dotnet/**",
