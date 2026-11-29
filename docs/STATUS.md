@@ -4,6 +4,8 @@ The current development version is `0.1.3`.
 
 ## Catalog
 
+- Library scans continue while discovery and file hashing make progress. A retry on `D:\GameAssets` completed in 21 minutes 51 seconds and saved 76,190 files to the existing index. Catalog searches returned models from that index. The regression confirms that a stalled scan times out and retains the last successful result.
+
 - Fab Blender files use the same preview converter as local folders. Electron opened the real FANTASTIC Dungeon Pack architecture with resolved textures. In Greenwood Fantasy Village, the Blueprint card linked its typed mesh import and Electron rendered the referenced geometry. The existing batch import with UE Viewer exported 146 GLBs and linked textures on 100 models from Greenwood.
 - Substance Painter projects expose stored mesh and texture-set metadata. Electron opened the Adobe MeetMat `.spp` directly with 56,424 rendered triangles and all three texture-set names. A companion glTF export supplies the painted materials.
 

@@ -7,6 +7,7 @@ import { thumbnailCurrent } from '../thumbnails/thumbnail-input.mjs'
 import { queuedPackageSource, watchedPackageSource } from '../packages/source.mjs'
 import { stagePackage } from '../packages/dispatch.mjs'
 import { sharedDirectoryIdentity, verifySharedPublication, verifySharedStorage } from '../packages/storage/shared.mjs'
+import { idleDeadline } from './idle-deadline.mjs'
 
 const timeouts = { scan: 300_000, thumbnail: 25_000, 'package-import': 600_000 }
 const operation = { scan: 'сканирования библиотеки', thumbnail: 'создания миниатюры', 'package-import': 'импорта пакета' }
@@ -65,7 +66,8 @@ export class ProcessingWorker {
 
   async #run(job) {
     const cancel = new AbortController()
-    const timeout = AbortSignal.timeout(this.timeoutMs)
+    const scanDeadline = job.type === 'scan' ? idleDeadline(this.timeoutMs) : null
+    const timeout = scanDeadline?.signal ?? AbortSignal.timeout(this.timeoutMs)
     const signal = AbortSignal.any([this.#stop.signal, cancel.signal, timeout])
     let progress = 0
     const heartbeat = () => {
@@ -84,7 +86,7 @@ export class ProcessingWorker {
       signal.throwIfAborted()
       if (job.type === 'scan') {
         await this.index.scan(job.libraryId, {
-          signal, onProgress: value => { progress = value }, beforeCommit: heartbeat,
+          signal, onActivity: scanDeadline.activity, onProgress: value => { progress = value }, beforeCommit: heartbeat,
           onCommit: result => {
             const finished = this.index.jobs.finish(job.id, this.#id, { status: 'completed', progress, result })
             if (finished?.status === 'completed') this.index.automations.observeScan(finished)
@@ -101,6 +103,7 @@ export class ProcessingWorker {
       else if (this.#stop.signal.aborted) outcome = { status: 'interrupted', progress, error: 'Worker stopped.' }
       else outcome = { status: 'failed', progress, error: processingError(job.type, error, timeout.aborted) }
     } finally {
+      scanDeadline?.dispose()
       clearInterval(timer)
     }
     const finished = outcome ? this.index.jobs.finish(job.id, this.#id, outcome) : this.index.jobs.get(job.id)

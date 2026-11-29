@@ -4,7 +4,7 @@ import { checkedPath, sameFile, ScanChangeError } from './asset-files.mjs'
 
 export const sameSource = (a, b) => sameFile(a, b) && a.dev === b.dev && a.ino === b.ino
 
-export async function hashFile(root, path, expected, signal) {
+export async function hashFile(root, path, expected, signal, onActivity) {
   const handle = await open(path, 'r')
   try {
     const opened = await handle.stat()
@@ -13,10 +13,11 @@ export async function hashFile(root, path, expected, signal) {
     const hash = createHash('sha256')
     let length = 0
     if (opened.size) {
-      const stream = handle.createReadStream({ start: 0, end: opened.size - 1, autoClose: false, signal })
+      const stream = handle.createReadStream({ start: 0, end: opened.size - 1, autoClose: false, highWaterMark: 1024 ** 2, signal })
       for await (const bytes of stream) {
         length += bytes.length
         hash.update(bytes)
+        onActivity?.()
       }
     }
     if (length !== opened.size || !sameSource(opened, await handle.stat())) throw changed()

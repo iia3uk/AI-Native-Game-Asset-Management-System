@@ -82,7 +82,7 @@ export function identifyAsset(path) {
   return kind && { ext, kind }
 }
 
-export async function* discoverAssets(root, { strict = false, signal } = {}) {
+export async function* discoverAssets(root, { strict = false, signal, onActivity } = {}) {
   const stack = [root]
   while (stack.length) {
     signal?.throwIfAborted()
@@ -100,6 +100,7 @@ export async function* discoverAssets(root, { strict = false, signal } = {}) {
     }
     for await (const entry of directory) {
       signal?.throwIfAborted()
+      onActivity?.()
       const absolute = join(folder, entry.name)
       if (entry.isDirectory()) stack.push(absolute)
       if (!entry.isFile()) continue

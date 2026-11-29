@@ -233,10 +233,10 @@ export class AssetIndex {
     })
   }
 
-  async scan(id, { signal, onProgress, beforeCommit, onCommit } = {}) {
+  async scan(id, { signal, onActivity, onProgress, beforeCommit, onCommit } = {}) {
     validateId(id)
     if (this.#scans.has(id)) return this.#scans.get(id)
-    const pending = this.#scan(id, signal, onProgress, beforeCommit, onCommit)
+    const pending = this.#scan(id, { signal, onActivity, onProgress, beforeCommit, onCommit })
     this.#scans.set(id, pending)
     try {
       return await pending
@@ -245,7 +245,7 @@ export class AssetIndex {
     }
   }
 
-  async #scan(id, signal, onProgress, beforeCommit, onCommit) {
+  async #scan(id, { signal, onActivity, onProgress, beforeCommit, onCommit }) {
     const library = this.#db.prepare('SELECT * FROM libraries WHERE id = ? AND enabled = 1').get(id)
     if (!library) throw new IndexInputError('Библиотека не подключена.', { code: 'index-library-disconnected' })
     const scope = this.libraryStorage(id)
@@ -273,7 +273,7 @@ export class AssetIndex {
     let hashed = 0
     let reused = 0
     let skippedHashes = 0
-    for await (const file of discoverAssets(library.root, { strict: true, signal })) {
+    for await (const file of discoverAssets(library.root, { strict: true, signal, onActivity })) {
       const key = pathKey(file.path)
       if (discovered.has(key)) throw new IndexInputError('В папке обнаружены имена, отличающиеся только регистром.')
       const existing = byPath.get(key)
@@ -286,7 +286,7 @@ export class AssetIndex {
         hash = existing.hash
         reused++
       } else {
-        hash = await hashFile(library.root, file.absolute, file.info, signal)
+        hash = await hashFile(library.root, file.absolute, file.info, signal, onActivity)
         freshHash = hash
         hashed++
       }
@@ -303,6 +303,7 @@ export class AssetIndex {
         if (file.ext === 'utoc') ioStoreTocs.push(file)
       }
       onProgress?.(discovered.size)
+      onActivity?.()
     }
     for (const toc of ioStoreTocs) {
       const key = pathKey(toc.path)

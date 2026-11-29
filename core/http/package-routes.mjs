@@ -18,16 +18,18 @@ export function packageRoutes({ json, body, shutdown, wake, ignoredPaths }) {
       const client = new AbortController()
       const abort = () => client.abort()
       response.once('close', abort)
-      const timeout = AbortSignal.timeout(120_000)
+      const timeout = action === 'inspect' ? AbortSignal.timeout(120_000) : null
       try {
-        const signal = AbortSignal.any([shutdown, client.signal, timeout])
+        const signals = [shutdown, client.signal]
+        if (timeout) signals.push(timeout)
+        const signal = AbortSignal.any(signals)
         const result = action === 'folder'
           ? await scanPackageFolder(input?.path, { ignoredPaths, signal, structured: input?.structured === true }) :
           { package: await inspectPackage(await source(), { signal }) }
         return json(response, 200, result)
       } catch (error) {
         if (response.destroyed) return
-        if (timeout.aborted) return json(response, 408, {
+        if (timeout?.aborted || (action === 'folder' && error.name === 'TimeoutError')) return json(response, 408, {
           error: 'Истекло время анализа пакета или папки.', code: 'package-inspect-timeout',
         })
         throw error

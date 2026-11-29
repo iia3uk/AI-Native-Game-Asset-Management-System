@@ -9,6 +9,43 @@ import { removeAutomationSchema, removePackageWatchSchema, removePackageOutputSt
 import { ProcessingWorker } from '../core/processing/processing-worker.mjs'
 import { startServer, testDirectory } from './server-fixture.mjs'
 
+test('scan deadlines follow disk activity while a stalled scan still times out', async t => {
+  const directory = await testDirectory(t)
+  const root = join(directory, 'library')
+  await mkdir(root)
+  await writeFile(join(root, 'model.obj'), 'scan fixture')
+  const index = await AssetIndex.open(join(directory, 'data', 'index.sqlite'))
+  const scan = index.scan.bind(index)
+  let worker
+  try {
+    const library = await index.connect(root)
+    const active = index.jobs.enqueue(library.id)
+    index.scan = async (id, options) => {
+      // Model a long file read before the first indexed-file count can advance.
+      for (let chunk = 0; chunk < 4; chunk++) {
+        await delay(325, undefined, { signal: options.signal })
+        options.onActivity()
+      }
+      return scan(id, options)
+    }
+    worker = new ProcessingWorker(index, { timeoutMs: 1000, pollMs: 20 })
+    const result = await worker.wait(active.id, AbortSignal.timeout(10_000))
+    assert.equal(result.status, 'completed', result.error)
+    assert.equal(result.result.assets, 1)
+
+    index.scan = (_id, { signal }) => delay(5000, undefined, { signal })
+    const stalled = index.jobs.enqueue(library.id)
+    worker.wake()
+    const failed = await worker.wait(stalled.id, AbortSignal.timeout(10_000))
+    assert.equal(failed.status, 'failed')
+    assert.match(failed.error, /Истекло время/)
+    assert.equal(index.search().assets.length, 1)
+  } finally {
+    await worker?.stop()
+    await index.close()
+  }
+})
+
 test('queue migration retains assets, leases recover, and retries commit matching scan results', async t => {
   const directory = await testDirectory(t)
   const root = join(directory, 'library')

@@ -2,6 +2,7 @@ import { opendir, realpath } from 'node:fs/promises'
 import { join, relative, resolve } from 'node:path'
 import { checkedPath, folderPath, inside, portablePath } from '../files/asset-files.mjs'
 import { IndexInputError } from '../index/index-errors.mjs'
+import { idleDeadline } from '../processing/idle-deadline.mjs'
 import { probePackageFormat } from './detect.mjs'
 import { PackageFolders } from './discovery/structured.mjs'
 import { scopedPackageSource, validPackageSegment } from './source.mjs'
@@ -26,6 +27,16 @@ export async function folderPackageSource(root, path, ignoredPaths = []) {
 }
 
 export async function scanPackageFolder(input, { ignoredPaths = [], signal, structured = false } = {}) {
+  const deadline = idleDeadline(120_000)
+  try {
+    return await discoverPackageFolder(input, { ignoredPaths, structured,
+      signal: signal ? AbortSignal.any([signal, deadline.signal]) : deadline.signal, onActivity: deadline.activity })
+  } finally {
+    deadline.dispose()
+  }
+}
+
+async function discoverPackageFolder(input, { ignoredPaths, signal, structured, onActivity }) {
   const root = await folderPath(input).catch(error => {
     throw new IndexInputError(unavailable(error) ? 'Папка с пакетами недоступна.' : error.message)
   })
@@ -57,12 +68,14 @@ export async function scanPackageFolder(input, { ignoredPaths = [], signal, stru
       await directory.close()
       throw error
     })
+    onActivity()
     if (group?.unity) {
       await directory.close()
       continue
     }
     for await (const entry of directory) {
       signal?.throwIfAborted()
+      onActivity()
       if (visited >= entryLimit) {
         truncated = true
         break scan
@@ -90,6 +103,7 @@ export async function scanPackageFolder(input, { ignoredPaths = [], signal, stru
       packages.push(candidate({ path: absolute, format }))
     }
   }
+  signal?.throwIfAborted()
   if (groups && !truncated) {
     for (const scope of groups.scopes()) packages.push(candidate(scope))
     if (packages.length > packageLimit) {

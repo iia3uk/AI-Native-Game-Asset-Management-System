@@ -113,7 +113,7 @@ export class FolderRunWorker {
     const store = this.index.folderRuns
     try {
       if (run.step === 'discover') {
-        run.items = await discoverFolderRun(run.source, this.#ignored(), this.#timeout())
+        run.items = await discoverFolderRun(run.source, this.#ignored(), this.signal)
         this.signal.throwIfAborted()
         run.step = 'import'
         store.save(run)

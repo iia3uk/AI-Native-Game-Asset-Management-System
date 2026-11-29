@@ -20,7 +20,7 @@ export async function runPackageFolder(input, paths, values, waitForImport) {
   for (const event of events) process.once(event, abort)
   try {
     const report = await scanPackageFolder(input, {
-      ignoredPaths, signal: AbortSignal.any([stop.signal, AbortSignal.timeout(120_000)]), structured: true,
+      ignoredPaths, signal: stop.signal, structured: true,
     })
     if (!values.import) return report
     if (report.truncated) throw new IndexInputError('Folder search reached its limit. Select a smaller subfolder for import.')
