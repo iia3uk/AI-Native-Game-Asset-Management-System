@@ -14,7 +14,7 @@ const executable = join(release, 'Asset Viewer.exe')
 const cli = join(release, 'resources', 'app.asar', 'scripts', 'asset-viewer.mjs')
 const fixtureTexture = encodePngScanlines(2, 2, Buffer.alloc(14, 0))
 
-test('the packaged app classifies an indexed file and searches offline in Russian', { timeout: 30_000 }, async t => {
+test('the packaged app classifies assets, searches offline and imports into Defold', { timeout: 60_000 }, async t => {
   const root = await testDirectory(t)
   const library = join(root, 'library')
   await mkdir(library)
