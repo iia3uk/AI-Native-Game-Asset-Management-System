@@ -5,22 +5,25 @@ import { fileInfo } from '../files/asset-files.mjs'
 import { packageExportVersion } from './formats.mjs'
 import { artifactPath, exportFolders, ExportArtifacts, modelArtifact } from './artifacts.mjs'
 import { publishUnityArtifacts } from './unity-artifacts.mjs'
+import { publishTextPrefab } from './unity/text-prefab/publish.mjs'
 
 const convertible = new Set(['fbx', 'glb', 'gltf', 'obj'])
 const packageConversionBudget = 480_000
 const limitations = ['unity-objects-not-decoded', 'material-graphs-not-converted', 'no-engine-lod-or-collision-semantics',
   'model-conversion-can-change-shader-and-animation-representation']
 
-export async function exportPackage({ output, scratch, entries, formats, blender, bridge, signal, onProgress, authoredMaterials }) {
+export async function exportPackage({ output, scratch, entries, formats, blender, bridge, textPrefabs, signal, onProgress, authoredMaterials }) {
   const source = join(output, 'Source')
   const store = new ExportArtifacts(output, signal)
-  const sources = bridge && { ...authoredMaterials, byGuid: new Map(entries.map(entry => [entry.id, entry])) }
+  const sources = (bridge || textPrefabs) && { ...authoredMaterials, byGuid: new Map(entries.map(entry => [entry.id, entry])) }
   const deadline = AbortSignal.timeout(packageConversionBudget)
   const batchSignal = signal ? AbortSignal.any([signal, deadline]) : deadline
+  const nativeSignal = signal ?? new AbortController().signal
   await Promise.all(exportFolders.map(directory => mkdir(join(output, directory), { recursive: true })))
   const counts = Object.create(null)
   let modelsConverted = 0
   let prefabCollisionShapes = 0
+  const nativePrefabs = { converted: 0, requiresEngine: 0, collisionShapes: 0 }
   for (const [index, entry] of entries.entries()) {
     signal?.throwIfAborted()
     entry.exports = []
@@ -39,6 +42,15 @@ export async function exportPackage({ output, scratch, entries, formats, blender
       entry.exports.push(...await publishUnityArtifacts(entry, bridge, {
         store, formats, blender, scratch, signal, batchSignal, deadline, sources,
       }))
+    }
+    if (textPrefabs && entry.kind === 'prefab' && entry.output) {
+      const artifacts = deadline.aborted ? [{ format: 'glb', role: 'prefab', status: 'failed', issue: 'batch-time-limit' }] :
+        await publishTextPrefab(entry, { store, sources, scratch, signal: nativeSignal })
+      entry.exports.push(...artifacts)
+      const [model, collision] = artifacts
+      if (model.status === 'converted') nativePrefabs.converted++
+      if (model.status === 'requires-engine') nativePrefabs.requiresEngine++
+      nativePrefabs.collisionShapes += collision?.shapes ?? 0
     }
     const converted = entry.exports.filter(artifact => artifact.status === 'converted')
     if (converted.length && !entry.issues.includes('missing-dependencies')) entry.status = 'converted'
@@ -59,6 +71,7 @@ export async function exportPackage({ output, scratch, entries, formats, blender
   }
   return { version: packageExportVersion, formats, counts, modelsConverted,
     ...(bridge && { unity: { ...bridge.summary, ...(prefabCollisionShapes && { prefabCollisionShapes }) } }),
+    ...(textPrefabs && { nativePrefabs }),
     limitations: bridge ? limitations.slice(1) : limitations }
 }
 

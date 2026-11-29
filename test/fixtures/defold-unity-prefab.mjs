@@ -16,7 +16,7 @@ async function responseJson(response, status) {
   return body
 }
 
-export async function autoImportUnityPrefab(server, root, fixture, unityEditorVersion) {
+export async function autoImportUnityPrefab(server, root, fixture, unityEditorVersion, shapes = 5) {
   const folder = join(root, 'watched-prefabs')
   const destination = join(root, 'automatic-handoff')
   await Promise.all([mkdir(folder), mkdir(destination)])
@@ -24,7 +24,7 @@ export async function autoImportUnityPrefab(server, root, fixture, unityEditorVe
   const scope = automation + '?library=' + library.id
   const saved = await responseJson(await server.post(automation, {
     enabled: true, libraryId: library.id, revision: 0, unityEditorVersion, defoldDestination: destination,
-    settings: { formats: ['unitypackage'], exportFormats: 'fbx,glb', previews: true, duplicates: true },
+    settings: { formats: ['unitypackage'], exportFormats: unityEditorVersion ? 'fbx,glb' : 'glb', previews: true, duplicates: true },
   }), 200)
   const initial = saved.runs[0].id
   const wait = async select => {
@@ -43,30 +43,31 @@ export async function autoImportUnityPrefab(server, root, fixture, unityEditorVe
   await rename(fixture, path)
   const finished = await wait(runs => runs.find(run => run.trigger === 'change' && run.finishedAt))
   assert.equal(finished.phase, 'complete', JSON.stringify(finished.report))
-  assert.equal(finished.unityEditorVersion, unityEditorVersion)
+  assert.equal(finished.unityEditorVersion ?? '', unityEditorVersion)
   assert.deepEqual(finished.report.defold.issues, [])
   const deliveries = finished.report.defold.projects.flatMap(project => project.exports)
   assert.ok(deliveries.length && deliveries.every(delivery => delivery.compatibility === 'bob-build-pass'))
-  assert.equal(deliveries.reduce((count, delivery) => count + (delivery.collisionShapes ?? 0), 0), 5)
+  assert.equal(deliveries.reduce((count, delivery) => count + (delivery.collisionShapes ?? 0), 0), shapes)
   assert.ok(finished.report.previews.indexed > 0)
   const { jobs } = await responseJson(await server.request(automation + '/' + finished.id + '/jobs'), 200)
   const packages = jobs.filter(job => job.type === 'package-import')
   assert.equal(packages.length, 1)
-  assert.equal(packages[0].editorVersion, unityEditorVersion)
+  assert.equal(packages[0].editorVersion ?? '', unityEditorVersion)
   return { path, job: (await responseJson(await server.request('/api/index/jobs/' + packages[0].id), 200)).job }
 }
 
-export async function verifyUnityPrefabDefold(t, server, root, job, row) {
+export async function verifyUnityPrefabDefold(t, server, root, job, row, { engineless = false } = {}) {
   const bob = process.env.ASSET_VIEWER_DEFOLD_BOB
   assert.ok(bob, 'Configure the official Bob archive for the prefab runtime check.')
   const model = row.exports.find(file => file.role === 'prefab' && file.format === 'glb')
   assert.equal(model?.status, 'converted', JSON.stringify(row.exports))
   const collision = row.exports.find(file => file.role === 'collision-shapes')
-  assert.equal(collision?.shapes, 5)
+  const shapes = ['box', 'sphere', 'capsule', ...(!engineless ? ['hull', 'mesh'] : [])]
+  assert.equal(collision?.shapes, shapes.length)
   const document = JSON.parse(await readFile(join(job.result.directory, collision.path), 'utf8'))
   assert.equal(document.status, 'partial')
   assert.equal(document.modelSha256, model.sha256)
-  assert.deepEqual(document.shapes.map(shape => shape.type), ['box', 'sphere', 'capsule', 'hull', 'mesh'])
+  assert.deepEqual(document.shapes.map(shape => shape.type), shapes)
   const glb = await readFile(join(job.result.directory, model.path))
   const data = JSON.parse(glb.toString('utf8', 20, 20 + glb.readUInt32LE(12)))
   const mesh = data.nodes.find(node => node.name === 'BoxMesh')
@@ -94,19 +95,21 @@ export async function verifyUnityPrefabDefold(t, server, root, job, row) {
   assert.ok(plan.entry)
   assert.equal(plan.source.name, 'PhysicsPrefab.glb')
   assert.deepEqual(plan.defold.collisionIssues, ['collision-partial'])
-  assert.deepEqual(plan.defold.shapes.map(shape => shape.type), ['box', 'sphere', 'capsule', 'hull', 'mesh'])
+  assert.deepEqual(plan.defold.shapes.map(shape => shape.type), shapes)
   const parts = row.exports.filter(file => file.role === 'component').map(file => file.path)
-  assert.ok(parts.length > 0 && preview.entries.every(entry => !parts.includes(entry.source.path)))
+  assert.equal(parts.length > 0, !engineless)
+  assert.ok(preview.entries.every(entry => !parts.includes(entry.source.path)))
   assert.ok(model.embeddedSourceTextures?.some(texture => texture.path.endsWith('/PhysicsColor.png')),
     JSON.stringify({ model, materials: data.materials, images: data.images }))
   assert.ok(preview.entries.every(entry => entry.source.name !== 'PhysicsColor.png'))
   const handoff = await post(endpoint + '/handoff' + collection, { destination, key: preview.key }, 201)
   assert.equal(handoff.native.compatibility, 'bob-build-pass')
   const generated = handoff.native.objects.find(object => object.sourceId === plan.source.id)
-  assert.equal(generated.collisionShapeCount, 5)
+  assert.equal(generated.collisionShapeCount, shapes.length)
   const meshScene = handoff.native.files.find(file => file.path.endsWith('/collision-5.glb'))
-  assert.ok(meshScene)
-  assert.match(await readFile(join(handoff.directory, generated.collision), 'utf8'), /shape_type: TYPE_MESH/)
+  assert.equal(Boolean(meshScene), !engineless)
+  assert.match(await readFile(join(handoff.directory, generated.collision), 'utf8'),
+    engineless ? /shape_type: TYPE_CAPSULE/ : /shape_type: TYPE_MESH/)
   assert.match(await readFile(join(handoff.directory, generated.component), 'utf8'), /textures \{ sampler:/)
   const project = join(root, 'prefab-project')
   await mkdir(project)
@@ -116,7 +119,7 @@ export async function verifyUnityPrefabDefold(t, server, root, job, row) {
   await writeFile(config, originalConfig)
   const options = { asset: plan.source.id, editorVersion: handoff.native.bob.version, editorSha1: handoff.native.bob.sha1,
     protectedRoots: [], signal: AbortSignal.timeout(30_000) }
-  await assert.rejects(() => installDefoldHandoff(handoff.directory, config,
+  if (!engineless) await assert.rejects(() => installDefoldHandoff(handoff.directory, config,
     { ...options, editorVersion: '1.13.1', editorSha1: undefined }), { code: 'collision-needs-defold-mesh' })
   const installPlan = await installDefoldHandoff(handoff.directory, config, options)
   const installed = await installDefoldHandoff(handoff.directory, config, { ...options, key: installPlan.key })
@@ -128,7 +131,7 @@ export async function verifyUnityPrefabDefold(t, server, root, job, row) {
     writeFile(join(project, 'probe.collection'), 'name: "probe"\ninstances { id: "asset" prototype: ' +
       JSON.stringify(installed.objects[0]) + ' }\ninstances { id: "probe" prototype: "/probe.go" }\n'),
     writeFile(join(project, 'probe.go'), 'components { id: "probe" component: "/probe.script" }\n'),
-    writeFile(join(project, 'probe.script'), probe()),
+    writeFile(join(project, 'probe.script'), probe(engineless)),
   ])
   const bundle = join(root, 'prefab-bundle')
   await run('java', ['-jar', bob, '--root', project, '--archive', '--variant', 'debug',
@@ -156,10 +159,10 @@ export async function verifyUnityPrefabDefold(t, server, root, job, row) {
   } finally {
     await writeFile(sidecar, original)
   }
-  t.diagnostic('Bob ' + handoff.native.bob.version + ' built and ran five installed colliders, including a concave opening')
+  t.diagnostic('Bob ' + handoff.native.bob.version + ' built and ran ' + shapes.length + ' installed colliders')
 }
 
-function probe() {
+function probe(engineless) {
   // Test the shape positions, heights and a point beyond the X-aligned capsule center.
   const boxX = -(1.2 + 0.2 * Math.cos(Math.PI / 6) + 0.1 * Math.sin(Math.PI / 6))
   const boxZ = 0.85 - 0.2 * Math.sin(Math.PI / 6) + 0.1 * Math.cos(Math.PI / 6)
@@ -169,7 +172,7 @@ function probe() {
     [-2.75, 2.5, 0.65], [-1.25, 2.5, 0.65], [-2, 3.25, 0.65], [-2, 2.5]]
   return `local group = { hash("asset") }
 local rays = {
-${rays.map(ray => '    {' + ray.join(', ') + '},').join('\n')}
+${(engineless ? rays.slice(0, 5) : rays).map(ray => '    {' + ray.join(', ') + '},').join('\n')}
 }
 function init(self)
     timer.delay(0.2, false, function()

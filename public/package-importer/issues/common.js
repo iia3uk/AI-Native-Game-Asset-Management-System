@@ -71,6 +71,42 @@ export const commonIssues = {
     'Формат или компоненты файла исключены из импорта в Unity',
     'The file format or components are excluded from Unity import',
   ],
+  'unity-prefab-text-layout': [
+    'Структура текстового Prefab требует обработки в Unity',
+    'The text Prefab layout requires Unity processing',
+  ],
+  'unity-prefab-components-unsupported': [
+    'В Prefab есть компоненты, которые требуют обработки в Unity',
+    'The Prefab contains components that require Unity processing',
+  ],
+  'unity-prefab-mesh-reference': [
+    'В пакете отсутствует подходящий текстовый Mesh с указанным GUID и ID',
+    'The package lacks a supported text Mesh with the referenced GUID and file ID',
+  ],
+  'unity-prefab-mesh-layout': [
+    'Формат геометрии требует обработки в Unity',
+    'The mesh layout requires Unity processing',
+  ],
+  'unity-prefab-material-unsupported': [
+    'Материал или связанная текстура требуют обработки в Unity',
+    'A material or its linked texture requires Unity processing',
+  ],
+  'unity-prefab-geometry-limit': [
+    'Превышен лимит геометрии для прямого импорта Prefab',
+    'The Prefab exceeds the direct import geometry limit',
+  ],
+  'unity-prefab-invalid-glb': [
+    'Созданный GLB не прошёл проверку',
+    'The generated GLB failed validation',
+  ],
+  'unity-prefab-no-static-model': [
+    'В Prefab нет подходящей статической модели',
+    'The Prefab has no supported static model',
+  ],
+  'unity-prefab-collision-partial': [
+    'Часть исходных коллайдеров требует проверки',
+    'Some authored colliders require review',
+  ],
   'unity-texture-png-unavailable': [
     'Unity не смогла сохранить эту текстуру в PNG',
     'Unity could not save this texture as PNG',

@@ -157,6 +157,35 @@ async function createNativeFixture(root, editor) {
   return join(root, 'NativeBridge.unitypackage')
 }
 
+test('a Unity-authored static Prefab imports and runs in Defold with the engine-free recipe', {
+  skip: process.env.ASSET_VIEWER_TEST_TEXT_PREFAB !== '1', timeout: 260_000,
+}, async t => {
+  const { editor, match } = await locateUnityBridge(process.env.ASSET_VIEWER_TEST_UNITY_VERSION || '6000.3.10f1')
+  assert.equal(match, 'exact')
+  const root = await testDirectory(t)
+  const path = await createNativeFixture(root, editor)
+  const original = await readFile(path)
+  const env = { ASSET_VIEWER_BLENDER_BATCH_SCRIPT: join(root, 'unused.py') }
+  const packaged = process.env.ASSET_VIEWER_TEST_PACKAGED_DIR
+  const server = packaged ? await startServer(root, { ...env, ELECTRON_RUN_AS_NODE: '1' }, {
+    executable: join(resolve(packaged), 'Asset Viewer.exe'),
+    entry: join(resolve(packaged), 'resources/app.asar/server.mjs'),
+  }) : await startServer(root, env)
+  try {
+    const { job, path: watched } = await autoImportUnityPrefab(server, root, path, '', 3)
+    assert.equal(job.status, 'completed', job.error)
+    assert.deepEqual(job.result.report.export.nativePrefabs, { converted: 1, requiresEngine: 1, collisionShapes: 3 })
+    assert.equal(job.result.report.export.unity, undefined)
+    const manifest = JSON.parse(await readFile(join(job.result.directory, 'manifest.json'), 'utf8'))
+    const row = manifest.assets.find(asset => asset.sourcePath.endsWith('/PhysicsPrefab.prefab'))
+    const animated = manifest.assets.find(asset => asset.sourcePath.endsWith('/BridgeFixture.prefab'))
+    assert.ok(animated.exports.some(file => file.status === 'requires-engine' && file.issue === 'unity-prefab-components-unsupported'))
+    assert.equal(row.exports.find(file => file.role === 'prefab').method, 'unity-text-prefab')
+    await verifyUnityPrefabDefold(t, server, root, job, row, { engineless: true })
+    assert.deepEqual(await readFile(watched), original)
+  } finally { await server.close() }
+})
+
 test('native Unity bridge exports separately editable prefab parts, a mesh, an animation, a PNG and material bindings', {
   skip: process.env.ASSET_VIEWER_TEST_NATIVE_UNITY !== '1', timeout: 360_000,
 }, async t => {

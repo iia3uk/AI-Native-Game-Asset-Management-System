@@ -37,6 +37,7 @@
 - Preserve the authored triangle mesh from supported cooked UE4 PhysX BodySetup records in **Use Complex Collision As Simple** mode. Defold 1.13.2 or later receives a static mesh collider.
 - Transfer box, sphere and capsule colliders from supported binary Unity imports. The export marks meshes that different GameObjects use with conflicting shapes.
 - Import a text Unity Prefab with the optional Unity and Blender bridge. The Defold collection uses the complete object with recovered base-color images and supported static colliders. Separate model parts stay available in the catalog.
+- Convert supported static Unity text Prefabs to Defold objects without Unity or Blender. Applies to supported uncompressed text Mesh assets, Standard base color and primitive 3D colliders. The import report identifies Prefabs requiring the editor.
 - Preserve static Prefab MeshColliders as convex hulls or native Defold 3D triangle colliders. Triangle colliders require Defold 1.13.2 or later.
 - Choose an installed Unity version for watched .unitypackage files. The workflow converts new Prefabs through the editor and publishes to a saved Defold export folder.
 - Use a verified lower LOD for a static Unreal mesh when the imported model exceeds the Defold project's triangle budget. The plan records the selected model and triangle counts.

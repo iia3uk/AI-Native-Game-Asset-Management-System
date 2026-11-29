@@ -18,7 +18,7 @@ async function textureImage(binding, sources, output, bridge, signal) {
   const importer = sources.textureImporters?.get(source.id)
   if (importer?.colorSpace === 'linear' || importer?.normalMap) return null
   const direct = binding.textureFileId === '2800000' && /\.png$/i.test(source.output)
-  const products = direct ? [] : (bridge.results.get(source.id)?.products ?? []).filter(product =>
+  const products = direct ? [] : (bridge?.results.get(source.id)?.products ?? []).filter(product =>
     product.role === 'texture' && product.format === 'png' && !product.issue &&
     product.guid === source.id && product.fileID === binding.textureFileId && product.colorSpace === 'srgb')
   const [product] = products
@@ -70,6 +70,7 @@ export async function restorePrefabColor(file, bindings, sources, output, bridge
   let size = data.length
   const created = new Map()
   const extensions = new Set(document.extensionsUsed)
+  let bindingsRestored = 0
   for (const [id, material] of materials.entries()) {
     if (material.pbrMetallicRoughness?.baseColorTexture || !used.has(id)) continue
     const matches = slots.filter(row => row.name === material.name)
@@ -106,11 +107,12 @@ export async function restorePrefabColor(file, bindings, sources, output, bridge
     }
     material.pbrMetallicRoughness ??= {}
     material.pbrMetallicRoughness.baseColorTexture = info
+    bindingsRestored++
   }
   if (created.size) {
     if (extensions.size) document.extensionsUsed = [...extensions]
     document.buffers[0].byteLength = size
     await writeFile(file.path, encodeGlb(document, buffers, size), { signal })
   }
-  return { restored: created.size, sources: [...restoredSources.values()], issues: [...issues] }
+  return { restored: created.size, bindingsRestored, sources: [...restoredSources.values()], issues: [...issues] }
 }

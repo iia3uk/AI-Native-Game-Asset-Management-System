@@ -8,6 +8,7 @@ import { readPackageResult } from '../../../packages/manifest-page.mjs'
 import { handoffProfile } from './profile.mjs'
 import { defoldPackageBatches } from './package-batches.mjs'
 import { linkedUnrealModel } from './unreal-linked.mjs'
+import { prefabMethod } from '../../../conversion/unity/text-prefab/documents.mjs'
 
 const { models, images, audio } = handoffProfile('defold')
 const formats = new Set([...models, ...images, ...audio])
@@ -58,7 +59,7 @@ export async function prepareDefoldPackage(index, id, importDirectory, signal) {
       seen.add(stem)
       const prior = candidates.get(key)
       if (prior && prior.sha256 !== file.sha256) throw new IndexConflictError('Хеши файлов в отчёте импорта различаются.')
-      const prefab = file.method === 'unity-editor+blender' && file.format === 'glb' &&
+      const prefab = ['unity-editor+blender', prefabMethod].includes(file.method) && file.format === 'glb' &&
         typeof asset.sourcePath === 'string' && extension(asset.sourcePath) === 'prefab' && asset.id
       const role = prefab && (file.role === 'prefab' && file.unityGUID !== asset.id ? undefined : file.role)
       candidates.set(key, { path, sha256: file.sha256, prefab, role,

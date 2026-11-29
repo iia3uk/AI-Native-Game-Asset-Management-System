@@ -16,6 +16,7 @@ import { locateBatchBlender } from '../../engines/blender/batch.mjs'
 import { packageExportVersion } from '../../conversion/formats.mjs'
 import { exportRecipe, verifyExports } from '../../conversion/cache.mjs'
 import { exportPackage } from '../../conversion/batch.mjs'
+import { prefabMethod, prefabVersion } from '../../conversion/unity/text-prefab/documents.mjs'
 import { locateUnityBridge, prepareUnityExports, removeUnityProject } from '../../engines/unity/bridge/run.mjs'
 
 const packageDirectory = 'unitypackage-v' + unityPackageVersion
@@ -69,7 +70,9 @@ export async function stageUnityPackage(directory, source, hash, {
   ])
   if (requireExactUnityEditor && !editor?.editor) throw invalid('для сценария недоступна версия Unity ' + editorVersion + '.')
   if (requireExactUnityEditor && !blender) throw invalid('для сценария требуется Blender с поддержкой экспорта GLB.')
-  const engine = editor && [mode, editorVersion, editor.identity ?? editor.issue, ...(requireExactUnityEditor ? ['watch-exact'] : [])]
+  const textPrefabs = mode === 'engineless' && formats.includes('glb')
+  const engine = editor ? [mode, editorVersion, editor.identity ?? editor.issue, ...(requireExactUnityEditor ? ['watch-exact'] : [])] :
+    textPrefabs ? [prefabMethod, prefabVersion] : null
   const key = formats.length ? hash + '-' + exportRecipe(formats, blender, engine) : hash
   const recipeDirectory = formats.length ? packageDirectory + '-export-v' + packageExportVersion : packageDirectory
   const root = await packageWorkspaceRoot(directory, recipeDirectory, { sourceRoot: source.directory ? source.root : undefined })
@@ -95,7 +98,7 @@ export async function stageUnityPackage(directory, source, hash, {
         if (requireExactUnityEditor && bridge?.summary.status === 'failed') {
           throw invalid('сбой редактора Unity ' + editorVersion + ' (' + bridge.summary.issue + ').')
         }
-        return await exportPackage({ output, scratch: staging, entries, formats, blender, bridge, signal, onProgress,
+        return await exportPackage({ output, scratch: staging, entries, formats, blender, bridge, textPrefabs, signal, onProgress,
           authoredMaterials })
       } finally {
         if (editor) await removeUnityProject(project)

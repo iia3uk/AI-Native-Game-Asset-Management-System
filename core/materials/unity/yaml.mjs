@@ -29,6 +29,8 @@ function collection(body, key) {
   return end ? rest.slice(0, end.index) : rest
 }
 
+export { field as unityField, collection as unityCollection, vector as unityVector }
+
 export function parseUnityMaterial(source, { legacy = false } = {}) {
   const header = materialHeader.exec(source)
   if (!header && !legacy) return null

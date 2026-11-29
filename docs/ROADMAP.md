@@ -7,7 +7,7 @@ The sections describe planned increments. See [STATUS.md](STATUS.md) for shipped
 1. Prioritize Defold as the output engine. Maintain Unity and Unreal as package sources and keep engine adapters independent of Asset Core.
 2. Extend shortlist measurements to varied real libraries and broad queries. Keep report provenance and technical budgets visible. The [synthetic baseline](BENCHMARKS.md#defold-shortlist) covers 25,000 assets and saved visual reports.
 3. Continue Windows beta acceptance across the catalog, viewer, importer, Defold export and desktop dialogs in Russian and English.
-4. Expand Defold coverage for engine-free Unity Prefab conversion, MeshColliders from Unity binary packages, uncooked Unreal and UE5 Chaos triangle collision, animated LODs, package-specific shaders and on-device validation. Verify grouped Unreal content exports across more supported source packages and platform budgets.
+4. Expand direct Unity Prefab conversion to imported mesh references, nested Prefabs, and skinned meshes. Extend Defold coverage for MeshColliders from Unity binary packages, uncooked Unreal and UE5 Chaos triangle collision, animated LODs, package-specific shaders and on-device validation. Verify grouped Unreal content exports across more supported source packages and platform budgets.
 5. Run the Windows lifecycle gate on a fresh CI runner and finish performance and documentation checks for the public Beta.
 
 ## Stabilization priorities

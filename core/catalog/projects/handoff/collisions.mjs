@@ -10,6 +10,7 @@ import { unrealCollisionShapes } from '../../../engines/defold/collision/unreal.
 import { unityCollisionShapes } from '../../../engines/defold/collision/unity.mjs'
 import { unityPrefabCollisionShapes } from '../../../engines/defold/collision/unity-prefab.mjs'
 import { isPrefabCollisionSource } from '../../../engines/unity/bridge/prefab-collision.mjs'
+import { prefabMethod } from '../../../conversion/unity/text-prefab/documents.mjs'
 
 const documentLimit = 1024 ** 2
 const unavailable = () => ({ issues: ['collision-unavailable'] })
@@ -30,13 +31,14 @@ function packageEngine(job) {
 export function packageUses3d(job) {
   const engine = packageEngine(job)
   return engine === 'unreal' || (engine === 'unity' && job.result.report.collisions?.shapes > 0) ||
-    (engine === 'unity-prefab' && job.result.report.export?.unity?.prefabCollisionShapes > 0)
+    (engine === 'unity-prefab' && (job.result.report.export?.unity?.prefabCollisionShapes > 0 ||
+      job.result.report.export?.nativePrefabs?.collisionShapes > 0))
 }
 
 function modelForCollision(engine, row, file) {
   if (engine === 'unreal') return file.role === 'model'
   if (engine === 'unity-prefab') return file.format === 'glb' && file.role === 'prefab' &&
-    file.method === 'unity-editor+blender' && file.unityGUID === row.id
+    ['unity-editor+blender', prefabMethod].includes(file.method) && file.unityGUID === row.id
   return file === row.artifact && row.classId === 43 && !row.skin
 }
 
