@@ -2,6 +2,7 @@ import { constants } from 'node:fs'
 import { copyFile, mkdir, statfs, writeFile } from 'node:fs/promises'
 import { extname, join, posix } from 'node:path'
 import { fileInfo, readBoundedText } from '../../../files/asset-files.mjs'
+import { modelGeometryMeta } from './model-meta.mjs'
 
 const MiB = 1024 ** 2
 const maxText = 32 * MiB
@@ -42,12 +43,13 @@ export function validateUnityText(text, ext) {
   return documents > 0
 }
 
-// Preserve source GUID references and the main subasset identifier without copying importer settings.
+// Regenerate importer metadata with the GUID and only the supported scalar settings.
 async function cleanMeta(root, entry, ext) {
   const importer = builtInImporters[ext] ?? 'TextureImporter'
   const source = entry.metadata && await readBoundedText(root, entry.metadata, 2 * MiB)
   const mainFileID = source && /^  mainObjectFileID: (-?\d{1,20})\r?$/m.exec(source)?.[1]
-  const settings = mainFileID && importer === 'NativeFormatImporter' ? '  mainObjectFileID: ' + mainFileID + '\n' : ''
+  const settings = importer === 'ModelImporter' ? modelGeometryMeta(source) :
+    mainFileID && importer === 'NativeFormatImporter' ? '  mainObjectFileID: ' + mainFileID + '\n' : ''
   return 'fileFormatVersion: 2\nguid: ' + entry.id + '\n' + importer + ':\n' +
     '  externalObjects: {}\n' + settings + '  userData: \n  assetBundleName: \n  assetBundleVariant: \n'
 }

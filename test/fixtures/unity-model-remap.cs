@@ -10,8 +10,27 @@ public static class UnityModelRemapFixture
     public static void Create()
     {
         EditorSettings.serializationMode = SerializationMode.ForceText;
+        var prefabTest = File.Exists(Folder + "/Multi.fbx");
         var material = new Material(Shader.Find("Standard")) { name = "AssignedPaint" };
         material.mainTexture = Texture("VerifiedColor", new Color32(219, 43, 77, 255), true);
+        if (!prefabTest) SurfaceMaps(material);
+        AssetDatabase.CreateAsset(material, Folder + "/AssignedPaint.mat");
+
+        var path = Folder + "/Mapped.fbx";
+        var importer = (ModelImporter)AssetImporter.GetAtPath(path);
+        if (prefabTest) importer.globalScale = 2;
+        importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "EmbeddedSlot"), material);
+        importer.SaveAndReimport();
+        var model = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+        if (model.GetComponentInChildren<MeshRenderer>().sharedMaterial != material)
+            throw new InvalidOperationException("The authored Material remap did not apply");
+        if (prefabTest) UnityFbxPrefabs.Create(Folder, material);
+        AssetDatabase.SaveAssets();
+        AssetDatabase.ExportPackage(Folder, Path.GetFullPath("../Mapped.unitypackage"), ExportPackageOptions.Recurse);
+    }
+
+    private static void SurfaceMaps(Material material)
+    {
         material.SetTexture("_MetallicGlossMap", Texture("Surface", new Color32(128, 16, 0, 136), false));
         material.SetFloat("_GlossMapScale", 0.75f);
         material.SetTexture("_BumpMap", Texture("Normal", new Color32(128, 180, 245, 255), false, true));
@@ -21,17 +40,6 @@ public static class UnityModelRemapFixture
         material.EnableKeyword("_METALLICGLOSSMAP");
         material.EnableKeyword("_NORMALMAP");
         material.EnableKeyword("_EMISSION");
-        AssetDatabase.CreateAsset(material, Folder + "/AssignedPaint.mat");
-
-        var path = Folder + "/Mapped.fbx";
-        var importer = (ModelImporter)AssetImporter.GetAtPath(path);
-        importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "EmbeddedSlot"), material);
-        importer.SaveAndReimport();
-        var model = AssetDatabase.LoadAssetAtPath<GameObject>(path);
-        if (model.GetComponentInChildren<MeshRenderer>().sharedMaterial != material)
-            throw new InvalidOperationException("The authored Material remap did not apply");
-        AssetDatabase.SaveAssets();
-        AssetDatabase.ExportPackage(Folder, Path.GetFullPath("../Mapped.unitypackage"), ExportPackageOptions.Recurse);
     }
 
     private static Texture2D Texture(string name, Color32 color, bool srgb, bool normal = false)

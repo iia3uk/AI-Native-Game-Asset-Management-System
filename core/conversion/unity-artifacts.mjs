@@ -6,6 +6,7 @@ import { analyzeAsset } from '../analysis/asset-analysis.mjs'
 import { modelArtifact } from './artifacts.mjs'
 import { savePrefabCollision } from './unity/prefab-collision.mjs'
 import { restorePrefabColor } from './unity/materials/prefab-color.mjs'
+import { prefabSourceModels } from './unity/prefab-source-models.mjs'
 
 function relativePath(entry, product, format) {
   if (format === 'glb' && product.role === 'prefab') {
@@ -96,10 +97,14 @@ async function previewUnityModel(artifact, entry, product, details, bridge, {
     const color = await restorePrefabColor(preview, product.prefabMaterials, sources, store.root, bridge, signal)
     const file = color.restored ? await modelArtifact(temporary, 'model.glb', 'glb', signal) : preview
     if (!file) return { ...details, issue: 'invalid-unity-artifact' }
+    const ownedSourceModels = product.role === 'prefab' && details.unityGUID === entry.id &&
+      product.triangles === converted.metrics?.triangles ?
+      prefabSourceModels(product.sourceMeshes, sources) : []
     return await store.save(relativePath(entry, product, 'glb'), file, {
       ...details, status: 'converted', method: 'unity-editor+blender', unityExporterVersion: details.converterVersion,
       converterVersion: converted.version, issues: [...(converted.issues ?? []), ...(color.issues ?? [])],
       ...(color.sources?.length && { embeddedSourceTextures: color.sources }),
+      ...(ownedSourceModels.length && { ownedSourceModels }),
     })
   } finally {
     await rm(temporary, { force: true, recursive: true })

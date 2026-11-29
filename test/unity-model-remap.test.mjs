@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { encodeGlb } from '../core/conversion/glb.mjs'
 import { bundleGlbParts } from '../core/conversion/unity/bundle-glb-parts.mjs'
+import { addPrefabSources, coveredPrefabSource } from '../core/catalog/projects/handoff/unity-prefab-sources.mjs'
 import { restoreUnityModelRemaps } from '../core/conversion/unity/materials/model-remap/publish.mjs'
 import { fileInfo } from '../core/files/asset-files.mjs'
 import { encodePngScanlines } from '../core/files/png.mjs'
@@ -18,6 +19,27 @@ import { testDirectory } from './server-fixture.mjs'
 const id = digit => digit.repeat(32)
 const texId = { base: id('1'), metal: id('2'), normal: id('3'), ao: id('4') }
 const matId = id('7')
+
+test('automatic Defold collections keep independent FBX geometry, rig and maps that the Prefab does not cover', () => {
+  const base = { path: 'Source/Paint.png', sha256: 'a'.repeat(64) }
+  const normal = { path: 'Source/Normal.png', sha256: 'b'.repeat(64) }
+  const receipt = { guid: id('9'), sha256: 'c'.repeat(64), fileIDs: ['-123'], triangles: 12 }
+  const coverage = new Map()
+  const metrics = { triangles: 12, meshes: 1, skins: 0, animations: 0, textures: 1 }
+  const scene = { triangles: 12, meshes: 1, bones: 0, animations: 0, morphTargets: 0 }
+  const candidate = { sourceModel: { guid: receipt.guid, sha256: receipt.sha256, scene }, embeddedTextures: [base] }
+  addPrefabSources(coverage, { ownedSourceModels: [receipt], embeddedTextures: [base] }, metrics)
+  assert.equal(coveredPrefabSource(coverage, candidate, metrics), true)
+  assert.equal(coveredPrefabSource(coverage, { ...candidate, embeddedTextures: [] }, metrics), false)
+  assert.equal(coveredPrefabSource(coverage, { ...candidate, embeddedTextures: [base, normal] }, metrics), false)
+  assert.equal(coveredPrefabSource(coverage, { ...candidate, sourceModel: { ...candidate.sourceModel, sha256: 'd'.repeat(64) } },
+    metrics), false)
+  assert.equal(coveredPrefabSource(coverage, { ...candidate, sourceModel: { ...candidate.sourceModel,
+    scene: { ...scene, morphTargets: 1 } } }, metrics), false)
+  assert.equal(coveredPrefabSource(coverage, candidate, { ...metrics, skins: 1 }), false)
+  assert.equal(coveredPrefabSource(coverage, { ...candidate, sourceModel: { ...candidate.sourceModel,
+    scene: { ...scene, triangles: 16, meshes: 2 } } }, { ...metrics, triangles: 16, meshes: 2 }), false)
+})
 const meta = (name, fid = '2100000') => '  - first:\n      type: UnityEngine:Material\n' +
   '      assembly: UnityEngine.CoreModule\n      name: ' + name + '\n    second: {fileID: ' + fid + ', guid: ' + matId + ', type: 2}\n'
 const props = `%YAML 1.1

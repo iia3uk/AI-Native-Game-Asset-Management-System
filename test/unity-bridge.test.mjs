@@ -69,7 +69,7 @@ async function waitForJob(server, id, timeout = 180_000) {
   assert.fail('Unity package job did not finish: ' + id)
 }
 
-test('Unity staging retains GUID references and excludes package scripts, custom serialization and importer settings', async t => {
+test('Unity staging retains GUIDs and allowlisted FBX geometry settings while excluding custom importers and scripts', async t => {
   const root = await testDirectory(t)
   const output = join(root, 'output')
   const project = join(root, 'project')
@@ -80,6 +80,7 @@ test('Unity staging retains GUID references and excludes package scripts, custom
     ['4', 'Assets/Editor/Startup.cs', 'custom script'],
     ['5', 'Packages/third-party/Foreign.prefab', prefab],
     ['6', 'Assets/Plain.asset', unityHeader + '--- !u!43 &4300000\nMesh:\n  m_Name: Triangle\n'],
+    ['7', 'Assets/Model.fbx', 'sample fbx payload'],
   ]
   const entries = []
   for (const [number, sourcePath, data] of source) {
@@ -88,12 +89,17 @@ test('Unity staging retains GUID references and excludes package scripts, custom
     const directory = join(output, 'Source', id)
     await mkdir(directory, { recursive: true })
     await writeFile(join(directory, name), data)
-    await writeFile(join(directory, name + '.meta'), 'fileFormatVersion: 2\nguid: bad\nScriptedImporter:\n  mainObjectFileID: 4300000\n  custom: input\n')
+    const meta = number === '7' ? 'ModelImporter:\r\n  serializedVersion: 24200\r\n  externalObjects:\r\n' +
+      '    custom: input\r\n  meshes:\r\n    globalScale: 2e0\r\n    bakeAxisConversion: 1\r\n' +
+      '    keepQuads: 0\r\n    keepQuads: 1\r\n    fileIdsGeneration: 2\r\n    useFileScale: 1\r\n' +
+      '    swapUVChannels: { custom: yes }\r\n    arbitrary: arbitrary\r\n  userData: untrusted\r\n' :
+      'fileFormatVersion: 2\nguid: bad\nScriptedImporter:\n  mainObjectFileID: 4300000\n  custom: input\n'
+    await writeFile(join(directory, name + '.meta'), meta)
     entries.push({ id, sourcePath, output: 'Source/' + id + '/' + name, metadata: 'Source/' + id + '/' + name + '.meta' })
   }
   const { targets, rejected } = await stageUnityInputs(output, project, entries)
   const staged = join(project, 'Assets', 'BridgeInput')
-  assert.deepEqual((await readdir(staged)).sort(), [entries[0].id, entries[5].id])
+  assert.deepEqual((await readdir(staged)).sort(), [entries[0].id, entries[5].id, entries[6].id])
   assert.deepEqual(targets.map(target => target.kind), ['prefab', 'asset'])
   assert.deepEqual([...rejected.values()], ['unity-serialization-excluded', 'unity-serialization-excluded'])
   assert.equal(await readFile(join(staged, entries[0].id, 'Plain.prefab'), 'utf8'), prefab)
@@ -101,6 +107,10 @@ test('Unity staging retains GUID references and excludes package scripts, custom
     /^fileFormatVersion: 2\nguid: 11111111111111111111111111111111\nPrefabImporter:\n  externalObjects: \{\}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n$/)
   assert.match(await readFile(join(staged, entries[5].id, 'Plain.asset.meta'), 'utf8'),
     /\nNativeFormatImporter:\n  externalObjects: \{\}\n  mainObjectFileID: 4300000\n/)
+  assert.equal(await readFile(join(staged, entries[6].id, 'Model.fbx.meta'), 'utf8'),
+    'fileFormatVersion: 2\nguid: ' + entries[6].id + '\nModelImporter:\n  externalObjects: {}\n' +
+    '  serializedVersion: 24200\n  meshes:\n    globalScale: 2\n    bakeAxisConversion: 1\n' +
+    '    fileIdsGeneration: 2\n    useFileScale: 1\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n')
   assert.deepEqual(await readdir(project), ['Assets'])
 
   const folderProject = join(root, 'folder-project')
@@ -108,7 +118,7 @@ test('Unity staging retains GUID references and excludes package scripts, custom
   assert.ok(folderInputs.targets.some(target => target.id === entries[4].id && target.path.endsWith('/Foreign.prefab')))
   assert.deepEqual(await readdir(folderProject), ['Assets'])
   assert.deepEqual((await readdir(join(folderProject, 'Assets', 'BridgeInput'))).sort(),
-    [entries[0].id, entries[4].id, entries[5].id])
+    [entries[0].id, entries[4].id, entries[5].id, entries[6].id])
 })
 
 test('an unavailable Unity version preserves originals and reports the per-asset outcome', async t => {

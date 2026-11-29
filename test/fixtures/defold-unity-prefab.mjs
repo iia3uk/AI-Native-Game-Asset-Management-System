@@ -16,7 +16,7 @@ async function responseJson(response, status) {
   return body
 }
 
-export async function autoImportUnityPrefab(server, root, fixture, unityEditorVersion) {
+export async function autoImportUnityPrefab(server, root, fixture, unityEditorVersion, { collisionShapes = 5 } = {}) {
   const folder = join(root, 'watched-prefabs')
   const destination = join(root, 'automatic-handoff')
   await Promise.all([mkdir(folder), mkdir(destination)])
@@ -47,13 +47,13 @@ export async function autoImportUnityPrefab(server, root, fixture, unityEditorVe
   assert.deepEqual(finished.report.defold.issues, [])
   const deliveries = finished.report.defold.projects.flatMap(project => project.exports)
   assert.ok(deliveries.length && deliveries.every(delivery => delivery.compatibility === 'bob-build-pass'))
-  assert.equal(deliveries.reduce((count, delivery) => count + (delivery.collisionShapes ?? 0), 0), 5)
+  assert.equal(deliveries.reduce((count, delivery) => count + (delivery.collisionShapes ?? 0), 0), collisionShapes)
   assert.ok(finished.report.previews.indexed > 0)
   const { jobs } = await responseJson(await server.request(automation + '/' + finished.id + '/jobs'), 200)
   const packages = jobs.filter(job => job.type === 'package-import')
   assert.equal(packages.length, 1)
   assert.equal(packages[0].editorVersion ?? '', unityEditorVersion)
-  return { path, job: (await responseJson(await server.request('/api/index/jobs/' + packages[0].id), 200)).job }
+  return { path, deliveries, job: (await responseJson(await server.request('/api/index/jobs/' + packages[0].id), 200)).job }
 }
 
 export async function verifyUnityPrefabDefold(t, server, root, job, row, { engineless = false } = {}) {

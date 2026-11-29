@@ -10,6 +10,7 @@ import { defoldPackageBatches } from './package-batches.mjs'
 import { linkedUnrealModel } from './unreal-linked.mjs'
 import { prefabMethod } from '../../../conversion/unity/text-prefab/documents.mjs'
 import { modelRemapMethod } from '../../../conversion/unity/materials/model-remap/publish.mjs'
+import { addPrefabSources, coveredPrefabSource } from './unity-prefab-sources.mjs'
 
 const { models, images, audio } = handoffProfile('defold')
 const formats = new Set([...models, ...images, ...audio])
@@ -64,7 +65,12 @@ export async function prepareDefoldPackage(index, id, importDirectory, signal) {
         typeof asset.sourcePath === 'string' && extension(asset.sourcePath) === 'prefab' && asset.id
       const role = prefab && (file.role === 'prefab' && file.unityGUID !== asset.id ? undefined : file.role)
       const remapped = file.format === 'glb' && file.method === modelRemapMethod && extension(asset.sourcePath ?? '') === 'fbx'
+      const sourceModel = format.startsWith('unity') && file.format === 'glb' &&
+        extension(asset.sourcePath ?? '') === 'fbx' && (file.method === 'blender' || remapped) &&
+        { guid: asset.id, sha256: asset.hash, scene: file.sourceScene }
       candidates.set(key, { path, sha256: file.sha256, prefab, role,
+        ...(role === 'prefab' && file.method === 'unity-editor+blender' && { ownedSourceModels: file.ownedSourceModels }),
+        ...(sourceModel && { sourceModel }),
         ...((role === 'prefab' || remapped) && { embeddedTextures: file.embeddedSourceTextures }) })
       if (candidates.size > maxCandidates) throw new IndexInputError('Выберите часть библиотеки для экспорта Defold.')
     }
@@ -72,6 +78,7 @@ export async function prepareDefoldPackage(index, id, importDirectory, signal) {
   const files = [...candidates.values()]
   const members = []
   const textureDependencies = new Set()
+  const coveredModels = new Map()
   for (let start = 0; start < files.length; start += 256) {
     signal.throwIfAborted()
     const rows = index.assetPaths(library.id, files.slice(start, start + 256).map(item => item.path))
@@ -83,7 +90,11 @@ export async function prepareDefoldPackage(index, id, importDirectory, signal) {
         const { analysis } = index.inspect(row.id, { libraryIds: [library.id] }) ?? {}
         if (analysis?.dependenciesComplete && analysis.metrics.triangles > 0 &&
             analysis.dependencies.every(link => link.status === 'embedded' || link.status === 'available')) {
-          if (candidate.role === 'prefab') completePrefabs.add(candidate.prefab)
+          if (candidate.role === 'prefab') {
+            completePrefabs.add(candidate.prefab)
+            addPrefabSources(coveredModels, candidate, analysis.metrics)
+          }
+          if (candidate.sourceModel) candidate.metrics = analysis.metrics
           if (analysis.dependencies.some(link => link.role === 'image' && link.status === 'embedded') &&
               Array.isArray(candidate.embeddedTextures) && candidate.embeddedTextures.length <= 128) {
             for (const image of candidate.embeddedTextures) {
@@ -103,8 +114,9 @@ export async function prepareDefoldPackage(index, id, importDirectory, signal) {
   }
   const objects = members.filter(row => {
     const key = pathKey(row.path)
-    const { role, prefab } = candidates.get(key)
-    return !textureDependencies.has(key) && (role !== 'component' || !completePrefabs.has(prefab))
+    const candidate = candidates.get(key)
+    return !textureDependencies.has(key) && (candidate.role !== 'component' || !completePrefabs.has(candidate.prefab)) &&
+      !coveredPrefabSource(coveredModels, candidate, candidate.metrics)
   })
   if (!objects.length) throw new IndexInputError('В результате импорта нет индексированных GLB, glTF, изображений или звуков для Defold.')
   objects.sort((a, b) => a.path.localeCompare(b.path, 'en'))

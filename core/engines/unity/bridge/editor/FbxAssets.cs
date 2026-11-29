@@ -25,6 +25,7 @@ namespace AssetViewerBridge
                 AddFbx(root, directory, products, "prefab", root.name, prefab, TriangleCount(renderers));
                 products[0].collision = collision;
                 products[0].prefabMaterials = materials;
+                products[0].sourceMeshes = PrefabSourceMeshes.Read(renderers.OfType<MeshRenderer>().Select(SharedMesh));
                 for (int part = 0; part < Math.Min(renderers.Length, 100); part++)
                 {
                     var copy = Object.Instantiate(root);

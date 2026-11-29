@@ -41,6 +41,7 @@
 - Restore explicitly assigned Unity FBX materials in the Blender-converted GLB. Defold collection preparation uses the recovered image dependencies, and the catalog keeps the original material and maps available.
 - Preserve static Prefab MeshColliders as convex hulls or native Defold 3D triangle colliders. Triangle colliders require Defold 1.13.2 or later.
 - Choose an installed Unity version for watched .unitypackage files. The workflow converts new Prefabs through the editor and publishes to a saved Defold export folder.
+- Preserve FBX import scale in Unity Prefabs. Automatic Defold collections use the complete Prefab when it covers the standalone FBX geometry and verified textures. The separate model stays available in the catalog.
 - Use a verified lower LOD for a static Unreal mesh when the imported model exceeds the Defold project's triangle budget. The plan records the selected model and triangle counts.
 - Configure AI providers, check the SQLite index, back it up and discover local editors and decoders from **Settings**.
 - Use **Overview** to open a connected library, inspect a recent job or follow an automation run from one screen.

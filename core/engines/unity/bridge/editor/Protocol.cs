@@ -29,6 +29,7 @@ namespace AssetViewerBridge
         public string issue;
         public PrefabCollision collision;
         public PrefabMaterial[] prefabMaterials;
+        public PrefabSourceMesh[] sourceMeshes;
 
         internal void SetSource(UnityEngine.Object source)
         {
@@ -36,6 +37,12 @@ namespace AssetViewerBridge
             guid = sourceGuid;
             fileID = localID.ToString(CultureInfo.InvariantCulture);
         }
+    }
+    [Serializable] internal sealed class PrefabSourceMesh
+    {
+        public string guid;
+        public string[] fileIDs;
+        public int triangles;
     }
     [Serializable] internal sealed class PrefabMaterial
     {
