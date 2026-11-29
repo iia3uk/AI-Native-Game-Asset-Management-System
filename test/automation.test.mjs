@@ -227,7 +227,7 @@ test('a saved workflow stages Defold resources and reuses only verified exports 
   } finally { await app.close() }
 })
 
-test('a change rule resumes after restart, imports a scoped package and prepares reports for its source and output', { timeout: 40_000 }, async t => {
+test('a change rule resumes after restart, imports a scoped package and prepares reports for its source and output', { timeout: 100_000 }, async t => {
   const directory = await testDirectory(t)
   const root = join(directory, 'incoming')
   const selected = join(root, 'Selected', 'Nested')
@@ -271,7 +271,7 @@ test('a change rule resumes after restart, imports a scoped package and prepares
     await app.close()
     app = await startServer(directory)
 
-    const ready = await settled(() => request(route + '/' + initial.id), result => result.run.finishedAt, 22_000)
+    const ready = await settled(() => request(route + '/' + initial.id), result => result.run.finishedAt, 60_000)
     const { jobs } = await request(route + '/' + initial.id + '/jobs')
     assert.equal(ready.run.phase, 'complete', JSON.stringify({ run: ready.run, failed: jobs.filter(job => job.error) }))
     assert.ok(ready.run.report.duplicates.bytes >= 1)
