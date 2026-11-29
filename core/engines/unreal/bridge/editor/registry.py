@@ -9,8 +9,9 @@ ASSET_TYPES = {
 DEPENDENCY_TYPES = ASSET_TYPES | {
     "MaterialFunction", "MaterialFunctionInstance", "MaterialFunctionMaterialLayer",
     "MaterialFunctionMaterialLayerInstance", "MaterialFunctionMaterialLayerBlend",
-    "MaterialFunctionMaterialLayerBlendInstance", "MaterialParameterCollection",
+    "MaterialFunctionMaterialLayerBlendInstance", "MaterialParameterCollection", "RuntimeVirtualTexture",
 }
+PHYSICS_DEPENDENCY_TYPES = {"PhysicalMaterial"}
 ENGINE_MODULES = {
     "/script/coreuobject", "/script/engine", "/script/physicscore", "/script/unrealed",
     "/script/interchangeengine", "/script/navigationsystem", "/script/landscape",
@@ -20,6 +21,9 @@ ENGINE_MODULES = {
 def asset_type(asset, allowed=ASSET_TYPES):
     path = asset.asset_class_path
     name = str(path.asset_name)
+    if (allowed is DEPENDENCY_TYPES and str(path.package_name) == "/Script/PhysicsCore"
+            and name in PHYSICS_DEPENDENCY_TYPES and not asset.is_redirector()):
+        return name
     if str(path.package_name) == "/Script/Engine" and name in allowed and not asset.is_redirector():
         return name
     return None

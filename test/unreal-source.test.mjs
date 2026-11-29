@@ -29,6 +29,15 @@ test('Unreal material parameter collections are dependencies, not exportable ass
   assert.equal(result.status, 0, result.stderr || result.error?.message)
 })
 
+test('Unreal physics materials and runtime virtual textures are dependencies only', t => {
+  const python = process.platform === 'win32' ? 'python' : 'python3'
+  const script = fileURLToPath(new URL('../core/engines/unreal/bridge/editor/registry.py', import.meta.url))
+  const code = `import runpy, sys, types\nsys.modules['unreal'] = types.ModuleType('unreal')\nr = runpy.run_path(sys.argv[1])\nclass Path: pass\nclass Asset:\n asset_class_path = Path()\n def is_redirector(self): return False\na = Asset()\nfor package, name in [('/Script/PhysicsCore', 'PhysicalMaterial'), ('/Script/Engine', 'RuntimeVirtualTexture')]:\n a.asset_class_path.package_name = package\n a.asset_class_path.asset_name = name\n assert r['asset_type'](a) is None\n assert r['asset_type'](a, r['DEPENDENCY_TYPES']) == name\na.asset_class_path.package_name = '/Script/Unknown'\nassert r['asset_type'](a, r['DEPENDENCY_TYPES']) is None\n`
+  const result = spawnSync(python, ['-c', code, script], { encoding: 'utf8' })
+  if (result.error?.code === 'ENOENT') return t.skip('Python is not installed')
+  assert.equal(result.status, 0, result.stderr || result.error?.message)
+})
+
 async function put(path, contents) {
   await mkdir(dirname(path), { recursive: true })
   await writeFile(path, contents)
