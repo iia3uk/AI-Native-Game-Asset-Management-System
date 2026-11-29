@@ -12,7 +12,8 @@ import { importSource } from '../core/packages/source.mjs'
 import { importUnityBundle } from '../core/packages/unity/bundle/import.mjs'
 import { engineInventory } from '../core/engines/inventory.mjs'
 import { readDefoldProject } from '../core/engines/defold/project.mjs'
-import { installLocalDefoldHandoff, installLocalIndexedDefoldAsset } from './cli/defold-install.mjs'
+import { installLocalDefoldHandoff, installLocalIndexedDefoldAsset, installLocalIndexedDefoldCollection,
+  withEditorCatalog } from './cli/defold-install.mjs'
 import { inspectUnreal } from '../core/packages/unreal/inspect.mjs'
 import { exportUnrealWithEditor } from '../core/packages/unreal/export.mjs'
 import { extractUnrealPak } from '../core/packages/unreal/pak/import.mjs'
@@ -66,6 +67,9 @@ const commands = {
   'defold-install': { args: ['absolute-handoff-folder', 'absolute-game.project?'],
     options: { asset: string, 'plan-key': string, 'editor-version': string, 'editor-sha1': string } },
   'defold-import-asset': { args: ['asset-id', 'absolute-game.project?'],
+    options: { 'plan-key': string, 'editor-version': string, 'editor-sha1': string } },
+  'defold-collections': { args: [], options: { offset: string } },
+  'defold-import-collection': { args: ['project-id', 'collection-id', 'absolute-game.project?'],
     options: { 'plan-key': string, 'editor-version': string, 'editor-sha1': string } },
   'thumbnail-cache': { args: [], options: { clear: flag, 'dry-run': flag } },
   profiles: { args: [], options: {} },
@@ -356,6 +360,12 @@ async function main([command, ...args]) {
   if (command === 'defold-import-asset') return print(await installLocalIndexedDefoldAsset(paths, input, setting, {
     key: values['plan-key'], editorVersion: values['editor-version'], editorSha1: values['editor-sha1'],
   }), values.json)
+  if (command === 'defold-collections') return print(await withEditorCatalog(paths, index =>
+    index.projects.defoldCollections({ offset: page(values).offset })), values.json)
+  if (command === 'defold-import-collection') return print(await installLocalIndexedDefoldCollection(paths,
+    input, setting, positionals[2], {
+      key: values['plan-key'], editorVersion: values['editor-version'], editorSha1: values['editor-sha1'],
+    }), values.json)
   if (command === 'unreal-inspect') {
     return print(await inspectUnreal(input, { signal: AbortSignal.timeout(120_000) }), values.json)
   }

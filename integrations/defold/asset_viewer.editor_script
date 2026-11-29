@@ -82,10 +82,17 @@ local function open_library()
     invoke(path, "open", nil, nil, false)
 end
 
-local function install(path, folder, asset, key)
+local function install(path, source, key)
     local project = editor.external_file_attributes("game.project").path
     local sha = type(editor.engine_sha1) == "string" and #editor.engine_sha1 == 40 and editor.engine_sha1 or nil
-    local args = folder and { "defold-install", folder, project } or { "defold-import-asset", asset, project }
+    local operation, args
+    if source.folder then
+        operation, args = "import", { "defold-install", source.folder, project }
+    elseif source.collectionId then
+        operation, args = "import-collection", { "defold-import-collection", source.projectId, source.collectionId, project }
+    else
+        operation, args = "import-asset", { "defold-import-asset", source.asset, project }
+    end
     table.insert(args, "--editor-version")
     table.insert(args, editor.version)
     table.insert(args, "--json")
@@ -93,20 +100,22 @@ local function install(path, folder, asset, key)
         table.insert(args, "--editor-sha1")
         table.insert(args, sha)
     end
-    if folder and asset then
+    if source.folder and source.asset then
         table.insert(args, "--asset")
-        table.insert(args, asset)
+        table.insert(args, source.asset)
     end
     if key then
         table.insert(args, "--plan-key")
         table.insert(args, key)
     end
-    return invoke(path, folder and "import" or "import-asset", json.encode({
-        folder = folder, project = project, asset = asset, key = key, editorVersion = editor.version, editorSha1 = sha,
+    return invoke(path, operation, json.encode({
+        folder = source.folder, project = project, asset = source.asset, key = key,
+        projectId = source.projectId, collectionId = source.collectionId,
+        editorVersion = editor.version, editorSha1 = sha,
     }), args, key ~= nil)
 end
 
-local function confirm_import(path, folder, asset, plan)
+local function confirm_import(path, source, plan)
     local compatibility
     if plan.compatibility == "bob-build-planned" then
         compatibility = "Bob " .. plan.bob.version .. " will validate the staged resources."
@@ -115,14 +124,29 @@ local function confirm_import(path, folder, asset, plan)
     else
         compatibility = "Editor engine build unverified. Materials use the base color profile."
     end
-    local message = string.format("Project: %s\nAssets: %d\nSource files: %d\nMaterials: %s\n%s\nA new resource folder will be created.",
+    local message = string.format("Project: %s\nAssets: %d\nSource files: %d\nMaterials: %s\n%s",
         plan.targetProject, #plan.assets, plan.files, plan.profile, compatibility)
+    if plan.collectionName then message = "Collection: " .. plan.collectionName .. "\n" .. message end
+    if plan.skipped and #plan.skipped > 0 then
+        message = message .. "\nSkipped assets: " .. #plan.skipped
+        for i, entry in ipairs(plan.skipped) do
+            if i > 6 then
+                message = message .. "\n… and " .. (#plan.skipped - 6) .. " more"
+                break
+            end
+            message = message .. "\n" .. entry.source.name .. " · " .. entry.issue
+        end
+    end
     if plan.collisionIssues and #plan.collisionIssues > 0 then
         message = message .. "\nCollision warnings: " .. table.concat(plan.collisionIssues, ", ")
     end
-    if not present("Confirm Asset Viewer import", message, "Import") then return end
-    local result = install(path, folder, asset, plan.key)
-    present("Asset Viewer import complete", asset and result.objects[1] or result.collection)
+    if #plan.assets == 0 then
+        present("No assets ready to import", message)
+        return
+    end
+    if not present("Confirm Asset Viewer import", message .. "\nA new resource folder will be created.", "Import") then return end
+    local result = install(path, source, plan.key)
+    present("Asset Viewer import complete", source.asset and result.objects[1] or result.collection)
 end
 
 local supported = { glb = true, gltf = true, png = true, jpg = true, jpeg = true, wav = true, ogg = true }
@@ -160,7 +184,8 @@ local function search()
     end
     local accept = supported[asset.ext] and "Review game object import" or nil
     if present("Asset Viewer metadata", table.concat(lines, "\n"), accept) then
-        confirm_import(path, nil, asset.id, install(path, nil, asset.id))
+        local source = { asset = asset.id }
+        confirm_import(path, source, install(path, source))
     end
 end
 
@@ -169,8 +194,8 @@ local function import(single)
     if not path then return end
     local folder = ui.show_external_directory_dialog({ title = "Choose the exported Defold Handoff folder" })
     if not folder then return end
-    local plan = install(path, folder)
-    local asset_id
+    local source = { folder = folder }
+    local plan = install(path, source)
     if single then
         local labels, by_label = {}, {}
         for i, asset in ipairs(plan.assets) do
@@ -179,10 +204,43 @@ local function import(single)
         end
         local selected = choose("Import an asset and its dependencies", labels)
         if not selected then return end
-        asset_id = by_label[selected]
-        plan = install(path, folder, asset_id)
+        source.asset = by_label[selected]
+        plan = install(path, source)
     end
-    confirm_import(path, folder, asset_id, plan)
+    confirm_import(path, source, plan)
+end
+
+local function import_saved_collection()
+    local path = runtime()
+    if not path then return end
+    local offsets = { 0 }
+    while true do
+        local offset = tostring(offsets[#offsets])
+        local page = invoke(path, "collections", offset, { "defold-collections", "--offset", offset, "--json" }, false)
+        local labels, by_label = {}, {}
+        for i, collection in ipairs(page.collections) do
+            local label = i .. ". " .. collection.projectName .. " / " .. collection.name
+            labels[i], by_label[label] = label, collection
+        end
+        if #offsets > 1 then table.insert(labels, "Previous page") end
+        if type(page.nextOffset) == "number" then table.insert(labels, "Next page") end
+        if #labels == 0 then
+            present("Asset Viewer", "Save assets to a collection in an active Defold workspace first.")
+            return
+        end
+        local selected = choose("Saved Defold collections", labels)
+        if not selected then return end
+        if selected == "Previous page" then
+            table.remove(offsets)
+        elseif selected == "Next page" then
+            table.insert(offsets, page.nextOffset)
+        else
+            local collection = by_label[selected]
+            local source = { projectId = collection.projectId, collectionId = collection.id }
+            confirm_import(path, source, install(path, source))
+            return
+        end
+    end
 end
 
 local function guarded(run)
@@ -199,6 +257,7 @@ function M.get_commands()
         { label = "Asset Viewer: Configure application", locations = { "Edit" }, run = guarded(configure) },
         { label = "Asset Viewer: Open library", locations = { "Edit" }, run = guarded(open_library) },
         { label = "Asset Viewer: Find resources", locations = { "Edit" }, run = guarded(search) },
+        { label = "Asset Viewer: Import saved collection", locations = { "Edit" }, run = guarded(import_saved_collection) },
         { label = "Asset Viewer: Import ready game object", locations = { "Edit" }, run = guarded(function() import(true) end) },
         { label = "Asset Viewer: Import ready collection", locations = { "Edit" }, run = guarded(function() import(false) end) },
     }

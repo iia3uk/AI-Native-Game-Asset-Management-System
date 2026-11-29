@@ -43,6 +43,8 @@ The current development version is `0.1.0`. Product and Beta development starts 
 
 ## Defold pipeline
 
+- The Editor bridge can browse and import saved Defold collections directly from the catalog. Preview reports skipped assets, applies workspace scope and budgets, and reads physics from the open project. Bob 1.14.0 and 1.14.1 each compiled the direct import and its project-relative references, and ran the Windows demo. The verifier rejects outdated confirmation after a membership change and checks that installation preserves game.project. Defold Editor 1.14.0 executed the collection command in its Lua environment with scripted dialog responses and installed four objects.
+
 - Supported cooked UE4 Pak and loose packages in Complex As Simple mode now use the exact triangle geometry stored in the owned inline PhysX BodySetup. A generated UE4 Pak fixture used different visible and physical meshes and included a second asset with invalid collision indices. Defold 1.14.0 and 1.14.1 built and ran the installed game object, hit all three parts of the collision mesh and missed the opening and render-only area. The damaged asset retained its model and reported missing collision. UE5 Chaos and uncooked triangle geometry remain outside this path.
 
 - Static text Unity Prefabs transfer convex MeshColliders as hulls and non-convex MeshColliders as triangle shapes from the exact assigned mesh. The Unity 6000.3.10f1 package fixture tests the saved automation and handoff, a rotated and scaled hull, a mirrored mesh and an open passage. Defold 1.14.0 and 1.14.1 built and ran the installed resources. An older editor version is rejected when installing a handoff containing triangle shapes.

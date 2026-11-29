@@ -30,7 +30,8 @@ const destination = join(root, 'export')
 await Promise.all([mkdir(libraryRoot), mkdir(destination)])
 const panel = model(false, { external: true })
 const fixture = { 'Panel.gltf': JSON.stringify(panel.document), 'Panel.bin': panel.binary,
-  'Mascot.glb': model(true), 'Checker.png': checker(), 'Tone.wav': tone() }
+  'Mascot.glb': model(true), 'Checker.png': checker(), 'Tone.wav': tone(),
+  'Review.obj': 'v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n' }
 await Promise.all(Object.entries(fixture).map(([name, data]) => writeFile(join(libraryRoot, name), data)))
 
 const app = await startServer(root)
@@ -126,6 +127,34 @@ assert.equal(await readFile(targetConfig, 'utf8'), settings)
 await writeFile(targetConfig, settings + '[bootstrap]\nmain_collection = ' + direct.collection + 'c\n')
 await run('java', ['-jar', bob, '--root', importTarget, '--platform', 'x86_64-win32', 'build'], { timeout: 180_000 })
 console.log('Bob compiled the game object imported directly from the index and its dependencies.')
+await writeFile(targetConfig, settings)
+const invokeCli = async (...args) => JSON.parse((await run(process.execPath, [cli, ...args, '--json'], { env })).stdout)
+const catalog = await invokeCli('defold-collections')
+assert.deepEqual(catalog.collections.map(({ id, projectId }) => [id, projectId]), [
+  [result.collection.id, result.project.id],
+])
+const reviewId = result.entries.find(entry => entry.source.ext === 'obj').source.id
+const collectionArgs = ['defold-import-collection', result.project.id, result.collection.id, targetConfig,
+  '--editor-version', version, '--editor-sha1', sha1]
+const beforeCollection = (await readdir(importTarget)).sort()
+const collectionPlan = await invokeCli(...collectionArgs)
+assert.equal(collectionPlan.compatibility, 'bob-build-planned')
+assert.equal(collectionPlan.assets.length, 4)
+assert.deepEqual(collectionPlan.skipped.map(item => [item.source.id, item.issue]), [[reviewId, 'convert-format']])
+assert.deepEqual((await readdir(importTarget)).sort(), beforeCollection)
+await invokeCli('project-members', result.project.id, result.collection.id, '--remove', reviewId)
+await assert.rejects(invokeCli(...collectionArgs, '--plan-key', collectionPlan.key), /Проверьте импорт снова/)
+assert.deepEqual((await readdir(importTarget)).sort(), beforeCollection)
+const revised = await invokeCli(...collectionArgs)
+assert.equal(revised.skipped.length, 0)
+const collectionImport = await invokeCli(...collectionArgs, '--plan-key', revised.key)
+assert.equal(collectionImport.compatibility, 'bob-build-pass')
+assert.equal(collectionImport.editorCompatibility, 'same-engine-build')
+assert.equal(collectionImport.objects.length, 4)
+assert.equal(await readFile(targetConfig, 'utf8'), settings)
+await writeFile(targetConfig, settings + '[bootstrap]\nmain_collection = ' + collectionImport.collection + 'c\n')
+await run('java', ['-jar', bob, '--root', importTarget, '--platform', 'x86_64-win32', 'build'], { timeout: 180_000 })
+console.log('Bob compiled the saved collection imported directly from the index.')
 await writeFile(targetConfig, settings + '[bootstrap]\nmain_collection = ' + installed.collection + 'c\n')
 await run('java', ['-jar', bob, '--root', importTarget, '--platform', 'x86_64-win32', 'build'], { timeout: 180_000 })
 console.log('Bob compiled the editor-imported collection with rebased Defold resource paths.')
@@ -162,5 +191,7 @@ await writeFile(join(root, 'verification.json'), JSON.stringify({ bobVersion, de
   executable: join(cwd, exe), collection: result.native.collection, runtime: mode === '--run' ? 'pass' : 'not-run',
   profile: result.native.profile,
   indexedImport: { status: direct.compatibility, profile: direct.profile, resources: direct.objects, files: direct.files },
+  indexedCollection: { status: collectionImport.compatibility, profile: collectionImport.profile,
+    resources: collectionImport.objects, collection: collectionImport.collection },
   editorImport: { status: 'bob-build-pass', compatibility: installation.editorCompatibility,
     differentEngineBuild: differentBuild.editorCompatibility, project: targetConfig, collection: installed.collection } }, null, 2))

@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { copyHandoffMedia } from '../../../catalog/projects/handoff/copy.mjs'
 import { prepareIndexedDefoldAsset } from '../../../catalog/projects/handoff/plan.mjs'
 import { writeHandoffManifest } from '../../../catalog/projects/handoff/manifest.mjs'
-import { IndexConflictError } from '../../../index/index-errors.mjs'
+import { IndexConflictError, IndexInputError } from '../../../index/index-errors.mjs'
 import { createDirectory, removeDirectory } from '../../../packages/export/directories.mjs'
 import { exportDestination, verifyExportDestination, verifyExportSpace } from '../../../packages/export/plan.mjs'
 import { buildDefoldHandoff } from '../bob.mjs'
@@ -14,35 +14,49 @@ import { readDefoldProject } from '../project.mjs'
 import { defoldLayout, writeDefoldResources } from '../resources.mjs'
 import { installDefoldHandoff } from './install.mjs'
 
-export async function importIndexedDefoldAsset(index, asset, project, {
-  key, editorVersion, editorSha1, protectedRoots, importDirectory, signal,
-}) {
-  const build = editorVersion === undefined && editorSha1 === undefined ? null :
-    defoldBuildTarget({ version: editorVersion, sha1: editorSha1 })
-  const builder = await selectDefoldBob({ defoldTarget: build, platform: 'Desktop' }, signal)
-  const matched = Boolean(build?.sha1 && matchesDefoldBuild(build, builder?.stamp))
-  const currentRoots = () => [...protectedRoots, ...index.libraries().map(library => library.root), ...index.packageStorage.paths()]
-  async function prepare() {
-    const { file, physics, settingsSha256 } = await readDefoldProject(project, { scanResources: false, signal })
-    const destination = await exportDestination(dirname(file), currentRoots())
+export const editorBuild = ({ editorVersion, editorSha1 }) => editorVersion === undefined && editorSha1 === undefined ? null :
+  defoldBuildTarget({ version: editorVersion, sha1: editorSha1 })
+
+export async function importIndexedDefoldAsset(index, asset, project, options) {
+  const build = editorBuild(options)
+  const builder = await selectDefoldBob({ defoldTarget: build, platform: 'Desktop' }, options.signal)
+  return importIndexedMedia(index, project, options, builder, async ({ physics, matched }) => {
     const { folder, files, entry, bytes } = await prepareIndexedDefoldAsset(index, asset, {
-      physics, importDirectory, signal, defoldVersion: build?.version ?? builder?.stamp.version,
+      physics, importDirectory: options.importDirectory, signal: options.signal,
+      defoldVersion: build?.version ?? builder?.stamp.version,
     })
     const native = { ...defoldLayout(folder, asset), physics }
     if (matched) native.profile = builder.profile
     if (builder) Object.assign(native, { bob: builder.stamp, compatibility: 'bob-build-planned' })
     const manifest = { version: 1, project: { engine: 'defold' }, collection: { id: asset },
       folder, entries: [entry], files: files.map(({ path, sha256, size }) => ({ path, sha256, size })), native }
+    return { manifest, files, bytes }
+  })
+}
+
+export async function importIndexedMedia(index, project, options, builder, prepareMedia) {
+  const { key, editorVersion, editorSha1, protectedRoots, signal } = options
+  const build = editorBuild(options)
+  const matched = Boolean(build?.sha1 && matchesDefoldBuild(build, builder?.stamp))
+  async function prepare() {
+    const { file, physics, settingsSha256 } = await readDefoldProject(project, { scanResources: false, signal })
+    const roots = [...protectedRoots, ...index.libraries().map(library => library.root), ...index.packageStorage.paths()]
+    const destination = await exportDestination(dirname(file), roots)
+    const { manifest, files, bytes, collection } = await prepareMedia({ physics, matched, roots, destination })
+    const { entries, native } = manifest
     const reviewKey = createHash('sha256').update(JSON.stringify([destination, settingsSha256, build, manifest])).digest('hex')
-    const plan = { key: reviewKey, targetProject: file, profile: native.profile, assets: [entry.source], files: files.length,
-      bytes, compatibility: native.compatibility, bob: native.bob, collisionIssues: entry.defold?.collisionIssues ?? [] }
-    return { plan, manifest, files, destination }
+    const plan = { key: reviewKey, targetProject: file, profile: native.profile,
+      assets: entries.filter(entry => entry.entry).map(entry => entry.source), files: files.length,
+      bytes, compatibility: native.compatibility, bob: native.bob,
+      collisionIssues: [...new Set(entries.flatMap(entry => entry.defold?.collisionIssues ?? []))],
+      ...(collection && { collectionName: manifest.collection.name, skipped: entries.filter(entry => !entry.entry) }) }
+    return { plan, manifest, files, destination, roots }
   }
-  const { plan, manifest, files, destination } = await prepare()
+  const { plan, manifest, files, destination, roots } = await prepare()
   if (key === undefined) return plan
-  const stale = () => new IndexConflictError('Ассет или проект изменился. Проверьте импорт снова.')
+  const stale = () => new IndexConflictError('Данные или проект изменились. Проверьте импорт снова.')
   if (key !== plan.key) throw stale()
-  const roots = currentRoots()
+  if (!plan.assets.length) throw new IndexInputError('В коллекции нет готовых к импорту ассетов.')
   const temporary = await exportDestination(tmpdir(), [...roots, destination.path])
   await Promise.all([verifyExportSpace(temporary.path, plan.bytes), verifyExportSpace(destination.path, plan.bytes)])
   await verifyExportDestination(temporary)
@@ -55,14 +69,14 @@ export async function importIndexedDefoldAsset(index, asset, project, {
     }
     await verifyExportDestination(stage)
     await writeHandoffManifest(stage.path, manifest, signal)
-    const options = { asset, editorVersion, editorSha1, protectedRoots: roots, signal }
-    const reviewed = await installDefoldHandoff(stage.path, plan.targetProject, options)
+    const installOptions = { editorVersion, editorSha1, protectedRoots: roots, signal }
+    const reviewed = await installDefoldHandoff(stage.path, plan.targetProject, installOptions)
     const installed = await installDefoldHandoff(stage.path, plan.targetProject, {
-      ...options, key: reviewed.key, beforePublish: async () => {
+      ...installOptions, key: reviewed.key, beforePublish: async () => {
         if ((await prepare()).plan.key !== key) throw stale()
       },
     })
-    return { ...installed, key, compatibility: manifest.native.compatibility, bob: manifest.native.bob }
+    return { ...plan, ...installed, key, compatibility: manifest.native.compatibility, bob: manifest.native.bob }
   } finally {
     await removeDirectory(temporary, stage)
   }

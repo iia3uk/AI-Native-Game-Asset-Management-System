@@ -150,13 +150,14 @@ async function useBudgetLod(index, original, options, lookup, reserved, plan) {
 }
 
 export async function prepareProjectHandoff(index, projectId, collectionId, destinationPath, protectedRoots, signal, {
-  bob, libraryIds, engine, importDirectory, checkSpace = true,
+  bob, libraryIds, engine, importDirectory, checkSpace = true, editor,
 } = {}) {
   signal.throwIfAborted()
   const project = index.projects.get(projectId)
   if (engine && project.engine !== engine) {
     throw new IndexInputError('Проект не использует выбранный движок.', { code: 'project-engine-mismatch' })
   }
+  if (editor && project.archived) throw new IndexInputError('Восстановите проект, чтобы импортировать коллекцию.')
   if (bob && bob.stamp.platform !== bobPlatform(project.platform)) {
     throw new IndexConflictError('Платформа проекта изменилась.', { code: 'project-platform-changed' })
   }
@@ -171,10 +172,10 @@ export async function prepareProjectHandoff(index, projectId, collectionId, dest
   const profile = handoffProfile(project.engine)
   const packageJob = project.engine === 'defold' && project.packageJobId ? index.jobs.get(project.packageJobId) : null
   const use3d = packageUses3d(packageJob) && (scope === undefined || scope.includes(packageJob.result.library?.id))
-  const physics = project.engine === 'defold' ? (project.defoldProject ?
-    (await readDefoldProject(project.defoldProject, { scanResources: false, signal })).physics : use3d ? '3D' : '2D') : null
+  const physics = project.engine === 'defold' ? (editor?.physics ?? (project.defoldProject ?
+    (await readDefoldProject(project.defoldProject, { scanResources: false, signal })).physics : use3d ? '3D' : '2D')) : null
   const authoredCollision = physics && defoldCollisionLookup(index, importDirectory, packageJob, signal,
-    bob?.stamp.version ?? project.defoldTarget?.version)
+    editor?.version ?? bob?.stamp.version ?? project.defoldTarget?.version)
   const lods = physics && defoldLodLookup(index, importDirectory, packageJob, signal)
   const texturePreset = physics && defoldPlatform(project.platform)
   const limits = projectBudget(project)

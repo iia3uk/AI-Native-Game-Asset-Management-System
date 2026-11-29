@@ -122,6 +122,21 @@ export class GameProjectCatalog {
     ) AS count FROM game_collections c WHERE c.project_id = ? ORDER BY c.created_at, c.rowid`).all(...args, id)
   }
 
+  defoldCollections({ offset = 0 } = {}) {
+    const limit = 30
+    pageSize(limit, offset)
+    const rows = this.#db.prepare(`SELECT ${collectionFields}, p.name AS projectName
+      FROM game_collections c JOIN game_projects p ON p.id = c.project_id
+      WHERE p.archived = 0 AND json_extract(p.settings, '$.engine') = 'defold'
+        AND EXISTS (SELECT 1 FROM game_collection_assets m JOIN assets a ON a.id = m.asset_id
+          JOIN libraries l ON l.id = a.library_id
+          WHERE m.collection_id = c.id AND l.enabled = 1 AND a.missing_since IS NULL AND a.hash IS NOT NULL
+            AND (NOT EXISTS (SELECT 1 FROM game_project_libraries WHERE project_id = p.id)
+              OR EXISTS (SELECT 1 FROM game_project_libraries WHERE project_id = p.id AND library_id = a.library_id)))
+      ORDER BY p.updated_at DESC, p.id, c.created_at, c.rowid LIMIT ? OFFSET ?`).all(limit + 1, offset)
+    return { collections: rows.slice(0, limit), nextOffset: rows.length > limit ? offset + limit : null }
+  }
+
   createCollection(id, input) {
     return transaction(this.#db, () => {
       if (this.get(id).archived) throw new IndexConflictError('Восстановите проект, чтобы добавить коллекцию.', { code: 'project-restore-to-create' })

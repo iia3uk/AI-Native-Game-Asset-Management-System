@@ -2,6 +2,8 @@
 
 `core/catalog/projects/handoff/` plans and stages verified media exports. `core/engines/defold/` reads editor metadata, generates native resources and runs Bob on an isolated staging project. `core/engines/defold/editor/` verifies an export before generating project-relative resources for editor import.
 
+Direct editor imports of saved collections reuse the scoped handoff planner with physics from the editor's open project. The confirmed installer preserves the project settings and rechecks membership, media evidence and the target before the final rename.
+
 `server.mjs` is the loopback HTTP adapter. The browser renderer starts in `public/app.js`. Fab remains a separate file-backed source. The browser components use the following boundaries.
 
 - `public/catalog/` owns folder sessions, saved categories, and the pack and file list views.

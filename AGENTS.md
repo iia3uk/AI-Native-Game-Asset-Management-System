@@ -37,6 +37,7 @@
 - Use the MeshCollider's assigned geometry for Prefab collision exports. Keep triangle meshes separate from render models, bound their size and check the Defold version before installing or compiling them.
 - Connect game projects for read-only inspection. Require an approved preview for in-project import and keep installed resources in a fresh folder. Use the engine build identity and renderer capabilities to select the material profile.
 - Keep the optional Defold Editor bridge on the bundled runtime and the same verified handoff installer. Limit its desktop commands to opening the app, read-only catalog access and plan-key imports.
+- Plan direct imports of saved Defold collections through the scoped handoff planner. Use physics from the open game.project and bind confirmation to its settings, collection membership, budget and destination.
 - Use the existing local project ranking and budget checks for the assistant. Bound tasks and returned suggestions. Save selections through the existing collection operation.
 - Verify the existing visual report's preview fingerprint and project library scope before showing it in the assistant. Preserve the report's language and wait for the user to open it before reading.
 - Keep optional report matching in its local search index. Use verified descriptive terms as evidence, preserve report provenance and apply the same scope and budgets as regular recommendations.

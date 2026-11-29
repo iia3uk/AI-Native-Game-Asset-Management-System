@@ -23,6 +23,7 @@
 - Search descriptions and tags in verified saved visual reports using an optional local filter in the Assistant, CLI and scoped MCP. The search keeps each project's library scope and budgets and identifies report-derived matches.
 - Prepare a native Defold collection from a completed Unity or Unreal package, check it with the selected Bob build and import a game object or collection from the optional editor extension. [Defold workflow](DEFOLD.md).
 - Open Asset Viewer and search its local index from Defold Editor. Review and import individual resources with their linked files directly from the search result.
+- Browse saved Defold collections in the editor. Review ready and skipped assets and import the scoped collection directly from the catalog.
 - Use Russian or English in the main navigation and game projects, including Defold setup, collection actions and export messages.
 - Choose an installed Defold version for each project. Export reports show the intended engine build and the Bob build used. A configured builder with a different version or engine SHA-1 stops publication.
 - Save a staging folder in a library workflow to publish Defold collections after each indexed package import. The run reports the export path and can recover a verified collection after a restart.

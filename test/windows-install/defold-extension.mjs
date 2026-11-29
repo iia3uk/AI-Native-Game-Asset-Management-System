@@ -49,6 +49,17 @@ export async function verifyInstalledDefoldExtension(executable, root, profile, 
   const indexed = await call('import-asset', { ...direct, key: indexedPlan.key })
   assert.equal(indexed.objects.length, 1)
   assert.match(await readFile(join(game, indexed.objects[0]), 'utf8'), /component: ".*\.model"/)
+  const { collections } = await call('collections', '0')
+  const saved = collections.find(collection => collection.id === manifests[0].collection.id)
+  assert.ok(saved)
+  const collectionInput = { projectId: saved.projectId, collectionId: saved.id, project, editorVersion: '1.14.0' }
+  const beforeCollection = await readdir(game)
+  const collectionPlan = await call('import-collection', collectionInput)
+  assert.equal(collectionPlan.assets.length, manifests[0].entries.filter(entry => entry.entry).length)
+  assert.equal((await request('import-collection', { ...collectionInput, key: 'b'.repeat(64) })).ok, false)
+  assert.deepEqual(await readdir(game), beforeCollection)
+  const savedImport = await call('import-collection', { ...collectionInput, key: collectionPlan.key })
+  assert.match(await readFile(join(game, savedImport.collection), 'utf8'), /prototype: ".*\.go"/)
   for (const [index, delivery] of deliveries.entries()) {
     const input = { folder: delivery.directory, project, editorVersion: '1.14.0' }
     const before = await readdir(game)
@@ -64,5 +75,5 @@ export async function verifyInstalledDefoldExtension(executable, root, profile, 
     assert.match(collection, /prototype: ".*\.go"/)
   }
   assert.equal(await readFile(project, 'utf8'), config)
-  console.log('Installed Defold commands: offline search, metadata, library launch and confirmed index and handoff imports.')
+  console.log('Installed Defold commands: offline search, metadata, library launch and confirmed asset and collection imports.')
 }

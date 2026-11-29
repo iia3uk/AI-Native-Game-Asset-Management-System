@@ -202,4 +202,6 @@ The desktop user and other processes on the same account are inside the trust bo
 
 The optional Defold script invokes the application path selected in editor preferences (or the trusted source CLI) with separate arguments. The desktop command accepts library launch, bounded read-only index queries and the existing plan-key import operation. Its project writes use the same staging and file verification as the CLI. The renderer can reveal the installed extension file through a fixed-path, main-frame IPC call.
 
+The editor's collection picker reads active Defold workspaces and lists only collections with a file in scope. Import uses the collection's existing scope and budgets. The confirmation covers the selected collection, verified media and the exact open project. The CLI and editor write the reviewed resource set under a fresh project subdirectory.
+
 For protocol, format and packaging work, see the open verification items in [AUDIT.md](AUDIT.md).
