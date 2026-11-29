@@ -23,3 +23,10 @@ The schema 20 vector store compared all 25,000 files in one synthetic library wi
 ## Visual comparison
 
 The schema 21 similarity store searched an in-memory SQLite library with 25,000 synthetic texture descriptors of 576 bytes each. The initial query used asset ID order and reached 977.09 ms at p95. Reading the candidates in row order and loading file metadata for the ranked results brought the final run to 98.00 ms at p50 and 146.24 ms at p95. Each run timed 20 searches after five warmups with 24,999 candidates per search. Thumbnail generation and rendering the results are outside the measurement.
+
+## Defold shortlist
+
+`node scripts/benchmark-shortlist.mjs 25000 30` scans 25,000 synthetic assets and saves 320 local fixture visual reports. It times one catalog task and six report-backed tasks for a scoped Mobile Defold project. Each request checks six matches per task, their budget checks and report provenance. Latencies below are core calls on Windows with Node 24.18.0 after five warmups. They exclude HTTP, Electron rendering and report generation.
+
+- Catalog-only p50 and p95 measured 5.01 and 5.55 ms before the change, and 4.52 and 5.30 ms afterward.
+- Report-backed p50 and p95 measured 576.96 and 622.62 ms before the change, and 55.26 and 62.79 ms afterward. Thumbnail source lookups fell from 3,600 to 72 per request. Each selected report checks its indexed preview and original file; the request stops checking reports when the shortlist is full.

@@ -4,13 +4,15 @@ import { IndexInputError } from '../../index/index-errors.mjs'
 import { libraryScope, pageSize, projectText } from './settings.mjs'
 import { defoldPlatformLimits } from '../../engines/defold/platforms.mjs'
 import { handoffProfile } from './handoff/profile.mjs'
-import { verifiedVisualCandidates } from '../vision/verified-candidates.mjs'
+import { verifyVisualCandidate } from '../vision/verified-candidates.mjs'
 
 const generic = new Set(('game games gameplay project level scene assets asset setting environment type add create ' +
   'игра игры игру игровой игровой проект уровень уровней сцена сцену ассет ассеты ассетов создание сделать нужен нужны ' +
   'мобильная мобильной mobile platform под поддержка').split(' '))
 const evidenceWeight = { name: 5, path: 2, technical: 4, metadata: 3, visual: 1 }
 const searchLimit = 300
+const { models, images, audio } = handoffProfile('defold')
+const defoldFormats = new Set([...models, ...images, ...audio])
 const topics = words => words.filter(term => !assetTypes.has(term) && !generic.has(term) && !/^\d+$/.test(term))
 
 export function projectBudget(project, ...textLimits) {
@@ -36,19 +38,20 @@ function recommendationInput(project, { q = '', type = '', limit = 24, libraryId
   const context = topics(brief.terms).slice(0, 40)
   const types = type ? [type] : request.terms.filter(word => assetTypes.has(word))
   const limits = projectBudget(project, request.triangles)
+  const terms = required.length ? required : context
+  const formats = project.engine === 'defold' ? defoldFormats : null
   return {
-    scope: libraryScope(project, libraryIds), limit, limits, queryTerms: new Set(required), contextTerms: new Set(context),
-    filters: { terms: required.length ? required : context, types, maxTriangles: limits.maxTriangles ?? null,
+    scope: libraryScope(project, libraryIds), limit, limits, formats, queryTerms: new Set(required), contextTerms: new Set(context),
+    filters: { terms, types, maxTriangles: limits.maxTriangles ?? null, preferredFormats: !terms.length && formats ? [...formats] : [],
       maxFileMiB: project.maxFileMiB, limit: searchLimit + 1 },
   }
 }
 
-function rankedMatches(index, project, input, records, limited) {
-  const { queryTerms, contextTerms, limit, limits, filters: { types } } = input
-  const matches = new Map()
-  const defold = project.engine === 'defold' ? handoffProfile('defold') : null
-  const formats = defold && new Set([...defold.models, ...defold.images, ...defold.audio])
-  let rejected = 0
+function rankedCandidates(input, records) {
+  const { queryTerms, contextTerms, formats } = input
+  const order = new Map()
+  const catalogScores = new Map()
+  const matches = []
   for (const { asset, evidence, visual } of records) {
     const reasons = new Map()
     for (const [source, words] of Object.entries(visual ? { ...evidence, visual: visual.terms } : evidence)) {
@@ -62,42 +65,58 @@ function rankedMatches(index, project, input, records, limited) {
     const portable = formats?.has(asset.ext) ?? false
     const ordered = [...reasons.values()].sort((a, b) => b.weight - a.weight)
     const score = ordered.reduce((sum, reason) => sum + reason.weight, 0)
-    if (!matches.has(asset.id) || score > matches.get(asset.id).score) {
-      matches.set(asset.id, { asset, reasons: ordered, portable, score, visual })
-    }
+    if (visual && score <= (catalogScores.get(asset.id) ?? -1)) continue
+    if (!visual) catalogScores.set(asset.id, score)
+    if (!order.has(asset.id)) order.set(asset.id, order.size)
+    matches.push({ asset, reasons: ordered, portable, score, visual, order: order.get(asset.id) })
   }
-  const sorted = [...matches.values()].sort((left, right) => right.score - left.score || Number(right.portable) - Number(left.portable))
-  const assets = []
-  let examined = 0
-  for (const match of sorted) {
-    const validation = index.projectQuality(match.asset, limits)
-    examined++
+  return matches.sort((left, right) => right.score - left.score || Number(right.portable) - Number(left.portable) || left.order - right.order)
+}
+
+function shortlist(index, input, limited) {
+  const { limit, limits, formats, filters: { types } } = input
+  const result = { assets: [], types, limits, examined: 0, rejected: 0, limited }
+  const considered = new Set()
+  function add({ asset, reasons, portable, visual }) {
+    considered.add(asset.id)
+    const validation = index.projectQuality(asset, limits)
+    result.examined++
     if (['fail', 'unknown'].includes(validation.status)) {
-      rejected++
-      continue
+      result.rejected++
+      return false
     }
-    const reasons = match.reasons.slice(0, 5).map(({ weight, ...reason }) => reason)
-    const visualEvidence = match.visual && match.reasons.some(reason => reason.source === 'visual')
-    assets.push({ ...match.asset, reasons, ...(visualEvidence && { visualEvidence: {
-      language: match.visual.language, model: match.visual.model, analyzedAt: match.visual.analyzedAt,
+    const proof = reasons.slice(0, 5).map(({ weight, ...reason }) => reason)
+    const visualEvidence = visual && reasons.some(reason => reason.source === 'visual')
+    result.assets.push({ ...asset, reasons: proof, ...(visualEvidence && { visualEvidence: {
+      language: visual.language, model: visual.model, analyzedAt: visual.analyzedAt,
     } }),
-      checks: validation.checks, ...(defold && { defoldFormat: match.portable ? 'candidate' : 'conversion-required' }) })
-    if (assets.length === limit) break
+      checks: validation.checks, ...(formats && { defoldFormat: portable ? 'candidate' : 'conversion-required' }) })
+    return result.assets.length === limit
   }
-  return { assets, types, limits, examined, rejected, limited }
+  return { result, considered, add }
 }
 
 export function recommendAssets(index, project, options) {
   const input = recommendationInput(project, options)
   const records = index.projects.candidates(input.scope, input.filters)
-  return rankedMatches(index, project, input, records.slice(0, searchLimit), records.length > searchLimit)
+  const { result, add } = shortlist(index, input, records.length > searchLimit)
+  for (const candidate of rankedCandidates(input, records.slice(0, searchLimit))) {
+    if (add(candidate)) break
+  }
+  return result
 }
 
 export async function recommendAssetsWithVisualReports(index, project, options, signal) {
   const input = recommendationInput(project, options)
   const records = index.projects.candidates(input.scope, input.filters)
-  const candidates = index.projects.candidates(input.scope, { ...input.filters, visual: true })
-  const visual = await verifiedVisualCandidates(index, candidates.slice(0, searchLimit), input.scope, signal)
-  return rankedMatches(index, project, input, [...records.slice(0, searchLimit), ...visual],
-    records.length > searchLimit || candidates.length > searchLimit)
+  const reports = index.projects.candidates(input.scope, { ...input.filters, visual: true })
+  const { result, considered, add } = shortlist(index, input, records.length > searchLimit || reports.length > searchLimit)
+  for (const candidate of rankedCandidates(input, [...records.slice(0, searchLimit), ...reports.slice(0, searchLimit)])) {
+    signal?.throwIfAborted()
+    if (considered.has(candidate.asset.id)) continue
+    if (candidate.visual && !await verifyVisualCandidate(index, candidate, input.scope, signal)) continue
+    if (add(candidate)) break
+  }
+  signal?.throwIfAborted()
+  return result
 }

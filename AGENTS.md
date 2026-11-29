@@ -43,6 +43,6 @@
 - Plan direct imports of saved Defold collections through the scoped handoff planner. Use physics from the open game.project and bind confirmation to its settings, collection membership, budget and destination.
 - Use the existing local project ranking and budget checks for the assistant. Bound tasks and returned suggestions. Save selections through the existing collection operation.
 - Verify the existing visual report's preview fingerprint and project library scope before showing it in the assistant. Preserve the report's language and wait for the user to open it before reading.
-- Keep optional report matching in its local search index. Use verified descriptive terms as evidence, preserve report provenance and apply the same scope and budgets as regular recommendations.
+- Keep optional report matching in its local search index. Rank candidates before checking report freshness and verify any report that contributes to the returned shortlist. Keep catalog evidence available for stale reports and apply the same scope and budgets as regular recommendations.
 - Update status and docs with each tested milestone. Commit locally. Publishing, creating release tags and external transfers require specific authorization.
 - Verify the Windows release through the real Setup lifecycle. Keep the test installation in a dedicated path and verify ownership before uninstalling it.

@@ -195,7 +195,7 @@ export class GameProjectCatalog {
     })
   }
 
-  candidates(scope, { terms, types, maxTriangles, maxFileMiB, limit, visual = false }) {
+  candidates(scope, { terms, types, maxTriangles, maxFileMiB, limit, visual = false, preferredFormats = [] }) {
     if (visual && !terms.length) return []
     const { filter: libraries, args: libraryArgs } = filterLibraries(scope)
     const join = visual ? visualSearchJoin :
@@ -209,14 +209,15 @@ export class GameProjectCatalog {
     const kind = types.length ? ` AND ${type} IN (${types.map(() => '?').join(',')})` : ` AND ${type} <> 'other'`
     const triangles = maxTriangles === null ? '' : " AND (a.kind <> 'model' OR i.triangles BETWEEN 1 AND ?)"
     const size = maxFileMiB === null ? '' : ' AND a.size <= ?'
+    const portable = preferredFormats.length ? `(a.ext IN (${preferredFormats.map(() => '?').join(',')})) DESC, ` : ''
     return this.#db.prepare(`SELECT ${assetFields}, i.name_terms AS nameTerms, i.path_terms AS pathTerms,
       i.technical_terms AS technicalTerms, i.metadata_terms AS metadataTerms${visual ? visualSearchFields : ''}
       FROM ${assetTables}${join}
       WHERE l.enabled = 1 AND a.missing_since IS NULL AND a.review <> 'excluded'
       ${libraries}${match}${kind}${triangles}${size}
-      ORDER BY ${relevance}(a.review = 'candidate') DESC, a.name COLLATE NOCASE, a.id LIMIT ?`)
+      ORDER BY ${relevance}${portable}(a.review = 'candidate') DESC, a.name COLLATE NOCASE, a.id LIMIT ?`)
       .all(...libraryArgs, ...args, ...types, ...(triangles ? [maxTriangles] : []),
-        ...(size ? [maxFileMiB * 1024 ** 2] : []), limit)
+        ...(size ? [maxFileMiB * 1024 ** 2] : []), ...preferredFormats, limit)
       .map(({ nameTerms, pathTerms, technicalTerms, metadataTerms, visualTerms, visualLanguage, visualKey,
         visualDigest, visualDate, visualModel, visualProvider, ...asset }) => ({
         asset: shapeAsset(asset),
