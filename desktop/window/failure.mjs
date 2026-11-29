@@ -5,13 +5,14 @@ import { dataPaths } from '../../core/config/data-paths.mjs'
 
 export function showDesktopFailure(error) {
   console.error(error)
-  let message = error.message
+  const russian = new Intl.Locale(new Intl.DateTimeFormat().resolvedOptions().locale).language === 'ru'
+  let message = russian ? error.message : error.englishMessage ?? error.message
   try {
     const { logs } = dataPaths()
     const diagnostic = join(logs, 'desktop-error.log')
     mkdirSync(logs, { recursive: true })
     writeFileSync(diagnostic, new Date().toISOString() + '\n' + error.stack + '\n')
-    message += '\n\nЖурнал ошибки\n' + diagnostic
+    message += (russian ? '\n\nЖурнал ошибки\n' : '\n\nError log\n') + diagnostic
   } catch (logError) {
     console.error(logError.message)
   }

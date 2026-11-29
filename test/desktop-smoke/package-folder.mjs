@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fixtureModel, unityEntries, writeUnityFixture } from '../fixtures/unitypackage.mjs'
 import { dragPaths } from './desktop-drop.mjs'
-import { setImporterLanguage } from './importer-language.mjs'
+import { setLanguage } from './language.mjs'
 
 export async function verifyPackageFolder(webContents, waitFor, root) {
   const nested = join(root, 'nested')
@@ -17,7 +17,7 @@ export async function verifyPackageFolder(webContents, waitFor, root) {
     document.querySelector('#package-importer').open = true
     document.querySelector('#package-folder-form').closest('details').open = true
   }`)
-  await setImporterLanguage(webContents, 'en')
+  await setLanguage(webContents, 'en')
   await dragPaths(webContents, [root], '#package-folder-path', 'package-search')
   assert.equal(await webContents.executeJavaScript("document.querySelector('#package-folder-path').value"), root)
   assert.equal(await webContents.executeJavaScript("document.querySelector('#package-folder-results').childElementCount"), 0)
@@ -25,10 +25,10 @@ export async function verifyPackageFolder(webContents, waitFor, root) {
   await waitFor("document.querySelector('#package-folder-page').textContent === '1–16 of 17'")
   const checkbox = "document.querySelector('#package-folder-results input')"
   await webContents.executeJavaScript(checkbox + '.click()')
-  await setImporterLanguage(webContents, 'ru')
+  await setLanguage(webContents, 'ru')
   assert.equal(await webContents.executeJavaScript(checkbox + '.checked'), false)
   assert.equal(await webContents.executeJavaScript("document.querySelector('#package-folder-page').textContent"), '1–16 из 17')
-  await setImporterLanguage(webContents, 'en')
+  await setLanguage(webContents, 'en')
   await webContents.executeJavaScript("document.querySelector('#package-folder-next').click()")
   await waitFor("document.querySelector('#package-folder-page').textContent === '17–17 of 17'")
   await webContents.executeJavaScript("document.querySelector('#package-folder-inspect').click()")
@@ -43,5 +43,5 @@ export async function verifyPackageFolder(webContents, waitFor, root) {
   }`)
   await waitFor(`Array.from(document.querySelectorAll('#package-jobs > li > p'))
     .some(row => row.textContent.includes('folder-16.data') && row.textContent.includes('Indexed'))`)
-  await setImporterLanguage(webContents, 'ru')
+  await setLanguage(webContents, 'ru')
 }

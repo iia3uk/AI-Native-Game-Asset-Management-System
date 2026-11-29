@@ -8,13 +8,15 @@ import { dataPaths } from '../core/config/data-paths.mjs'
 import { bindDefoldExtensionFile } from './defold/extension-file.mjs'
 import { bindPackageCleanup } from './package-cleanup/ipc.mjs'
 import { bindPackageArchive } from './package-archive/ipc.mjs'
+import { chooseDirectoryOptions, desktopFailure } from './window/dialog-language.mjs'
 import { showDesktopFailure } from './window/failure.mjs'
 import { loadViewerWindow, rendererFailure } from './window/startup.mjs'
 
 function choosePort(child) {
   return new Promise((resolve, reject) => {
     function exited(code) {
-      reject(new Error('The local server exited before opening a port (' + code + ').'))
+      reject(desktopFailure('Локальный сервер завершился до открытия порта (' + code + ').',
+        'The local server exited before opening a port (' + code + ').'))
     }
     child.once('exit', exited)
     child.once('message', message => {
@@ -22,7 +24,7 @@ function choosePort(child) {
       if (message?.type === 'ready' && Number.isInteger(message.port) && message.port > 0 && message.port <= 65535) {
         resolve(message.port)
       } else {
-        reject(new Error('The local server returned an invalid address.'))
+        reject(desktopFailure('Локальный сервер вернул недопустимый адрес.', 'The local server returned an invalid address.'))
       }
     })
   })
@@ -84,7 +86,7 @@ export async function startDesktop(applicationRoot = app.getAppPath(), { showWin
   const timeout = new AbortController()
   try {
     port = await Promise.race([choosePort(child), setTimeout(15_000, undefined, { signal: timeout.signal }).then(() => {
-      throw new Error('The local server did not start in time.')
+      throw desktopFailure('Локальный сервер не запустился вовремя.', 'The local server did not start in time.')
     })])
   } finally {
     timeout.abort()
@@ -120,10 +122,10 @@ export async function startDesktop(applicationRoot = app.getAppPath(), { showWin
   bindPackageCleanup({ window, origin, paths, preferencesDirectory: electronData })
   bindPackageArchive({ window, origin, paths })
   bindDefoldExtensionFile({ window, origin, root })
-  ipcMain.handle('asset-viewer:choose-folder', async event => {
+  ipcMain.handle('asset-viewer:choose-folder', async (event, language) => {
     if (event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame ||
         !event.senderFrame?.url.startsWith(origin + '/')) return null
-    const result = await dialog.showOpenDialog(window, { properties: ['openDirectory'] })
+    const result = await dialog.showOpenDialog(window, chooseDirectoryOptions(language))
     return result.canceled ? null : result.filePaths[0]
   })
   app.on('window-all-closed', () => app.quit())
@@ -135,7 +137,8 @@ export async function startDesktop(applicationRoot = app.getAppPath(), { showWin
   })
   child.once('exit', code => {
     if (quitting || window.isDestroyed()) return
-    showDesktopFailure(new Error('Локальный сервер завершился (код ' + code + '). Перезапустите приложение.'))
+    showDesktopFailure(desktopFailure('Локальный сервер завершился (код ' + code + '). Перезапустите приложение.',
+      'The local server exited (code ' + code + '). Restart the application.'))
     app.quit()
   })
   return { window, origin, paths }

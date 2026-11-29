@@ -1,6 +1,7 @@
+import { tr, viewerCount, viewerLabel, showViewerTitle } from '../viewer/language.js'
 import { isCollisionFile } from '../shared/model-names.js'
 import { canPreviewAudio } from '../preview/loaders/audio-preview.js'
-import { counts, label, normalize } from './format.js'
+import { label, normalize } from './format.js'
 import { fileReviewKey } from './viewer-storage.js'
 
 export function renderFileList({ ui, state, eligibleFile, classification, pageSize }, revealSelection) {
@@ -27,20 +28,20 @@ export function renderFileList({ ui, state, eligibleFile, classification, pageSi
   let selected
   for (const file of files.slice(0, state.limit)) {
     const button = label('button', 'file')
-    button.title = file.displayPath + (file.kind === 'model' ? ' · ' + categoryLabel(modelCategory(pack, file)) : '')
+    showViewerTitle(button, () => file.displayPath + (file.kind === 'model' ? ' · ' + categoryLabel(modelCategory(pack, file)) : ''))
     button.dataset.file = file.id
     if (file.id === focused) nextFocus = button
     button.setAttribute('aria-current', String(state.file?.id === file.id))
     if (state.file?.id === file.id) selected = button
     button.append(label('span', 'file-name', file.name),
-      label('span', 'file-type', isCollisionFile(file) ? 'Коллизия' : file.ext.toUpperCase()))
+      viewerLabel('span', 'file-type', () => isCollisionFile(file) ? tr('Коллизия', 'Collision') : file.ext.toUpperCase()))
     const status = state.marks[fileReviewKey(pack, file.id)]?.status
     if (status) button.append(label('span', 'file-mark', { candidate: '✓', later: '◷', excluded: '×' }[status]))
     fragment.append(button)
   }
-  if (!files.length && pack) fragment.append(label('p', 'list-empty', 'В этой подборке файлов нет.'))
+  if (!files.length && pack) fragment.append(viewerLabel('p', 'list-empty', () => tr('В этой подборке файлов нет.', 'No files in this view.')))
   if (files.length > state.limit) {
-    const more = label('button', 'more-files', 'Показать ещё · ' + counts(files.length - state.limit))
+    const more = viewerLabel('button', 'more-files', () => tr('Показать ещё · ', 'Show more · ') + viewerCount(files.length - state.limit))
     more.dataset.more = 'true'
     fragment.append(more)
   }

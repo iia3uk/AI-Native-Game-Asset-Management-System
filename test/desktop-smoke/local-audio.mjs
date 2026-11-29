@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { wavTone } from '../fixtures/unreal-pak.mjs'
+import { setLanguage } from './language.mjs'
 import { zenOgg } from '../fixtures/unreal-zen-audio.mjs'
 
 const audio = "document.querySelector('#stage-audio')"
@@ -68,6 +69,13 @@ export async function verifyLocalAudio(webContents, waitFor, root, sample) {
   `), ['Footstep.wav', 'Reward.ogg'])
   await select(webContents, waitFor, 'Footstep.wav')
   await verifyLoop(webContents, waitFor)
+  const source = await webContents.executeJavaScript(audio + '.currentSrc')
+  await setLanguage(webContents, 'en')
+  assert.equal(await webContents.executeJavaScript(audio + ".getAttribute('aria-label')"), 'Play Footstep.wav')
+  assert.equal(await webContents.executeJavaScript(audio + '.currentSrc'), source)
+  assert.equal(await webContents.executeJavaScript(audio + '.loop && !' + audio + '.paused'), true)
+  assert.equal(await webContents.executeJavaScript("document.querySelector('#audio-preview label span').textContent"), 'Loop')
+  await setLanguage(webContents, 'ru')
   await select(webContents, waitFor, 'Reward.ogg')
   assert.equal(await webContents.executeJavaScript(`${loop}.checked && ${audio}.loop`), true)
   await webContents.executeJavaScript(`${loop}.click()`)

@@ -1,11 +1,14 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron')
 
+let language = 'ru'
+
 contextBridge.exposeInMainWorld('assetViewerDesktop', {
-  chooseFolder: () => ipcRenderer.invoke('asset-viewer:choose-folder'),
+  setLanguage: value => { language = value === 'en' ? 'en' : 'ru' },
+  chooseFolder: () => ipcRenderer.invoke('asset-viewer:choose-folder', language),
   revealDefoldExtension: () => ipcRenderer.invoke('asset-viewer:reveal-defold-extension'),
-  cleanupSource: jobId => ipcRenderer.invoke('asset-viewer:cleanup-source', jobId),
-  archiveSource: (jobId, action) => ipcRenderer.invoke('asset-viewer:archive-source', jobId, action),
-  cleanupFolderRun: (id, action) => ipcRenderer.invoke('asset-viewer:cleanup-folder-run', id, action),
+  cleanupSource: jobId => ipcRenderer.invoke('asset-viewer:cleanup-source', jobId, language),
+  archiveSource: (jobId, action) => ipcRenderer.invoke('asset-viewer:archive-source', jobId, action, language),
+  cleanupFolderRun: (id, action) => ipcRenderer.invoke('asset-viewer:cleanup-folder-run', id, action, language),
   cleanupHistory: (before = null) => ipcRenderer.invoke('asset-viewer:cleanup-history', before),
   cleanupHistoryFiles: (id, offset = 0) => ipcRenderer.invoke('asset-viewer:cleanup-history-files', id, offset),
   selectedFilePath: file => webUtils.getPathForFile(file),

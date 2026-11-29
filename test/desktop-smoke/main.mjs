@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { app } from 'electron'
 import { startDesktop } from '../../desktop/bootstrap.mjs'
 import { generateFixtures } from '../../scripts/generate-fixtures.mjs'
+import { verifyViewerLanguage } from './viewer-language.mjs'
 import { verifyLocalAudio } from './local-audio.mjs'
 import { verifyEmbeddings } from './embeddings.mjs'
 import { verifyVision, verifyVisionAfterClear } from './vision.mjs'
@@ -110,6 +111,7 @@ void launchSmoke().then(async ({ window, origin }) => {
     await mkdir(dirname(screenshot), { recursive: true })
     await writeFile(screenshot, (await webContents.capturePage(undefined, { stayHidden: true })).toPNG())
   }
+  await verifyViewerLanguage(webContents, waitFor, process.env.ASSET_VIEWER_SMOKE_VIEWER_EN_SCREENSHOT)
   await verifyLocalAudio(webContents, waitFor, join(process.env.ASSET_VIEWER_DATA_DIR, 'local-audio-fixture'),
     process.env.ASSET_VIEWER_SMOKE_LOCAL_AUDIO)
   if (process.env.ASSET_VIEWER_SMOKE_UNREAL_MATERIALS) {

@@ -15,7 +15,7 @@
 - Process supported Unity and Unreal packages with bundled self-contained decoders. The importer records recovered files, missing dependencies and partial conversion results. Selective export copies known dependencies with the selected asset.
 - Schedule library workflows or run them after changes. Filter package imports by format, folder and size, and choose the conversion and preview actions. The shared processing queue tracks scans, imports and preview jobs, including paused and interrupted work.
 - Apply manual category, tag and review conditions to previews and duplicate reports. Download workflow settings as a JSON preset and load it into another library's draft.
-- Switch the catalog, inspector, duplicates and automation between Russian and English in the Asset Library header. The language is shared with the Unity and Unreal importer, Projects, Overview, the queue, System and Asset Assistant.
+- Switch the catalog, inspector, duplicates and automation between Russian and English in the Asset Library header. The language is shared with the Unity and Unreal importer, Projects, Overview, the queue, System, Asset Assistant and the viewer. It also controls the app-provided labels in Windows folder, archive and cleanup dialogs.
 - Repeat an IoStore import containing only textures, audio and other files without convertible geometry across Blender installations. The importer reuses the verified output in the same format configuration.
 - Save engine and platform budgets in game projects, shortlist local matches and plan exports from named collections.
 - Use **Asset Assistant** to match several game tasks offline, see the reasons and gaps, and save selected results to a project collection.

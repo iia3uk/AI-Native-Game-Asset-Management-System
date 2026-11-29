@@ -1,4 +1,4 @@
-import { setImporterLanguage } from './importer-language.mjs'
+import { setLanguage } from './language.mjs'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises'
@@ -88,11 +88,15 @@ export async function verifyPackageCleanup(webContents, waitFor) {
     let picks = 0
     dialog.showOpenDialog = async (_window, options) => {
       assert.deepEqual(options.properties, ['openDirectory'])
+      assert.equal(options.title, 'Choose a folder')
+      assert.equal(options.buttonLabel, 'Select folder')
       picks++
       return { canceled: true, filePaths: [] }
     }
+    await setLanguage(webContents, 'en')
     await webContents.executeJavaScript(quickButton + '.click()')
     await waitFor('!' + quickButton + '.disabled')
+    await setLanguage(webContents, 'ru')
     assert.equal(picks, 1)
     assert.equal(await webContents.executeJavaScript(indexDialog + '.open'), false)
     assert.deepEqual(prompts, [])
@@ -113,8 +117,13 @@ export async function verifyPackageCleanup(webContents, waitFor) {
     const legacy = join(app.getPath('userData'), 'package-cleanup.json')
     await writeFile(legacy, '{"unity":true,"unreal":true}')
     await webContents.executeJavaScript(startButton + '.click()')
+    await setLanguage(webContents, 'en')
     await review(0)
-    await waitFor("document.querySelector('#package-cleanup-status').textContent === 'Исходники оставлены.'")
+    await waitFor("document.querySelector('#package-cleanup-status').textContent === 'Sources kept.'")
+    assert.deepEqual(prompts[0].buttons, ['Keep files', 'Move to Recycle Bin'])
+    assert.equal(prompts[0].message, 'Move processed source files to the Recycle Bin?')
+    assert.equal(prompts[0].cancelId, 0)
+    await setLanguage(webContents, 'ru')
     assert.equal(picks, 2)
     assert.deepEqual(await readFile(first), input)
     assert.equal(prompts.length, 1)
@@ -149,11 +158,11 @@ export async function verifyPackageCleanup(webContents, waitFor) {
     await webContents.executeJavaScript(historyRows + ".querySelector('details').open = true")
     await waitFor(historyRows + ".textContent.includes('Перенесён в корзину') && " +
       historyRows + '.textContent.includes(' + JSON.stringify(first) + ')')
-    await setImporterLanguage(webContents, 'en')
+    await setLanguage(webContents, 'en')
     assert.equal(await webContents.executeJavaScript(historyRows + ".querySelector('details').open"), true)
     assert.match(await webContents.executeJavaScript(historyRows + '.textContent'), /Moved to Recycle Bin/)
     assert.match(await webContents.executeJavaScript("document.querySelector('#package-cleanup-status').textContent"), /^In Recycle Bin · 1/)
-    await setImporterLanguage(webContents, 'ru')
+    await setLanguage(webContents, 'ru')
     assert.equal(await webContents.executeJavaScript("window.assetViewerDesktop.cleanupHistory(0)"), null)
     await webContents.executeJavaScript(history + '.open = false')
 
@@ -241,9 +250,15 @@ export async function verifyPackageCleanup(webContents, waitFor) {
     }`)
     await clickInUnityRow('Показать файлы')
     await waitFor(`(${unityRow}).textContent.includes('В отчёте есть копия исходника')`)
-    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [nativeDestination] })
-    await clickInUnityRow('Сохранить архив…')
-    await waitFor(`(${unityRow}).textContent.includes('Архив сохранён и проверен')`)
+    dialog.showOpenDialog = async (_window, options) => {
+      assert.equal(options.title, 'Choose a folder for the source archive')
+      assert.equal(options.buttonLabel, 'Select folder')
+      return { canceled: false, filePaths: [nativeDestination] }
+    }
+    await setLanguage(webContents, 'en')
+    await clickInUnityRow('Save archive…')
+    await waitFor(`(${unityRow}).textContent.includes('Archive saved and verified')`)
+    await setLanguage(webContents, 'ru')
     const reservations = await readdir(nativeDestination)
     assert.equal(reservations.length, 1)
     const nativeArchive = join(nativeDestination, reservations[0], 'Archive')

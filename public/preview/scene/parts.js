@@ -1,3 +1,4 @@
+import { tr } from '../../viewer/language.js'
 import * as THREE from 'three'
 import { isCollisionName } from '../../shared/model-names.js'
 import { hasTextureImage } from '../materials/texture-image.js'
@@ -55,12 +56,16 @@ export class PreviewParts {
       const collision = isCollisionName(mesh.name) || isCollisionName(mesh.parent?.name ?? '')
       const part = { mesh, original: mesh.material, materials, slots, mask: mesh.layers.mask, lod, collision }
       this.meshes.push(part)
-      const name = mesh.name || mesh.geometry.name || `Объект ${this.meshes.length}`
-      this.choices.push({ part, name })
+      const ordinal = this.meshes.length
+      const optionName = () => mesh.name || mesh.geometry.name || tr(`Объект ${ordinal}`, `Object ${ordinal}`)
+      this.choices.push({ part, optionName })
       if (slots.length > 1) {
         for (const slot of slots) {
-          const label = materials[slot].name || `Материал ${slot + 1}`
-          this.choices.push({ part, slot, name: `${name} / ${label}` })
+          const optionNameForSlot = () => {
+            const material = materials[slot].name || tr(`Материал ${slot + 1}`, `Material ${slot + 1}`)
+            return `${optionName()} / ${material}`
+          }
+          this.choices.push({ part, slot, optionName: optionNameForSlot })
         }
       }
     })

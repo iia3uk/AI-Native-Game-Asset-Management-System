@@ -1,12 +1,13 @@
+import { tr, viewerLocale, viewerOption, viewerError } from '../viewer/language.js'
 import { normalize } from './format.js'
 import { fileReviewKey, storageNamespace, storedValue } from './viewer-storage.js'
 
 const categories = {
-  Animals: 'Животные', Animations: 'Анимации', Architecture: 'Архитектура', Bushes: 'Кустарники', Characters: 'Персонажи',
-  Crafting: 'Ремесло', Dungeons: 'Подземелья', Fishing: 'Рыбалка', Magic: 'Магия', Mixed_Packs: 'Смешанные наборы',
-  Mounts: 'Ездовые животные', Nature: 'Природа', Resources: 'Ресурсы', Rocks: 'Камни', Terrain: 'Рельеф', Textures: 'Текстуры',
-  Trees: 'Деревья', Vegetation: 'Растительность', VFX: 'Эффекты', Villages: 'Поселения',
-  Local: 'Папка',
+  Animals: ['Животные', 'Animals'], Animations: ['Анимации', 'Animations'], Architecture: ['Архитектура', 'Architecture'], Bushes: ['Кустарники', 'Bushes'], Characters: ['Персонажи', 'Characters'],
+  Crafting: ['Ремесло', 'Crafting'], Dungeons: ['Подземелья', 'Dungeons'], Fishing: ['Рыбалка', 'Fishing'], Magic: ['Магия', 'Magic'], Mixed_Packs: ['Смешанные наборы', 'Mixed packs'],
+  Mounts: ['Ездовые животные', 'Mounts'], Nature: ['Природа', 'Nature'], Resources: ['Ресурсы', 'Resources'], Rocks: ['Камни', 'Rocks'], Terrain: ['Рельеф', 'Terrain'], Textures: ['Текстуры', 'Textures'],
+  Trees: ['Деревья', 'Trees'], Vegetation: ['Растительность', 'Vegetation'], VFX: ['Эффекты', 'Effects'], Villages: ['Поселения', 'Villages'],
+  Local: ['Папка', 'Folder'],
 }
 const classificationStorage = storageNamespace + '.classification.v1'
 export const newCategory = '__new_category__'
@@ -38,24 +39,25 @@ export function createClassification(storage) {
   }
 
   function knownCategories() {
-    return Object.entries({ ...categories, ...classification.names }).filter(([id]) => id !== 'Local')
-      .sort((a, b) => a[1].localeCompare(b[1], 'ru'))
+    return [...new Set([...Object.keys(categories), ...Object.keys(classification.names)])].filter(id => id !== 'Local')
+      .sort((a, b) => categoryLabel(a).localeCompare(categoryLabel(b), viewerLocale()))
   }
 
   function fillCategories(select, empty, editable) {
     const value = select.value
-    select.replaceChildren(new Option(empty, ''), ...knownCategories().map(([id, title]) => new Option(title, id)),
-      new Option('Без категории', noCategory))
-    if (editable) select.append(new Option('Новая категория…', newCategory))
+    select.replaceChildren(viewerOption(empty, ''), ...knownCategories().map(id => viewerOption(() => categoryLabel(id), id)),
+      viewerOption(() => tr('Без категории', 'Uncategorized'), noCategory))
+    if (editable) select.append(viewerOption(() => tr('Новая категория…', 'New category…'), newCategory))
     if (Array.from(select.options).some(item => item.value === value)) select.value = value
   }
 
   function categoryValue(select, input) {
     if (select.value !== newCategory) return select.value
     const title = input.value.trim().replace(/\s+/g, ' ')
-    if (!title) throw new Error('Введите название категории.')
-    const existing = knownCategories().find(([, name]) => normalize(name) === normalize(title))
-    if (existing) return existing[0]
+    if (!title) throw viewerError(() => tr('Введите название категории.', 'Enter a category name.'))
+    const normalized = normalize(title)
+    const existing = knownCategories().find(id => categoryNames(id).some(name => normalize(name) === normalized))
+    if (existing) return existing
     const id = 'custom-' + crypto.randomUUID()
     classification.names[id] = title
     return id
@@ -66,11 +68,17 @@ export function createClassification(storage) {
     revision++
   }
 
-  const categoryLabel = key => key === noCategory ? 'Без категории' : classification.names[key] ?? categories[key] ?? key
+  const categoryNames = key => key === noCategory ? ['Без категории', 'Uncategorized'] :
+    Object.hasOwn(classification.names, key) ? [classification.names[key]] :
+      Object.hasOwn(categories, key) ? categories[key] : [key ?? '']
+  const categoryLabel = key => {
+    const labels = categoryNames(key)
+    return labels.length === 1 ? labels[0] : tr(...labels)
+  }
 
   return {
     get revision() { return revision },
-    folderCategory, modelCategory, categoryLabel, modelsInCategory, fillCategories, categoryValue, persistCategories,
+    folderCategory, modelCategory, categoryLabel, categoryNames, modelsInCategory, fillCategories, categoryValue, persistCategories,
     modelOverride: key => classification.models[key],
     setFolderCategory: (key, value) => { classification.roots[key] = value },
     setModelCategory: (key, value) => {

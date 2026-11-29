@@ -19,10 +19,13 @@ export function inside(base, target) {
 export async function folderPath(path) {
   const value = typeof path === 'string' ? path.trim().replace(/^"(.*)"$/, '$1') : ''
   const localDrive = value => process.platform !== 'win32' || /^[a-z]:[\\/]/i.test(value)
-  if (!isAbsolute(value) || !localDrive(value)) throw new Error('Укажите полный путь к папке на этом компьютере.')
+  if (!isAbsolute(value) || !localDrive(value)) throw Object.assign(
+    new Error('Укажите полный путь к папке на этом компьютере.'), { code: 'folder-path-required' })
   const root = await realpath(value)
-  if (!localDrive(root)) throw new Error('Выберите папку на локальном диске.')
-  if (!(await stat(root)).isDirectory()) throw new Error('Этот путь ведёт к файлу. Выберите папку.')
+  if (!localDrive(root)) throw Object.assign(
+    new Error('Выберите папку на локальном диске.'), { code: 'folder-path-not-local' })
+  if (!(await stat(root)).isDirectory()) throw Object.assign(
+    new Error('Этот путь ведёт к файлу. Выберите папку.'), { code: 'folder-path-is-file' })
   return root
 }
 

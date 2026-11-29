@@ -1,3 +1,4 @@
+import { tr, viewerError, errorText, showViewerText } from '../viewer/language.js'
 import { dropSelection, readFileDrop } from './selection.js'
 
 export function mountDesktopDrop(bridge, handlers) {
@@ -21,7 +22,7 @@ export function mountDesktopDrop(bridge, handlers) {
     clearTimeout(timer)
     if (!feedback) return
     feedback.hidden = true
-    feedback.textContent = ''
+    showViewerText(feedback, '')
     feedback = null
   }
 
@@ -46,10 +47,10 @@ export function mountDesktopDrop(bridge, handlers) {
     try {
       const selection = readFileDrop(event.dataTransfer, bridge.selectedFilePath)
       const { target, paths } = dropSelection(zone.dataset.dropTarget, selection)
-      if (!handlers[target](paths)) throw new Error('Дождитесь завершения текущей операции в этом разделе.')
+      if (!handlers[target](paths)) throw viewerError(() => tr('Дождитесь завершения текущей операции в этом разделе.', 'Wait for the current operation in this section to finish.'))
     } catch (error) {
       feedback = zone.closest('dialog')?.querySelector('[data-drop-feedback]') ?? rootFeedback
-      feedback.textContent = error.message
+      showViewerText(feedback, () => errorText(error))
       feedback.hidden = false
       timer = setTimeout(clearFeedback, 7000)
     }

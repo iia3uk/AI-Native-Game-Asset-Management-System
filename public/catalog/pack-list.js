@@ -1,7 +1,8 @@
-import { counts, label, normalize } from './format.js'
+import { tr, viewerCount, viewerLabel, showViewerText } from '../viewer/language.js'
+import { label, normalize } from './format.js'
 
 export function renderPackList({ ui, state, localFolders, classification, categoryMatches, thumbnails, thumbnailInput }) {
-  const { categoryLabel, folderCategory } = classification
+  const { categoryLabel, categoryNames, folderCategory } = classification
   thumbnails.clearObserved()
   const query = normalize(ui.search.value)
   const selectedCategory = ui.category.value
@@ -28,7 +29,7 @@ export function renderPackList({ ui, state, localFolders, classification, catego
   }
   const visible = state.packs.filter(pack => (!state.candidates || candidateFiles.has(pack.id)) &&
     (!selectedCategory || modelsInCategory(pack) > 0) &&
-    (!query || normalize([pack.title, pack.author, categoryLabel(pack.category), ...pack.formats].join(' ')).includes(query)))
+    (!query || normalize([pack.title, pack.author, ...categoryNames(pack.category), ...pack.formats].join(' ')).includes(query)))
   const fragment = document.createDocumentFragment()
   let nextFocus
   for (const pack of visible) {
@@ -38,7 +39,7 @@ export function renderPackList({ ui, state, localFolders, classification, catego
     if (pack.folderKey) button.title = localFolders.get(pack.folderKey)?.root + ' / ' + pack.localPath
     button.setAttribute('aria-current', String(pack.id === state.active?.id))
     const icon = label('span', 'pack-icon')
-    icon.textContent = pack.models ? '3D' : 'IMG'
+    showViewerText(icon, pack.models ? '3D' : 'IMG')
     if (pack.models) {
       const candidateIds = state.candidates ? candidateFiles.get(pack.id) : null
       const key = [pack.id, selectedCategory, pack.folderKey ? roots : '', selectedCategory ? classification.revision : 0,
@@ -47,18 +48,18 @@ export function renderPackList({ ui, state, localFolders, classification, catego
       thumbnails.observe(icon, key, () => thumbnailInput(pack, selectedCategory, candidateIds), fallback)
     } else if (pack.previewImage) thumbnails.paint(icon, pack.previewImage)
     const text = label('span', 'pack-text')
-    text.append(label('span', 'pack-title', pack.title), label('span', 'pack-meta', state.folder
-      ? localFolders.get(pack.folderKey)?.name + ' · ' + counts(modelsInCategory(pack)) + ' 3D'
-      : categoryLabel(selectedCategory || pack.category) + ' · ' + counts(modelsInCategory(pack)) + ' 3D'))
+    text.append(label('span', 'pack-title', pack.title), viewerLabel('span', 'pack-meta', () => state.folder
+      ? localFolders.get(pack.folderKey)?.name + ' · ' + viewerCount(modelsInCategory(pack)) + ' 3D'
+      : categoryLabel(selectedCategory || pack.category) + ' · ' + viewerCount(modelsInCategory(pack)) + ' 3D'))
     button.append(icon, text)
-    if (candidateFiles.has(pack.id)) button.append(label('span', 'pack-count', counts(candidateFiles.get(pack.id).length)))
+    if (candidateFiles.has(pack.id)) button.append(viewerLabel('span', 'pack-count', () => viewerCount(candidateFiles.get(pack.id).length)))
     fragment.append(button)
   }
-  if (!visible.length) fragment.append(label('p', 'list-empty', state.candidates ? 'Подходящих отметок пока нет.' :
-    state.folder ? 'Подходящие файлы не найдены.' : 'Наборы не найдены.'))
+  if (!visible.length) fragment.append(viewerLabel('p', 'list-empty', () => state.candidates ? tr('Подходящих отметок пока нет.', 'No matching reviews yet.') :
+    state.folder ? tr('Подходящие файлы не найдены.', 'No matching files.') : tr('Наборы не найдены.', 'No packs found.')))
   ui['pack-list'].replaceChildren(fragment)
   ui['pack-list'].scrollTop = scroll
   nextFocus?.focus({ preventScroll: true })
-  ui['result-count'].textContent = counts(visible.length) + ' из ' + counts(state.packs.length)
+  showViewerText(ui['result-count'], () => viewerCount(visible.length) + tr(' из ', ' of ') + viewerCount(state.packs.length))
   return visible
 }

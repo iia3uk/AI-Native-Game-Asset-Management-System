@@ -1,3 +1,4 @@
+import { tr, viewerError } from '../../viewer/language.js'
 import * as THREE from 'three'
 
 const objectLoaders = {
@@ -24,13 +25,13 @@ export function parseOff(source) {
   const [vertices, faces] = (inlineCounts.length ? inlineCounts : (lines.shift() ?? '').split(/\s+/)).map(Number)
   if (!['OFF', 'COFF', 'NOFF'].includes(header) || !Number.isSafeInteger(vertices) || vertices < 1 ||
       !Number.isSafeInteger(faces) || faces < 0 || (vertices + faces) > lines.length) {
-    throw new Error('Некорректный заголовок OFF')
+    throw viewerError(() => tr('Некорректный заголовок OFF', 'Invalid OFF header'))
   }
   const positions = [], colors = [], normals = [], indices = []
   for (let index = 0; index < vertices; index++) {
     const values = lines[index].split(/\s+/).map(Number)
     const [x, y, z, a, b, c] = values
-    if (![x, y, z].every(Number.isFinite)) throw new Error('Некорректная вершина OFF')
+    if (![x, y, z].every(Number.isFinite)) throw viewerError(() => tr('Некорректная вершина OFF', 'Invalid OFF vertex'))
     positions.push(x, y, z)
     if (header === 'NOFF' && [a, b, c].every(Number.isFinite)) normals.push(a, b, c)
     if (header === 'COFF' && [a, b, c].every(Number.isFinite)) {
@@ -46,7 +47,7 @@ export function parseOff(source) {
     const polygon = values.slice(0, count)
     if (!Number.isSafeInteger(count) || count < 3 || polygon.length !== count ||
         !polygon.every(vertex => Number.isSafeInteger(vertex) && vertex >= 0 && vertex < vertices)) {
-      throw new Error('Некорректная грань OFF')
+      throw viewerError(() => tr('Некорректная грань OFF', 'Invalid OFF face'))
     }
     if (count === 3) { indices.push(...polygon); continue }
     normal.set(0, 0, 0)
@@ -144,5 +145,5 @@ export async function loadExtraModel(type, url, manager) {
     const loader = new ViewerRhinoLoader(manager)
     try { return { model: await loader.loadAsync(url) } } finally { loader.dispose() }
   }
-  throw new Error('Для этого формата нужно отдельное приложение')
+  throw viewerError(() => tr('Для этого формата нужно отдельное приложение', 'This format requires a separate application'))
 }

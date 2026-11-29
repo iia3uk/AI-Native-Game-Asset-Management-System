@@ -6,13 +6,14 @@ import { originalArchiveContext } from '../../core/packages/archive/source.mjs'
 import { publishOriginalArchive } from '../../core/packages/archive/publish.mjs'
 import { verifyOriginalArchive } from '../../core/packages/archive/verify.mjs'
 import { PackageStorage } from '../../core/packages/storage/registry.mjs'
+import { chooseDirectoryOptions } from '../window/dialog-language.mjs'
 import { ProcessingJobs } from '../../core/processing/processing-jobs.mjs'
 
 const validId = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i
 
 export function bindPackageArchive({ window, origin, paths }) {
   let busy = false
-  ipcMain.handle('asset-viewer:archive-source', async (event, id, action) => {
+  ipcMain.handle('asset-viewer:archive-source', async (event, id, action, language) => {
     if (event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame ||
         !event.senderFrame?.url.startsWith(origin + '/') || typeof id !== 'string' || !validId.test(id) ||
         !['save', 'verify'].includes(action)) return { status: 'unavailable' }
@@ -22,10 +23,7 @@ export function bindPackageArchive({ window, origin, paths }) {
       const { job, source, roots } = readJob(id)
       const context = await originalArchiveContext(paths.imports, job, source)
       const saving = action === 'save'
-      const picked = await dialog.showOpenDialog(window, {
-        title: saving ? 'Выберите папку для архива исходников' : 'Выберите папку Archive с файлом archive.json',
-        properties: ['openDirectory'],
-      })
+      const picked = await dialog.showOpenDialog(window, chooseDirectoryOptions(language, saving ? 'archiveSave' : 'archiveVerify'))
       if (picked.canceled || !picked.filePaths[0]) return { status: 'cancelled' }
       const signal = AbortSignal.timeout(10 * 60_000)
       const result = saving ? await publishOriginalArchive(context, picked.filePaths[0], roots, signal) :

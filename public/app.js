@@ -1,3 +1,4 @@
+import { tr, viewerCount, viewerQuantity, viewerLabel, viewerOption, showViewerText, showViewerTitle, viewerLocale, errorText, mountViewerLanguage } from './viewer/language.js'
 import { ModelStage } from './preview/stage.js'
 import { canPreviewAudio, createAudioPreview } from './preview/loaders/audio-preview.js'
 import { convertedImages, decodedImages, decodedImageUrl } from './preview/loaders/image-preview.js'
@@ -7,7 +8,7 @@ import { ModelThumbnails } from './preview/thumbnails.js'
 import { fileReviewKey, fileReviewPack, markKey, readLocal, storageKey } from './catalog/viewer-storage.js'
 import { createClassification, newCategory } from './catalog/classification.js'
 import { createFolderCatalog, localTextures } from './catalog/folders.js'
-import { counted, counts, label, normalize, sizeLabel } from './catalog/format.js'
+import { label, normalize, sizeLabel } from './catalog/format.js'
 import { renderPackList } from './catalog/pack-list.js'
 import { renderFileList } from './catalog/file-list.js'
 import { ensurePreview } from './preview/loaders/prepare.js'
@@ -60,7 +61,7 @@ const imageId = file => file.selectionId ?? file.id
 function imageLabel(file) {
   const folder = file.selectionId && localFolders.get(file.selectionId.split('.')[0])
   const path = folder ? folder.name + ' / ' + file.path : file.displayPath ?? file.path
-  return isDataMap(file) ? path + ' · карта данных' : path
+  return isDataMap(file) ? path + tr(' · карта данных', ' · data map') : path
 }
 
 function manualImages() {
@@ -74,7 +75,7 @@ function manualTextureScope() {
 const thumbnails = new ModelThumbnails(ui['pack-list'])
 const audioPreview = createAudioPreview({ container: ui['audio-preview'], audio: ui['stage-audio'], repeat: ui['audio-loop'] }, () => {
   state.previewFailed = true
-  status('Не удалось воспроизвести звук. Исходник доступен справа.')
+  status(() => tr('Не удалось воспроизвести звук. Исходник доступен справа.', 'Audio playback failed. The source file is available in the details panel.'))
 })
 const categoryMatches = (pack, file) => !ui.category.value || (file.kind === 'model' && modelCategory(pack, file) === ui.category.value)
 const eligibleFile = (pack, file) => categoryMatches(pack, file) &&
@@ -82,7 +83,7 @@ const eligibleFile = (pack, file) => categoryMatches(pack, file) &&
 
 function persistCategories() {
   classification.persistCategories()
-  fillCategories(ui.category, 'Все категории', false)
+  fillCategories(ui.category, () => tr('Все категории', 'All categories'), false)
 }
 
 function modelCategoryControls() {
@@ -90,9 +91,10 @@ function modelCategoryControls() {
   ui['model-category-tools'].hidden = !show
   ui['new-model-category'].hidden = true
   ui['new-model-category'].value = ''
-  ui['model-category-status'].textContent = ''
+  showViewerText(ui['model-category-status'], '')
   if (!show) return
-  fillCategories(ui['model-category'], 'По умолчанию · ' + categoryLabel(folderCategory(state.active)), true)
+  const category = folderCategory(state.active)
+  fillCategories(ui['model-category'], () => tr('По умолчанию · ', 'Default · ') + categoryLabel(category), true)
   ui['model-category'].value = classification.modelOverride(fileReviewKey(state.active, state.file.id)) ?? ''
 }
 
@@ -122,11 +124,11 @@ function updateTabs() {
   pressed(ui['demo-mode'], Boolean(state.folder?.demo))
   ui['all-packs'].setAttribute('aria-pressed', String(!state.candidates))
   ui['candidate-packs'].setAttribute('aria-pressed', String(state.candidates))
-  ui['candidate-count'].textContent = counts(chosen().length)
+  showViewerText(ui['candidate-count'], () => viewerCount(chosen().length))
   const relatedCount = state.related?.size ?? state.file?.relatedTextures?.length ?? 0
   const relatedButton = ui['model-textures']
   relatedButton.hidden = !relatedCount
-  relatedButton.textContent = 'Текстуры модели · ' + counts(relatedCount)
+  showViewerText(relatedButton, () => tr('Текстуры модели · ', 'Model textures · ') + viewerCount(relatedCount))
   pressed(relatedButton, Boolean(state.related))
   for (const button of ui['file-tabs'].querySelectorAll('button')) {
     if (button.dataset.kind === 'audio') button.hidden = !state.active?.files.some(canPreviewAudio)
@@ -148,7 +150,7 @@ function renderFiles(revealSelection = false) {
 
 function status(text) {
   ui['stage-empty'].hidden = !text
-  ui['stage-empty'].firstElementChild.textContent = text
+  showViewerText(ui['stage-empty'].firstElementChild, text)
 }
 
 function pressed(button, value) {
@@ -182,15 +184,17 @@ function renderDecision() {
 
 function showLicense(pack) {
   if (state.folder) {
-    ui.license.textContent = 'Локальные файлы'
+    showViewerText(ui.license, () => tr('Локальные файлы', 'Local files'))
     ui.license.title = ''
     ui['fab-link'].hidden = true
     return
   }
-  const values = [pack.license || 'Лицензия требует проверки']
-  if (pack.noAI === true) values.push('NoAI')
-  if (pack.noAI === null) values.push('NoAI не указан в каталоге')
-  ui.license.textContent = values.join(' · ')
+  showViewerText(ui.license, () => {
+    const values = [pack.license || tr('Лицензия требует проверки', 'License requires review')]
+    if (pack.noAI === true) values.push('NoAI')
+    if (pack.noAI === null) values.push(tr('NoAI не указан в каталоге', 'NoAI is unspecified in the catalog'))
+    return values.join(' · ')
+  })
   ui.license.title = pack.restrictions?.join('\n') || ''
   ui['fab-link'].hidden = !/^https:\/\/(?:www\.)?fab\.com\//i.test(pack.url)
   if (!ui['fab-link'].hidden) ui['fab-link'].href = pack.url
@@ -225,11 +229,13 @@ function renderManualImages() {
   const bound = stage.automaticTexture(index)
   const automatic = bound && allImages.find(file =>
     bound === file.url || bound === new URL(file.url, location.origin).href)
-  ui['manual-image'].replaceChildren(new Option('Автоматическая привязка', ''),
-    ...items.map(file => new Option(imageLabel(file), imageId(file))))
-  ui['manual-image'].title = automatic ? 'Автоматическая карта · ' + imageLabel(automatic) : 'Карта цвета материала'
+  ui['manual-image'].replaceChildren(viewerOption(() => tr('Автоматическая привязка', 'Automatic binding'), ''),
+    ...items.map(file => viewerOption(() => imageLabel(file), imageId(file))))
+  showViewerTitle(ui['manual-image'], () => automatic
+    ? tr('Автоматическая карта · ', 'Automatic map · ') + imageLabel(automatic)
+    : tr('Карта цвета материала', 'Material color map'))
   ui['manual-image'].value = current
-  ui['manual-status'].textContent = images.length > 120 ? 'Уточните имя или путь, чтобы увидеть остальные карты.' : ''
+  showViewerText(ui['manual-status'], () => images.length > 120 ? tr('Уточните имя или путь, чтобы увидеть остальные карты.', 'Narrow your search by name or path to see the remaining maps.') : '')
 }
 
 async function restoreManualTextures(file) {
@@ -249,23 +255,38 @@ async function restoreManualTextures(file) {
 function renderColorSource() {
   const colors = stage?.parts?.colorSummary()
   if (!colors) return
-  const sources = [
-    colors.maps && `с текстурой ${counts(colors.maps)}`,
-    colors.vertices && `цвет вершин ${counts(colors.vertices)}`,
-    colors.flat && `без цветовой карты ${counts(colors.flat)}`,
-  ].filter(Boolean)
-  ui['color-source'].hidden = !sources.length
-  ui['color-source'].textContent = 'Материалы · ' + sources.join(' · ')
+  showViewerText(ui['color-source'], () => {
+    const sources = [
+      colors.maps && tr(`с текстурой ${viewerCount(colors.maps)}`, `textured ${viewerCount(colors.maps)}`),
+      colors.vertices && tr(`цвет вершин ${viewerCount(colors.vertices)}`, `vertex colors ${viewerCount(colors.vertices)}`),
+      colors.flat && tr(`без цветовой карты ${viewerCount(colors.flat)}`, `without a color map ${viewerCount(colors.flat)}`),
+    ].filter(Boolean)
+    const missing = colors.missing.length ? tr(' · Исходные карты недоступны: ', ' · Source maps unavailable: ') +
+      colors.missing.join(', ') : ''
+    return tr('Материалы · ', 'Materials · ') + sources.join(' · ') + missing
+  })
+  ui['color-source'].hidden = !(colors.maps || colors.vertices || colors.flat)
   ui['color-source'].title = colors.missing.join('\n')
-  if (colors.missing.length) ui['color-source'].textContent += ' · Исходные карты недоступны: ' + colors.missing.join(', ')
 }
 
 function renderTextureVariants() {
   const variant = stage?.variant
   ui['texture-tools'].hidden = !variant
   if (!variant) return
-  ui['texture-variant'].replaceChildren(...variant.files.map((file, index) => new Option(file.name, String(index))))
+  ui['texture-variant'].replaceChildren(...variant.files.map((file, index) => viewerOption(
+    () => file.originalFbx ? tr('Исходная (FBX)', 'Original (FBX)') : file.name, String(index))))
   ui['texture-variant'].value = String(variant.index)
+}
+
+function modelStats(result, file) {
+  const stats = result.skeletonOnly ? [tr('Скелет', 'Skeleton'), viewerQuantity(result.boneCount, 'кость', 'кости', 'костей', 'bone', 'bones')] : []
+  if (isCollisionFile(file)) stats.push(tr('Коллизионная геометрия', 'Collision geometry'))
+  if (result.meshes) stats.push(viewerQuantity(result.meshes, 'меш', 'меша', 'мешей', 'mesh', 'meshes'),
+    viewerQuantity(result.triangles, 'треугольник', 'треугольника', 'треугольников', 'triangle', 'triangles'))
+  if (result.points) stats.push(viewerQuantity(result.points, 'точка', 'точки', 'точек', 'point', 'points'))
+  if (result.lines) stats.push(viewerQuantity(result.lines, 'объект с линиями', 'объекта с линиями', 'объектов с линиями', 'line object', 'line objects'))
+  if (result.clips.length) stats.push(viewerQuantity(result.clips.length, 'анимация', 'анимации', 'анимаций', 'animation', 'animations'))
+  return stats.join(' · ')
 }
 
 async function selectFile(file) {
@@ -289,14 +310,14 @@ async function selectFile(file) {
   ui['manual-texture'].open = false
   ui['manual-apply'].disabled = false
   ui['animation-tools'].hidden = true
-  ui['model-stats'].textContent = ''
-  ui.notice.textContent = ''
-  ui['selected-name'].textContent = file?.name ?? 'Выберите файл'
+  showViewerText(ui['model-stats'], '')
+  showViewerText(ui.notice, '')
+  showViewerText(ui['selected-name'], () => file?.name ?? tr('Выберите файл', 'Select a file'))
   ui['selected-name'].title = file?.displayPath ?? ''
   if (isCollisionFile(file)) {
     const visual = visualModelFor(file, state.active.files)
     if (visual) {
-      const open = label('button', 'control collision-link', 'Открыть модель')
+      const open = viewerLabel('button', 'control collision-link', () => tr('Открыть модель', 'Open model'))
       open.type = 'button'
       open.title = visual.name
       open.addEventListener('click', () => {
@@ -309,11 +330,13 @@ async function selectFile(file) {
   modelCategoryControls()
   ui.note.value = currentMark()?.note ?? ''
   ui['stage-label'].hidden = !file
-  ui['stage-label'].textContent = file ? file.ext.toUpperCase() + ' · ' + sizeLabel(file.size) : ''
-  if (file?.previewDimensions) {
+  showViewerText(ui['stage-label'], () => {
+    if (!file) return ''
+    const base = file.ext.toUpperCase() + ' · ' + sizeLabel(file.size, viewerLocale())
+    if (!file.previewDimensions) return base
     const { width, height } = file.previewDimensions
-    ui['stage-label'].textContent += ' · Предпросмотр ' + width + ' × ' + height
-  }
+    return base + tr(' · Предпросмотр ', ' · Preview ') + width + ' × ' + height
+  })
   ui['source-link'].hidden = !file
   if (file) {
     ui['source-link'].href = file.url
@@ -322,18 +345,18 @@ async function selectFile(file) {
   enableZoom(false)
   ui.rotate.disabled = ui.wireframe.disabled = true
   for (const button of [ui.rotate, ui.wireframe, ui.play]) pressed(button, false)
-  ui.play.textContent = 'Пуск'
+  showViewerText(ui.play, () => tr('Пуск', 'Play'))
   renderFiles(true)
   renderDecision()
-  if (!file) return status(state.folder ? 'В папке нет подходящих файлов.' : 'В этом наборе нет выбранного файла.')
+  if (!file) return status(() => state.folder ? tr('В папке нет подходящих файлов.', 'No matching files in this folder.') : tr('В этом наборе нет выбранного файла.', 'No file is selected in this pack.'))
   if (audioPreview.show(file)) return status('')
   if (file.kind === 'image' && file.previewIssue === 'unity-texture-preview-unavailable') {
-    return status('Уменьшенная копия недоступна. Полное изображение доступно справа.')
+    return status(() => tr('Уменьшенная копия недоступна. Полное изображение доступно справа.', 'Thumbnail unavailable. The full image is available in the details panel.'))
   }
   if (file.kind === 'image' && (file.preview || decodedImages.has(file.ext))) {
     let preview = file.preview
     if (!preview) {
-      status('Загружаю текстуру…')
+      status(() => tr('Загружаю текстуру…', 'Loading texture…'))
       try {
         const url = await decodedImageUrl(file)
         if (load !== state.load) { URL.revokeObjectURL(url); return }
@@ -341,8 +364,11 @@ async function selectFile(file) {
       } catch (error) {
         if (load === state.load) {
           state.previewFailed = true
-          const detail = /^[А-ЯЁ]/u.test(error?.message) ? error.message + '.' : 'Не удалось открыть изображение.'
-          status(detail + ' Исходник доступен справа.')
+          status(() => {
+            const detail = error?.viewerMessage?.() ?? tr('Не удалось открыть изображение.', 'Could not open the image.')
+            const separator = detail.endsWith('.') ? '' : '.'
+            return detail + separator + tr(' Исходник доступен справа.', ' The source file is available in the details panel.')
+          })
         }
         return
       }
@@ -355,24 +381,24 @@ async function selectFile(file) {
     image.onerror = () => {
       if (load !== state.load) return
       state.previewFailed = true
-      status('Изображение не открылось. Исходник доступен справа.')
+      status(() => tr('Изображение не открылось. Исходник доступен справа.', 'Could not open the image. The source file is available in the details panel.'))
     }
     image.src = preview
     return
   }
   if (file.kind !== 'model' || (!file.preview && !file.convertible)) {
-    return status(file.previewIssue ? 'Не удалось создать GLB-превью. Исходник доступен справа.' :
-      'Для этого файла нет браузерного предпросмотра. Исходник доступен справа.')
+    return status(() => file.previewIssue ? tr('Не удалось создать GLB-превью. Исходник доступен справа.', 'Could not create a GLB preview. The source file is available in the details panel.') :
+      tr('Для этого файла нет браузерного предпросмотра. Исходник доступен справа.', 'A browser preview is unavailable for this file. The source file is available in the details panel.'))
   }
   try {
     let preview = file
     if (file.convertible && !file.preview) {
-      status('Blender готовит предпросмотр…')
+      status(() => tr('Blender готовит предпросмотр…', 'Blender is preparing a preview…'))
       try { preview = await ensurePreview(file, state.folder) }
       catch (error) {
         if (load === state.load) {
           state.previewFailed = true
-          status(error.message)
+          status(() => errorText(error))
         }
         return
       }
@@ -382,10 +408,10 @@ async function selectFile(file) {
     stage ??= new ModelStage(ui['stage-canvas'])
     stage.setInPlace(ui['animation-in-place'].checked)
     stage.resize()
-    status('Загружаю модель…')
+    status(() => tr('Загружаю модель…', 'Loading model…'))
     const result = await stage.load(preview, modelResources(state.folder, state.active.files), state.active.unityMaterials)
     if (load !== state.load || !result) return
-    if (result.empty) return status('В файле нет видимой геометрии. Исходник доступен справа.')
+    if (result.empty) return status(() => tr('В файле нет видимой геометрии. Исходник доступен справа.', 'No visible geometry. The source file is available in the details panel.'))
     const manual = await restoreManualTextures(file)
     if (load !== state.load) return
     status('')
@@ -394,30 +420,23 @@ async function selectFile(file) {
     ui.wireframe.disabled = result.skeletonOnly
     ui['view-options'].hidden = result.skeletonOnly
     if (result.parts.length > 1) {
-      ui['preview-part'].replaceChildren(new Option('Вся модель', ''),
-        ...result.parts.map((name, index) => new Option(name, String(index))))
+      ui['preview-part'].replaceChildren(viewerOption(() => tr('Вся модель', 'Entire model'), ''),
+        ...result.parts.map((optionName, index) => viewerOption(optionName, String(index))))
       ui['part-tools'].hidden = false
     }
     renderColorSource()
-    const stats = result.skeletonOnly ? ['Скелет', counted(result.boneCount, 'кость', 'кости', 'костей')] : []
-    if (isCollisionFile(file)) stats.push('Коллизионная геометрия')
-    if (result.meshes) stats.push(counted(result.meshes, 'меш', 'меша', 'мешей'),
-      counted(result.triangles, 'треугольник', 'треугольника', 'треугольников'))
-    if (result.points) stats.push(counted(result.points, 'точка', 'точки', 'точек'))
-    if (result.lines) stats.push(counted(result.lines, 'объект с линиями', 'объекта с линиями', 'объектов с линиями'))
-    if (result.clips.length) stats.push(counted(result.clips.length, 'анимация', 'анимации', 'анимаций'))
-    ui['model-stats'].textContent = stats.join(' · ')
+    showViewerText(ui['model-stats'], () => modelStats(result, file))
     renderTextureVariants()
     if (manual) {
       ui['manual-material'].replaceChildren(...stage.manualMaterials.map((material, index) =>
-        new Option((index + 1) + '. ' + (material.name || 'Материал'), String(index))))
+        viewerOption(() => (index + 1) + '. ' + (material.name || tr('Материал', 'Material')), String(index))))
       ui['manual-search'].value = ''
       renderManualImages()
       ui['manual-texture'].hidden = false
     }
     if (result.clips.length) {
       ui.animation.replaceChildren(...result.clips.map((clip, index) => {
-        const item = label('option', '', clip.name || 'Анимация ' + (index + 1))
+        const item = viewerLabel('option', '', () => clip.name || tr('Анимация ', 'Animation ') + (index + 1))
         item.value = String(index)
         return item
       }))
@@ -427,7 +446,7 @@ async function selectFile(file) {
     if (load !== state.load) return
     state.previewFailed = true
     console.error(error)
-    status('3D-предпросмотр недоступен. Исходник можно открыть из локальной папки.')
+    status(() => tr('3D-предпросмотр недоступен. Исходник можно открыть из локальной папки.', '3D preview unavailable. Open the source file from its local folder.'))
   }
 }
 
@@ -443,7 +462,7 @@ async function selectPack(id, fileId) {
     const pack = { ...raw, ...summary, files: raw.files }
     if (folder) {
       state.folder = folder
-      ui['folder-root'].textContent = folder.root
+      showViewerText(ui['folder-root'], folder.root)
       ui['folder-root'].title = folder.root
     }
     state.active = pack
@@ -451,9 +470,9 @@ async function selectPack(id, fileId) {
     state.limit = filePageSize
     ui['file-list'].scrollTop = 0
     ui['file-search'].value = ''
-    ui['pack-category'].textContent = categoryLabel(pack.category)
-    ui['pack-title'].textContent = pack.title
-    ui['pack-author'].textContent = [pack.author, pack.models ? '3D-файлы: ' + counts(pack.models) : null].filter(Boolean).join(' · ')
+    showViewerText(ui['pack-category'], () => categoryLabel(pack.category))
+    showViewerText(ui['pack-title'], pack.title)
+    showViewerText(ui['pack-author'], () => [pack.author, pack.models ? tr('3D-файлы: ', '3D files: ') + viewerCount(pack.models) : null].filter(Boolean).join(' · '))
     showLicense(pack)
     renderPacks()
     const eligible = pack.files.filter(item => eligibleFile(pack, item))
@@ -468,8 +487,8 @@ async function selectPack(id, fileId) {
     await selectFile(file ?? null)
   } catch (error) {
     if (request === state.packLoad) {
-      if (state.file) ui.notice.textContent = error.message
-      else status(error.message)
+      if (state.file) showViewerText(ui.notice, () => errorText(error))
+      else status(() => errorText(error))
     }
   }
 }
@@ -497,14 +516,14 @@ async function saveReview(statusValue) {
       if (state.folder) return
       state.marks = fab.marks
     }
-    if (state.file && key === fileReviewKey(state.active, state.file.id)) ui.notice.textContent = 'Сохранено локально'
+    if (state.file && key === fileReviewKey(state.active, state.file.id)) showViewerText(ui.notice, () => tr('Сохранено локально', 'Saved locally'))
     if (state.candidates) refreshCategoryResults()
     else {
       renderPacks()
       renderFiles()
     }
   } catch (error) {
-    ui.notice.textContent = error.message
+    showViewerText(ui.notice, () => errorText(error))
   } finally {
     pendingSave = false
     renderDecision()
@@ -523,13 +542,13 @@ async function activateCatalog(folder, selection = {}) {
   state.related = null
   void selectFile(null)
   ui.search.value = ''
-  ui.search.placeholder = folder ? 'Название папки или формат' : 'Название или автор'
-  ui['library-title'].textContent = folder?.demo ? 'Демобиблиотека' : folder?.indexed ? 'Папка из индекса' : folder ? 'Папки' : 'Наборы'
+  updateSearchHint()
+  showViewerText(ui['library-title'], () => folder?.demo ? tr('Демобиблиотека', 'Demo library') : folder?.indexed ? tr('Папка из индекса', 'Indexed folder') : folder ? tr('Папки', 'Folders') : tr('Наборы', 'Asset packs'))
   ui['folder-tools'].hidden = !folder || folder.demo || folder.indexed
-  ui['folder-root'].textContent = folder?.root ?? ''
+  showViewerText(ui['folder-root'], folder?.root ?? '')
   ui['folder-root'].title = folder?.root ?? ''
   ui['category-wrap'].hidden = false
-  fillCategories(ui.category, 'Все категории', false)
+  fillCategories(ui.category, () => tr('Все категории', 'All categories'), false)
   ui.category.value = ''
   const total = state.packs.reduce((sum, pack) => sum + pack.models, 0)
   topbar.show({ models: total, packs: state.packs.length, roots: folder ? activeFolders().length : null })
@@ -539,12 +558,12 @@ async function activateCatalog(folder, selection = {}) {
     (folder ? state.packs.find(pack => pack.folderKey === folder.key) : undefined) ?? state.packs[0]
   if (first?.id) await selectPack(first.id, selection.file)
   else {
-    ui['pack-category'].textContent = folder ? 'Локальная папка' : 'Обзор'
-    ui['pack-title'].textContent = folder ? 'Папка ассетов' : 'Библиотека ассетов'
-    ui['pack-author'].textContent = ''
-    ui.license.textContent = ''
+    showViewerText(ui['pack-category'], () => folder ? tr('Локальная папка', 'Local folder') : tr('Обзор', 'Overview'))
+    showViewerText(ui['pack-title'], () => folder ? tr('Папка ассетов', 'Asset folder') : tr('Библиотека ассетов', 'Asset library'))
+    showViewerText(ui['pack-author'], '')
+    showViewerText(ui.license, '')
     ui['fab-link'].hidden = true
-    status(folder ? 'В папке нет подходящих файлов. Можно выбрать другую папку.' : 'Откройте локальную папку с ассетами.')
+    status(() => folder ? tr('В папке нет подходящих файлов. Можно выбрать другую папку.', 'No matching files. Choose another folder.') : tr('Откройте локальную папку с ассетами.', 'Open a local asset folder.'))
   }
 }
 
@@ -559,7 +578,7 @@ async function openPath(path, rescan = false) {
   const previousFolder = state.folder?.id
   const selected = rescan ? { pack: state.active?.id, file: state.file?.id } : {}
   const message = rescan ? ui.notice : ui['folder-status']
-  message.textContent = 'Сканирую папку…'
+  showViewerText(message, () => tr('Сканирую папку…', 'Scanning folder…'))
   try {
     const category = rescan ? '' : categoryValue(ui['folder-category'], ui['new-folder-category'])
     const info = await json('/api/folder', post({ path }))
@@ -571,7 +590,7 @@ async function openPath(path, rescan = false) {
     if (ui['folder-dialog'].open) ui['folder-dialog'].close()
     await activateCatalog(folder, selected)
   } catch (error) {
-    message.textContent = error.message
+    showViewerText(message, () => errorText(error))
   } finally {
     busyFolder(false)
   }
@@ -583,11 +602,11 @@ ui['fab-mode'].addEventListener('click', () => {
 function showFolderDialog() {
   ui['folder-path'].value = state.folder && !state.folder.demo ? state.folder.root : ''
   ui['folder-browser'].hidden = true
-  fillCategories(ui['folder-category'], 'Выбрать позже', true)
+  fillCategories(ui['folder-category'], () => tr('Выбрать позже', 'Choose later'), true)
   ui['folder-category'].value = ''
   ui['new-folder-category'].value = ''
   ui['new-folder-category'].hidden = true
-  ui['folder-status'].textContent = ''
+  showViewerText(ui['folder-status'], '')
   ui['folder-dialog'].showModal()
 }
 ui['open-folder'].addEventListener('click', async () => {
@@ -603,7 +622,7 @@ ui['demo-mode'].addEventListener('click', async () => {
     const info = await json('/api/demo', post({}))
     await activateCatalog(registerFolder(info))
   } catch (error) {
-    ui.notice.textContent = error.message
+    showViewerText(ui.notice, () => errorText(error))
   } finally {
     ui['demo-mode'].disabled = false
   }
@@ -624,7 +643,7 @@ mountDesktopDrop(window.assetViewerDesktop, {
     if (!ui['folder-dialog'].open) showFolderDialog()
     ui['folder-path'].value = path
     ui['folder-browser'].hidden = true
-    ui['folder-status'].textContent = ''
+    showViewerText(ui['folder-status'], '')
     ui['folder-path'].focus()
     return true
   },
@@ -658,24 +677,26 @@ ui['folder-dialog'].addEventListener('cancel', event => { if (openingFolder) eve
 async function browsePath(path) {
   if (openingFolder) return
   busyFolder(true)
-  ui['folder-status'].textContent = 'Открываю список папок…'
+  showViewerText(ui['folder-status'], () => tr('Открываю список папок…', 'Opening folder list…'))
   try {
     const folder = await json('/api/folder/browse', post({ path }))
     ui['folder-path'].value = folder.path
-    const items = folder.parent ? [{ name: '↑ На уровень выше', path: folder.parent }, ...folder.directories] : folder.directories
+    const items = folder.parent ? [{ parent: true, path: folder.parent }, ...folder.directories] : folder.directories
     const buttons = document.createDocumentFragment()
     for (const item of items) {
-      const button = label('button', 'control', item.name)
+      const button = item.parent
+        ? viewerLabel('button', 'control', () => tr('↑ На уровень выше', '↑ Parent folder'))
+        : label('button', 'control', item.name)
       button.type = 'button'
       button.dataset.path = item.path
       buttons.append(button)
     }
-    if (!items.length) buttons.append(label('p', 'notice', 'Вложенных папок нет.'))
+    if (!items.length) buttons.append(viewerLabel('p', 'notice', () => tr('Вложенных папок нет.', 'No subfolders.')))
     ui['folder-browser'].replaceChildren(buttons)
     ui['folder-browser'].hidden = false
-    ui['folder-status'].textContent = ''
+    showViewerText(ui['folder-status'], '')
   } catch (error) {
-    ui['folder-status'].textContent = error.message
+    showViewerText(ui['folder-status'], () => errorText(error))
   } finally {
     busyFolder(false)
   }
@@ -687,7 +708,7 @@ ui['folder-pick'].addEventListener('click', async () => {
     const path = await window.assetViewerDesktop.chooseFolder()
     if (path) ui['folder-path'].value = path
   } catch (error) {
-    ui['folder-status'].textContent = error.message
+    showViewerText(ui['folder-status'], () => errorText(error))
   }
 })
 ui['folder-path'].addEventListener('input', () => { ui['folder-browser'].hidden = true })
@@ -712,10 +733,10 @@ ui['save-model-category'].addEventListener('click', () => {
     classification.setModelCategory(key, selected)
     persistCategories()
     modelCategoryControls()
-    ui['model-category-status'].textContent = 'Категория сохранена.'
+    showViewerText(ui['model-category-status'], () => tr('Категория сохранена.', 'Category saved.'))
     refreshCategoryResults()
   } catch (error) {
-    ui['model-category-status'].textContent = error.message
+    showViewerText(ui['model-category-status'], () => errorText(error))
   }
 })
 ui['manual-search'].addEventListener('input', renderManualImages)
@@ -739,9 +760,9 @@ ui['manual-apply'].addEventListener('click', async () => {
     renderManualImages()
     renderTextureVariants()
     renderColorSource()
-    ui['manual-status'].textContent = file ? 'Текстура применена.' : 'Восстановлена автоматическая привязка.'
+    showViewerText(ui['manual-status'], () => file ? tr('Текстура применена.', 'Texture applied.') : tr('Восстановлена автоматическая привязка.', 'Automatic binding restored.'))
   } catch (error) {
-    if (load === state.load) ui['manual-status'].textContent = error.message
+    if (load === state.load) showViewerText(ui['manual-status'], () => errorText(error))
   } finally {
     if (load === state.load) ui['manual-apply'].disabled = false
   }
@@ -763,13 +784,13 @@ function refreshCategoryResults() {
   else {
     state.active = null
     void selectFile(null)
-    ui['pack-category'].textContent = ''
-    ui['pack-title'].textContent = state.candidates ? 'Кандидаты' : 'Библиотека ассетов'
-    ui['pack-author'].textContent = ''
-    ui.license.textContent = ''
+    showViewerText(ui['pack-category'], '')
+    showViewerText(ui['pack-title'], () => state.candidates ? tr('Кандидаты', 'Candidates') : tr('Библиотека ассетов', 'Asset library'))
+    showViewerText(ui['pack-author'], '')
+    showViewerText(ui.license, '')
     ui.license.title = ''
     ui['fab-link'].hidden = true
-    status(state.candidates ? 'В этой подборке пока нет кандидатов.' : 'В этой категории пока нет моделей.')
+    status(() => state.candidates ? tr('В этой подборке пока нет кандидатов.', 'No candidates in this view yet.') : tr('В этой категории пока нет моделей.', 'No models in this category yet.'))
   }
 }
 ui.category.addEventListener('change', refreshCategoryResults)
@@ -840,7 +861,7 @@ ui['texture-variant'].addEventListener('change', async () => {
   } catch {
     if (load === state.load) {
       renderTextureVariants()
-      ui.notice.textContent = 'Текстура не открылась'
+      showViewerText(ui.notice, () => tr('Текстура не открылась', 'Could not open the texture'))
     }
   }
 })
@@ -858,10 +879,10 @@ ui.play.addEventListener('click', () => {
   if (ui.play.getAttribute('aria-pressed') === 'true') {
     stage?.pause()
     pressed(ui.play, false)
-    ui.play.textContent = 'Пуск'
+    showViewerText(ui.play, () => tr('Пуск', 'Play'))
   } else if (stage?.play(Number(ui.animation.value))) {
     pressed(ui.play, true)
-    ui.play.textContent = 'Пауза'
+    showViewerText(ui.play, () => tr('Пауза', 'Pause'))
   }
 })
 ui.animation.addEventListener('change', () => {
@@ -869,6 +890,20 @@ ui.animation.addEventListener('change', () => {
 })
 ui['animation-in-place'].addEventListener('change', () => stage?.setInPlace(ui['animation-in-place'].checked))
 
+function updateSearchHint() {
+  ui.search.placeholder = state.folder ? tr('Название папки или формат', 'Folder name or format') : tr('Название или автор', 'Title or author')
+}
+
+status(() => tr('Открываю локальный каталог…', 'Opening the local catalog…'))
+mountViewerLanguage(locale => {
+  document.documentElement.lang = locale
+  updateSearchHint()
+  const playing = ui.play.getAttribute('aria-pressed') === 'true'
+  showViewerText(ui.play, () => playing ? tr('Пауза', 'Pause') : tr('Пуск', 'Play'))
+  stage?.translate()
+  audioPreview.translate()
+  window.assetViewerDesktop?.setLanguage?.(locale)
+})
 document.documentElement.dataset.viewerReady = 'true'
 
 try {
@@ -895,10 +930,10 @@ try {
   }
   await activateCatalog(folder, selection)
   if (folderId && !folder) {
-    ui['folder-status'].textContent = 'Папка закрыта. Выберите её снова.'
+    showViewerText(ui['folder-status'], () => tr('Папка закрыта. Выберите её снова.', 'The folder is closed. Choose it again.'))
     if (!ui['folder-dialog'].open) ui['folder-dialog'].showModal()
   }
 } catch (error) {
   topbar.show(null)
-  status(error.message)
+  status(() => errorText(error))
 }

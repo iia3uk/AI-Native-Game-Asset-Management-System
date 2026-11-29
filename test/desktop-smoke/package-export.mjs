@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fixtureTexture, ids } from '../fixtures/unitypackage.mjs'
-import { setImporterLanguage } from './importer-language.mjs'
+import { setLanguage } from './language.mjs'
 
 export async function verifyPackageExport(webContents, waitFor, screenshot) {
   const destination = await mkdtemp(join(tmpdir(), 'asset-viewer-export-smoke-'))
@@ -27,7 +27,7 @@ export async function verifyPackageExport(webContents, waitFor, screenshot) {
     await edit(panel + ".querySelector('input').focus()")
     await edit(panel + ".querySelector('details').open = true")
     const planPaths = await edit("Array.from(" + panel + ".querySelectorAll('li'), row => row.textContent)")
-    await setImporterLanguage(webContents, 'en')
+    await setLanguage(webContents, 'en')
     assert.equal(await edit(panel + ".querySelector('input') === document.activeElement"), true)
     assert.equal(await edit(panel + ".querySelector('input').value"), destination)
     assert.equal(await edit(panel + ".querySelector('details').open"), true)
@@ -48,7 +48,7 @@ export async function verifyPackageExport(webContents, waitFor, screenshot) {
     const manifest = JSON.parse(await readFile(join(selected, 'manifest.json'), 'utf8'))
     assert.equal(manifest.selection.asset, ids.material)
     assert.deepEqual(await readFile(join(selected, 'Source/Assets/Imported/albedo.png')), fixtureTexture)
-    await setImporterLanguage(webContents, 'ru')
+    await setLanguage(webContents, 'ru')
     assert.match(await webContents.executeJavaScript(status), /^Экспорт завершён/)
     await click('Выбрать весь пакет')
     await click('Составить план')

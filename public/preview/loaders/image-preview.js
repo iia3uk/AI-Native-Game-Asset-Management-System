@@ -1,3 +1,4 @@
+import { tr, viewerError } from '../../viewer/language.js'
 import * as THREE from 'three'
 import { TGALoader } from 'three/addons/loaders/TGALoader.js'
 import { TIFFLoader } from 'three/addons/loaders/TIFFLoader.js'
@@ -46,7 +47,7 @@ export async function decodedImageUrl(file) {
     }
     canvas.getContext('2d').putImageData(new ImageData(pixels, width, height), 0, 0)
     const image = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'))
-    if (!image) throw new Error('Не удалось подготовить изображение')
+    if (!image) throw viewerError(() => tr('Не удалось подготовить изображение', 'Could not prepare the image.'))
     return URL.createObjectURL(image)
   } finally {
     texture.dispose()

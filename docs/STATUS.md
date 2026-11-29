@@ -4,6 +4,7 @@ The current development version is `0.1.0`. Product and Beta development starts 
 
 ## Catalog
 
+- The 3D viewer, local folder catalog, asset controls and audio preview follow the shared Russian and English language setting. Switching languages keeps the selected asset, canvas, lighting, animation, audio loop and drafts. Windows folder selection, archive selection and source-cleanup confirmation use the selected language for application-provided labels. Windows controls standard system text.
 - Asset library uses the shared Russian and English language setting for its search, scan state, file inspector, quality editor, thumbnail cache, duplicates, visual analysis controls and batch collection actions. The language switch preserves the result page, selected files and in-progress edits. AI report language remains a separate choice.
 - Overview shows aggregate totals and recent connected libraries, jobs and workflow runs. It uses the durable processing queue and opens the exact selected job or run. The panel has Russian and English labels and a first-run path to connect a library or open the demo. The local snapshot measured 9.05 ms p95 on one 25,000-file synthetic library. [Benchmark details](BENCHMARKS.md#overview-snapshot).
 - The indexed catalog supports selecting up to 100 files across result pages, filters and libraries. Apply manual tags, category and review together or add the whole selection to a project collection. The transaction rejects the batch if an indexed source is missing or a resulting tag list exceeds its limit. Electron smoke covers cross-filter selection and collection updates. The unpacked Windows application saves and searches the new tags.
@@ -72,7 +73,7 @@ The current development version is `0.1.0`. Product and Beta development starts 
 
 ## Decoder stabilization
 
-- The package importer follows the Asset Library language. Inspection, folder processing, job and file reports, export plans and cleanup history switch in place. The inspector keeps selected files, open reports and reviewed destination paths. Preparing a Defold collection opens its generated project directly. Native confirmation dialogs and raw decoder diagnostics retain their own language.
+- The package importer follows the Asset Library language. Inspection, folder processing, job and file reports, export plans and cleanup history switch in place. The inspector keeps selected files, open reports and reviewed destination paths. Preparing a Defold collection opens its generated project directly. Raw decoder diagnostics retain their original text.
 - Unity decoder revision 23 restores stock Built-in Standard and Standard Specular detail maps. A Unity 6000.3.10f1 bundle verifies alpha-masked color and whiteout normals, an independent color layer on UV1, the normal-only transform, disabled detail slots and fallback for incompatible UVs. The report identifies the Linear project color-space assumption. Electron verified the indexed GLB and its diagnostics.
 
 - Unity decoder revision 22 bakes stock HDRP Lit packed detail maps. A Unity 6000.3.10f1 and HDRP 17.3 fixture verifies blue-channel coverage, color, tangent-space normal slopes, roughness, alpha remapping, secondary UVs for standalone detail and a fallback for incompatible UV sets. Native maps and binding reports remain independently exportable.

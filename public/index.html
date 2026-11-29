@@ -40,26 +40,26 @@
     <div id="library-stats" class="top-stats" aria-live="polite">Проверка каталога…</div>
   </header>
   <main class="workspace" data-drop-target="catalog">
-    <aside class="library" aria-label="Наборы">
+    <aside class="library" aria-label="Наборы" data-viewer-aria="libraryAria">
       <div class="library-tools">
         <h1 id="library-title">Наборы</h1>
         <div id="folder-tools" class="folder-tools" hidden>
           <p id="folder-root"></p>
-          <button id="add-folder" type="button" class="control" aria-haspopup="dialog">Добавить папку</button>
-          <button id="rescan-folder" type="button" class="control">Пересканировать</button>
-          <button id="remove-folder" type="button" class="control">Убрать из каталога</button>
+          <button id="add-folder" type="button" class="control" aria-haspopup="dialog" data-viewer-label="addFolder">Добавить папку</button>
+          <button id="rescan-folder" type="button" class="control" data-viewer-label="rescan">Пересканировать</button>
+          <button id="remove-folder" type="button" class="control" data-viewer-label="removeFolder">Убрать из каталога</button>
         </div>
-        <div class="source-filters" aria-label="Разделы каталога">
-          <button id="all-packs" class="control" aria-pressed="true">Каталог</button>
-          <button id="candidate-packs" class="control" aria-pressed="false">Кандидаты <span id="candidate-count">0</span></button>
+        <div class="source-filters" aria-label="Разделы каталога" data-viewer-aria="sections">
+          <button id="all-packs" class="control" aria-pressed="true" data-viewer-label="catalog">Каталог</button>
+          <button id="candidate-packs" class="control" aria-pressed="false"><span data-viewer-label="candidates">Кандидаты</span> <span id="candidate-count">0</span></button>
         </div>
-        <label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Название или автор" aria-label="Поиск в каталоге" autocomplete="off"></label>
-        <div class="select-wrap" id="category-wrap"><select id="category" aria-label="Категория"><option value="">Все категории</option></select></div>
+        <label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Название или автор" aria-label="Поиск в каталоге" data-viewer-aria="searchCatalog" autocomplete="off"></label>
+        <div class="select-wrap" id="category-wrap"><select id="category" aria-label="Категория" data-viewer-aria="category"><option value="">Все категории</option></select></div>
         <div id="result-count" class="result-count" aria-live="polite"></div>
       </div>
-      <div class="pack-list" id="pack-list" aria-label="Результаты поиска"></div>
+      <div class="pack-list" id="pack-list" aria-label="Результаты поиска" data-viewer-aria="searchResults"></div>
     </aside>
-    <section class="inspection" aria-label="Просмотр ассета">
+    <section class="inspection" aria-label="Просмотр ассета" data-viewer-aria="preview">
       <div class="inspection-head">
         <p id="pack-category" class="eyebrow">Обзор</p>
         <h2 id="pack-title">Библиотека ассетов</h2>
@@ -70,95 +70,95 @@
         <img id="stage-image" class="asset-image" alt="" hidden>
         <div id="audio-preview" class="asset-audio" hidden>
           <audio id="stage-audio" controls preload="metadata"></audio>
-          <label><input id="audio-loop" type="checkbox"> Повтор</label>
+          <label><input id="audio-loop" type="checkbox"> <span data-viewer-label="loop">Повтор</span></label>
         </div>
         <div id="stage-empty" class="stage-empty" aria-live="polite"><span>Открываю локальный каталог…</span></div>
         <div id="stage-label" class="stage-label" hidden></div>
         <div class="stage-axis" aria-hidden="true">Y<span>·</span> X<span>·</span> Z</div>
       </div>
       <div class="stage-tools">
-        <div class="zoom-tools" role="group" aria-label="Масштаб">
-          <button id="zoom-out" class="control zoom-control" aria-label="Отдалить" title="Отдалить" disabled>−</button>
-          <button id="zoom-in" class="control zoom-control" aria-label="Приблизить" title="Приблизить" disabled>+</button>
+        <div class="zoom-tools" role="group" aria-label="Масштаб" data-viewer-aria="zoom">
+          <button id="zoom-out" class="control zoom-control" aria-label="Отдалить" data-viewer-aria="zoomOut" title="Отдалить" data-viewer-title="zoomOut" disabled>−</button>
+          <button id="zoom-in" class="control zoom-control" aria-label="Приблизить" data-viewer-aria="zoomIn" title="Приблизить" data-viewer-title="zoomIn" disabled>+</button>
         </div>
-        <button id="fit" class="control" disabled>В кадр</button>
-        <button id="rotate" class="control" aria-pressed="false" disabled>Вращение</button>
-        <button id="wireframe" class="control" aria-pressed="false" disabled>Сетка</button>
+        <button id="fit" class="control" disabled data-viewer-label="fit">В кадр</button>
+        <button id="rotate" class="control" aria-pressed="false" disabled data-viewer-label="rotate">Вращение</button>
+        <button id="wireframe" class="control" aria-pressed="false" disabled data-viewer-label="wireframe">Сетка</button>
         <div class="select-wrap texture-tools" id="texture-tools" hidden>
-          <label for="texture-variant">Текстура</label>
+          <label for="texture-variant" data-viewer-label="texture">Текстура</label>
           <select id="texture-variant"></select>
         </div>
         <div class="animation-tools" id="animation-tools" hidden>
-          <div class="select-wrap"><select id="animation" aria-label="Анимация"></select></div>
+          <div class="select-wrap"><select id="animation" aria-label="Анимация" data-viewer-aria="animation"></select></div>
           <button id="play" class="control" aria-pressed="false">Пуск</button>
-          <label class="animation-mode"><input type="checkbox" id="animation-in-place" checked> На месте</label>
+          <label class="animation-mode"><input type="checkbox" id="animation-in-place" checked> <span data-viewer-label="inPlace">На месте</span></label>
         </div>
       </div>
       <div class="view-options" id="view-options" hidden>
-        <label for="lighting">Освещение</label>
+        <label for="lighting" data-viewer-label="lighting">Освещение</label>
         <select id="lighting">
-          <option value="studio">Студийное</option>
-          <option value="bright">Яркое</option>
-          <option value="unlit">Цвет без света</option>
+          <option value="studio" data-viewer-label="studio">Студийное</option>
+          <option value="bright" data-viewer-label="bright">Яркое</option>
+          <option value="unlit" data-viewer-label="unlit">Цвет без света</option>
         </select>
         <div class="part-tools" id="part-tools" hidden>
-          <label for="preview-part">Часть</label>
+          <label for="preview-part" data-viewer-label="part">Часть</label>
           <select id="preview-part"></select>
         </div>
       </div>
-      <div class="inspection-foot"><span id="model-stats"></span><span class="orbit-hint">Мышь — поворот · Колесо — масштаб</span></div>
+      <div class="inspection-foot"><span id="model-stats"></span><span class="orbit-hint" data-viewer-label="orbit">Мышь — поворот · Колесо — масштаб</span></div>
       <p id="color-source" class="color-source" aria-live="polite" hidden></p>
     </section>
-    <aside class="details" aria-label="Детали и отбор">
+    <aside class="details" aria-label="Детали и отбор" data-viewer-aria="details">
       <section class="review">
-        <div class="section-label">Отбор для игры</div>
+        <div class="section-label" data-viewer-label="review">Отбор для игры</div>
         <div id="selected-name" class="selected-name">Выберите файл</div>
         <div id="model-category-tools" class="model-category-tools" hidden>
-          <label for="model-category">Категория модели</label>
+          <label for="model-category" data-viewer-label="modelCategory">Категория модели</label>
           <div class="model-category-row">
             <div class="select-wrap"><select id="model-category"></select></div>
-            <button id="save-model-category" type="button" class="control">Сохранить</button>
+            <button id="save-model-category" type="button" class="control" data-viewer-label="save">Сохранить</button>
           </div>
-          <input id="new-model-category" aria-label="Название новой категории модели" type="text" maxlength="60" placeholder="Название категории" hidden>
+          <input id="new-model-category" aria-label="Название новой категории модели" data-viewer-aria="newModelCategory" type="text" maxlength="60" placeholder="Название категории" data-viewer-placeholder="categoryName" hidden>
           <p id="model-category-status" class="notice" aria-live="polite"></p>
         </div>
-        <div class="decision" id="decision" aria-label="Решение по файлу">
-          <button data-status="candidate" aria-pressed="false" disabled>Подходит</button>
-          <button data-status="later" aria-pressed="false" disabled>Позже</button>
-          <button data-status="excluded" aria-pressed="false" disabled>Исключить</button>
+        <div class="decision" id="decision" aria-label="Решение по файлу" data-viewer-aria="decision">
+          <button data-status="candidate" aria-pressed="false" disabled data-viewer-label="candidate">Подходит</button>
+          <button data-status="later" aria-pressed="false" disabled data-viewer-label="later">Позже</button>
+          <button data-status="excluded" aria-pressed="false" disabled data-viewer-label="excluded">Исключить</button>
         </div>
-        <label for="note" class="note-label">Заметка</label>
-        <textarea id="note" rows="2" maxlength="1200" placeholder="Например, подходит для стартовой деревни" disabled></textarea>
-        <button id="save-note" class="save-note" disabled>Сохранить заметку</button>
+        <label for="note" class="note-label" data-viewer-label="note">Заметка</label>
+        <textarea id="note" rows="2" maxlength="1200" placeholder="Например, подходит для стартовой деревни" data-viewer-placeholder="noteExample" disabled></textarea>
+        <button id="save-note" class="save-note" disabled data-viewer-label="saveNote">Сохранить заметку</button>
         <p id="notice" class="notice" aria-live="polite"></p>
       </section>
       <section class="files-section">
-        <div class="section-label">Файлы набора</div>
-        <div class="file-tabs" id="file-tabs" aria-label="Тип файлов">
-          <button data-kind="model" aria-pressed="true">Модели</button>
-          <button data-kind="image" aria-pressed="false">Текстуры</button>
-          <button data-kind="audio" aria-pressed="false" hidden>Аудио</button>
-          <button data-kind="all" aria-pressed="false">Все</button>
+        <div class="section-label" data-viewer-label="packFiles">Файлы набора</div>
+        <div class="file-tabs" id="file-tabs" aria-label="Тип файлов" data-viewer-aria="fileKind">
+          <button data-kind="model" aria-pressed="true" data-viewer-label="models">Модели</button>
+          <button data-kind="image" aria-pressed="false" data-viewer-label="textures">Текстуры</button>
+          <button data-kind="audio" aria-pressed="false" hidden data-viewer-label="audio">Аудио</button>
+          <button data-kind="all" aria-pressed="false" data-viewer-label="all">Все</button>
         </div>
         <button id="model-textures" class="model-textures" type="button" aria-pressed="false" hidden>Текстуры модели</button>
-        <label class="file-search"><input id="file-search" type="search" placeholder="Имя файла" aria-label="Поиск файла в наборе"></label>
+        <label class="file-search"><input id="file-search" type="search" placeholder="Имя файла" data-viewer-placeholder="searchFile" aria-label="Поиск файла в наборе" data-viewer-aria="searchPackFile"></label>
         <div id="file-list" class="file-list"></div>
       </section>
       <section class="licensing">
-        <div class="section-label">Источник и лицензия</div>
+        <div class="section-label" data-viewer-label="source">Источник и лицензия</div>
         <p id="license"></p>
-        <a id="fab-link" target="_blank" rel="noreferrer" hidden>Карточка на Fab</a>
-        <a id="source-link" download hidden>Локальный исходник</a>
+        <a id="fab-link" target="_blank" rel="noreferrer" hidden data-viewer-label="fab">Карточка на Fab</a>
+        <a id="source-link" download hidden data-viewer-label="localSource">Локальный исходник</a>
       </section>
       <details id="manual-texture" class="manual-texture" hidden>
-        <summary>Цветовая текстура</summary>
-        <label for="manual-material">Материал</label>
+        <summary data-viewer-label="colorTexture">Цветовая текстура</summary>
+        <label for="manual-material" data-viewer-label="material">Материал</label>
         <div class="select-wrap"><select id="manual-material"></select></div>
-        <label for="manual-search">Поиск текстуры</label>
-        <input id="manual-search" type="search" placeholder="Имя или путь" autocomplete="off">
-        <label for="manual-image">Карта цвета</label>
+        <label for="manual-search" data-viewer-label="searchTexture">Поиск текстуры</label>
+        <input id="manual-search" type="search" placeholder="Имя или путь" data-viewer-placeholder="filenameOrPath" autocomplete="off">
+        <label for="manual-image" data-viewer-label="colorMap">Карта цвета</label>
         <div class="select-wrap"><select id="manual-image"></select></div>
-        <button id="manual-apply" type="button" class="control">Применить</button>
+        <button id="manual-apply" type="button" class="control" data-viewer-label="apply">Применить</button>
         <p id="manual-status" class="notice" aria-live="polite"></p>
       </details>
     </aside>
@@ -166,22 +166,22 @@
   <p id="desktop-drop-feedback" class="desktop-drop-feedback" role="status" hidden></p>
   <dialog id="folder-dialog" class="folder-dialog" aria-labelledby="folder-heading" data-drop-target="local">
     <form id="folder-form">
-      <h2 id="folder-heading">Открыть папку ассетов</h2>
+      <h2 id="folder-heading" data-viewer-label="openFolder">Открыть папку ассетов</h2>
       <p class="desktop-drop-feedback" role="status" data-drop-feedback hidden></p>
-      <label for="folder-path">Путь к папке</label>
+      <label for="folder-path" data-viewer-label="folderPath">Путь к папке</label>
       <div class="folder-path-row">
         <input id="folder-path" type="text" spellcheck="false" autocomplete="off" required>
-        <button id="folder-pick" type="button" class="control">Обзор…</button>
+        <button id="folder-pick" type="button" class="control" data-viewer-label="browse">Обзор…</button>
       </div>
-      <p class="notice desktop-drop-hint" data-drop-hint hidden>Сюда можно перетащить папку из Проводника.</p>
-      <div id="folder-browser" class="folder-browser" aria-label="Вложенные папки" hidden></div>
-      <label for="folder-category">Категория моделей в папке</label>
+      <p class="notice desktop-drop-hint" data-drop-hint hidden data-viewer-label="drop">Сюда можно перетащить папку из Проводника.</p>
+      <div id="folder-browser" class="folder-browser" aria-label="Вложенные папки" data-viewer-aria="directories" hidden></div>
+      <label for="folder-category" data-viewer-label="folderCategory">Категория моделей в папке</label>
       <div class="select-wrap"><select id="folder-category"></select></div>
-      <input id="new-folder-category" aria-label="Название новой категории папки" type="text" maxlength="60" placeholder="Название категории" hidden>
+      <input id="new-folder-category" aria-label="Название новой категории папки" data-viewer-aria="newFolderCategory" type="text" maxlength="60" placeholder="Название категории" data-viewer-placeholder="categoryName" hidden>
       <p id="folder-status" class="notice" aria-live="polite"></p>
       <div class="dialog-actions">
-        <button id="folder-cancel" type="button" class="control">Закрыть</button>
-        <button id="folder-submit" type="submit" class="control primary-control">Открыть</button>
+        <button id="folder-cancel" type="button" class="control" data-viewer-label="close">Закрыть</button>
+        <button id="folder-submit" type="submit" class="control primary-control" data-viewer-label="open">Открыть</button>
       </div>
     </form>
   </dialog>

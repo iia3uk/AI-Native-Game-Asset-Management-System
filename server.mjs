@@ -224,18 +224,21 @@ async function handleFolder(request, response, path) {
   }
   if (request.method === 'POST' && ['/api/folder', '/api/folder/browse'].includes(path)) {
     const input = await body(request).catch(() => null)
-    if (!input || typeof input.path !== 'string') return json(response, 400, { error: 'Укажите путь к папке' })
+    if (!input || typeof input.path !== 'string') return json(response, 400, { error: 'Укажите путь к папке', code: 'folder-path-required' })
     try {
       const data = path.endsWith('/browse') ? await browseFolder(input.path) : (await openFolder(input.path)).info
       return json(response, 200, data)
     } catch (error) {
-      const message = ['ENOENT', 'EPERM', 'EACCES'].includes(error.code) ? 'Папка не найдена или недоступна.' : error.message
-      return json(response, 400, { error: message })
+      const inaccessible = ['ENOENT', 'EPERM', 'EACCES', 'ENOTDIR'].includes(error.code)
+      return json(response, 400, {
+        error: inaccessible ? 'Папка не найдена или недоступна.' : error.message,
+        code: inaccessible ? 'folder-path-unavailable' : error.code?.startsWith('folder-') ? error.code : undefined,
+      })
     }
   }
   const [, , , id, route, fileId] = path.split('/')
   const folder = availableFolder(id)
-  if (!folder) return json(response, 404, { error: 'Папка закрыта. Выберите её снова.' })
+  if (!folder) return json(response, 404, { error: 'Папка закрыта. Выберите её снова.', code: 'folder-closed' })
   if (request.method === 'GET' && !route) return json(response, 200, folder.info)
   if (request.method === 'GET' && route === 'group') {
     const pack = folder.packs.get(fileId)

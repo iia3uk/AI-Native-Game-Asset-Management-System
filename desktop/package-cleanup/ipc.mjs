@@ -12,6 +12,7 @@ import { readPackageResult } from '../../core/packages/manifest-page.mjs'
 import { PackageStorage } from '../../core/packages/storage/registry.mjs'
 import { sameStorageDirectory } from '../../core/packages/storage/shared.mjs'
 import { ProcessingJobs } from '../../core/processing/processing-jobs.mjs'
+import { desktopDialogLocale, desktopDialogText } from '../window/dialog-language.mjs'
 import { migrateCleanupPreferences } from './preferences.mjs'
 
 const validId = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i
@@ -22,19 +23,21 @@ function completedJobs(jobs, ids) {
     job?.status === 'completed' && job.result?.scanJobId && jobs.get(job.result.scanJobId)?.status === 'completed')
 }
 
-async function confirmRemoval(window, plan) {
+async function confirmRemoval(window, plan, language) {
+  const locale = desktopDialogLocale(language)
+  const text = desktopDialogText(locale)
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 })
   const items = plan.files.slice(0, 5).map(({ original }) => original.path)
-  if (plan.files.length > items.length) items.push('и ещё ' + (plan.files.length - items.length))
-  const size = new Intl.NumberFormat('ru', { maximumFractionDigits: 1 }).format(plan.bytes / (1024 ** 2))
+  if (plan.files.length > items.length) items.push(text.extraFiles(number.format(plan.files.length - items.length)))
+  const size = number.format(plan.bytes / (1024 ** 2))
   return dialog.showMessageBox(window, {
     type: 'warning',
-    title: 'Очистка исходников ' + engines[plan.engine],
-    message: 'Перенести обработанные исходники в корзину?',
+    title: text.cleanupTitle(engines[plan.engine]),
+    message: text.cleanupMessage,
     detail: [
-      items.join('\n'), plan.files.length + ' файл(ов) · ' + size + ' МиБ',
-      'Проверенная нативная копия останется в библиотеке. Доступность файлов в системной корзине зависит от Windows.',
+      items.join('\n'), text.cleanupSize(plan.files.length, size), text.cleanupDetail,
     ].join('\n\n'),
-    buttons: ['Оставить файлы', 'Перенести в корзину'], defaultId: 0, cancelId: 0, noLink: true,
+    buttons: [text.keep, text.recycle], defaultId: 0, cancelId: 0, noLink: true,
   })
 }
 
@@ -72,7 +75,7 @@ export function bindPackageCleanup({ window, origin, paths, preferencesDirectory
     recovered = true
   }
 
-  ipcMain.handle('asset-viewer:cleanup-source', async (event, requested) => {
+  ipcMain.handle('asset-viewer:cleanup-source', async (event, requested, language) => {
     const ids = Array.isArray(requested) ? requested : [requested]
     if (!trusted(event) || !ids.length || ids.length > 500 || ids.some(id => typeof id !== 'string' || !validId.test(id))) {
       return { status: 'unavailable' }
@@ -84,13 +87,13 @@ export function bindPackageCleanup({ window, origin, paths, preferencesDirectory
         db.exec('PRAGMA busy_timeout=4000')
         const records = completedJobs(new ProcessingJobs(db), [...new Set(ids)])
         return await performCleanup(db, records, AbortSignal.timeout(10 * 60_000), {
-          sharedRoots: new PackageStorage(db).paths(),
+          language, sharedRoots: new PackageStorage(db).paths(),
         })
       } finally { db.close() }
     })
   })
 
-  ipcMain.handle('asset-viewer:cleanup-folder-run', async (event, id, action) => {
+  ipcMain.handle('asset-viewer:cleanup-folder-run', async (event, id, action, language) => {
     if (!trusted(event) || typeof id !== 'string' || !validId.test(id) || !['offer', 'review', 'leave'].includes(action)) {
       return { status: 'unavailable' }
     }
@@ -120,7 +123,7 @@ export function bindPackageCleanup({ window, origin, paths, preferencesDirectory
           if (!run.destination || await verifyPublished(record)) verified.push(record)
         }
         const result = await performCleanup(db, verified, signal, {
-          sharedRoots: new PackageStorage(db).paths(), beforeTrash: run.destination ? verifyPublished : null,
+          language, sharedRoots: new PackageStorage(db).paths(), beforeTrash: run.destination ? verifyPublished : null,
         })
         if (skippedExports.size) result.skippedExports = skippedExports.size
         store.save({ ...run, cleanup: result }, 'done')
@@ -151,7 +154,7 @@ export function bindPackageCleanup({ window, origin, paths, preferencesDirectory
     }
   }
 
-  async function performCleanup(db, records, signal, { sharedRoots = [], beforeTrash } = {}) {
+  async function performCleanup(db, records, signal, { language, sharedRoots = [], beforeTrash } = {}) {
     recover(db)
     // Settings from previous releases have no authority over a removal.
     await realpath(preferencesDirectory).then(migrateCleanupPreferences).catch(error =>
@@ -177,7 +180,7 @@ export function bindPackageCleanup({ window, origin, paths, preferencesDirectory
       const moved = await runCleanupOperation(db, { engine, files }, {
         async confirm() {
           const answer = await confirmRemoval(window, { engine, files,
-            bytes: files.reduce((sum, file) => sum + file.original.info.size, 0) })
+            bytes: files.reduce((sum, file) => sum + file.original.info.size, 0) }, language)
           return answer.response === 1
         },
         recheck: beforeTrash && (async files => {

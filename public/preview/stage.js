@@ -1,3 +1,4 @@
+import { tr, viewerError } from '../viewer/language.js'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { TGALoader } from 'three/addons/loaders/TGALoader.js'
@@ -30,7 +31,7 @@ export class ModelStage {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
     this.renderer.toneMappingExposure = 1.18
     this.renderer.domElement.tabIndex = 0
-    this.renderer.domElement.setAttribute('aria-label', 'Интерактивная 3D-модель')
+    this.translate()
     element.append(this.renderer.domElement)
     this.scene = new THREE.Scene()
     this.camera = new THREE.PerspectiveCamera(38, 1, .01, 1500)
@@ -248,7 +249,11 @@ export class ModelStage {
       triangles += (mesh.geometry.index?.count ?? mesh.geometry.attributes.position.count) / 3
     }
     return { meshes, triangles: Math.round(triangles), points, lines, clips: this.clips, skeletonOnly, boneCount, empty: false,
-      parts: this.parts.choices.map(item => item.name) }
+      parts: this.parts.choices.map(item => item.optionName) }
+  }
+
+  translate() {
+    this.renderer.domElement.setAttribute('aria-label', tr('Интерактивная 3D-модель', 'Interactive 3D model'))
   }
 
   setLighting(mode) {
@@ -311,7 +316,7 @@ export class ModelStage {
       if (!texture) {
         if (previous) this.colorOverrides.set(material, previous)
         else this.colorOverrides.delete(material)
-        throw new Error('Текстура не открылась')
+        throw viewerError(() => tr('Текстура не открылась', 'Could not open the texture'))
       }
       texture.colorSpace = THREE.SRGBColorSpace
       texture.wrapS = texture.wrapT = THREE.RepeatWrapping

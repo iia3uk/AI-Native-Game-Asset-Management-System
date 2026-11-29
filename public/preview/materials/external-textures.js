@@ -93,7 +93,7 @@ export async function applyExternalTextures(model, file, files, unityMaterials, 
       const saved = file.previewTextureNames ?? []
       const matches = variants.filter(item => saved.includes(item.name.toLowerCase()))
       const resolved = authored >= 0 ? authored : matches.length === 1 ? variants.indexOf(matches[0]) : -1
-      const files = resolved >= 0 ? variants : [{ name: 'Исходная (FBX)' }, ...variants]
+      const files = resolved >= 0 ? variants : [{ originalFbx: true }, ...variants]
       const index = Math.max(0, resolved)
       const original = material.map
       replacedTextures.add(original)

@@ -1,3 +1,4 @@
+import { tr, viewerError } from '../../viewer/language.js'
 import * as THREE from 'three'
 
 const loaderByFormat = { dds: 'DDSLoader', ktx: 'KTXLoader', ktx2: 'KTX2Loader', pvr: 'PVRLoader' }
@@ -16,14 +17,14 @@ export async function compressedImageUrl(file) {
     texture = await loader.loadAsync(file.url)
     const { width, height } = texture.image ?? {}
     if (!width || !height || texture.isCubeTexture || texture.isDataArrayTexture || texture.isCompressedArrayTexture || texture.isData3DTexture) {
-      throw new Error('Предпросмотр доступен для двумерных текстур')
+      throw viewerError(() => tr('Предпросмотр доступен для двумерных текстур', 'Preview is available for two-dimensional textures.'))
     }
     const limit = renderer.capabilities.maxTextureSize
-    if (width > limit || height > limit) throw new Error('Текстура превышает максимальный размер, поддерживаемый браузером')
+    if (width > limit || height > limit) throw viewerError(() => tr('Текстура превышает максимальный размер, поддерживаемый браузером', 'The texture exceeds the maximum size supported by the browser.'))
     if (texture.isCompressedTexture) {
       const { WebGLUtils } = await import('/vendor/three/src/renderers/webgl/WebGLUtils.js')
       if (WebGLUtils(renderer.getContext(), renderer.extensions).convert(texture.format, texture.colorSpace) === null) {
-        throw new Error('Видеокарта или браузер не поддерживает кодек этой текстуры')
+        throw viewerError(() => tr('Видеокарта или браузер не поддерживает кодек этой текстуры', 'The graphics device or browser does not support this texture codec.'))
       }
     }
     texture.minFilter = THREE.LinearFilter
@@ -38,7 +39,7 @@ export async function compressedImageUrl(file) {
     scene.add(quad)
     renderer.render(scene, camera)
     const image = await new Promise(resolve => renderer.domElement.toBlob(resolve, 'image/png'))
-    if (!image) throw new Error('Не удалось подготовить изображение')
+    if (!image) throw viewerError(() => tr('Не удалось подготовить изображение', 'Could not prepare the image.'))
     return URL.createObjectURL(image)
   } finally {
     quad?.geometry.dispose()

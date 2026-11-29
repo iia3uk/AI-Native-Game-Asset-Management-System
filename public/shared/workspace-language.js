@@ -6,6 +6,8 @@ let language = 'ru'
 
 try { language = supported(globalThis.localStorage?.getItem(key)) } catch { /* Storage can be disabled. */ }
 
+export const workspaceLanguage = () => language
+
 export function observeWorkspaceLanguage(render) {
   updates.add(render)
   render(language)
