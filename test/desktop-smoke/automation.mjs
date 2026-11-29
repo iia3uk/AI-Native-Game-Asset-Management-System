@@ -46,6 +46,21 @@ export async function verifyAutomation(webContents, waitFor, screenshot) {
   const presetNotice = panel + ".querySelector('[data-preset] p').textContent"
   await webContents.executeJavaScript("document.querySelector('#index-automation').open = true")
   await waitFor("!document.querySelector('#index-automation [data-rule]').hidden")
+  const editor = panel + ".querySelector('[name=unityEditorVersion]')"
+  assert.equal(await webContents.executeJavaScript(editor + '.disabled'), true)
+  const installedVersion = await webContents.executeJavaScript(`fetch('/api/index/engines').then(r => r.json())
+    .then(result => result.unity.find(value => /^6000\\.\\d+\\.\\d+[fp]\\d+(?:c\\d+)?$/.test(value.version))?.version ?? '')`)
+  if (installedVersion) {
+    await waitFor(`[...${editor}.options].some(option => option.value === ${JSON.stringify(installedVersion)})`)
+    await webContents.executeJavaScript(`{
+      const format = ${panel}.querySelector('[name=format][value=unitypackage]')
+      format.checked = true
+      format.dispatchEvent(new Event('input', { bubbles: true }))
+      ${editor}.value = ${JSON.stringify(installedVersion)}
+      ${editor}.dispatchEvent(new Event('input', { bubbles: true }))
+    }`)
+    assert.equal(await webContents.executeJavaScript(editor + '.disabled'), false)
+  }
   await webContents.executeJavaScript(`{
     document.querySelector('#index-metadata').elements.note.value = 'Draft during automation'
     const form = document.querySelector('#index-automation [data-rule]')
@@ -75,6 +90,7 @@ export async function verifyAutomation(webContents, waitFor, screenshot) {
   const path = await savePreset(webContents)
   const preset = JSON.parse(await readFile(path, 'utf8'))
   assert.deepEqual(Object.keys(preset), ['version', 'settings'])
+  assert.equal(preset.settings.unityEditorVersion, undefined)
   assert.deepEqual(preset.settings.assetFilter, { category: 'Лес', tag: 'проверено', review: 'candidate' })
   await webContents.executeJavaScript(`{
     const form = document.querySelector('#index-automation [data-rule]')
@@ -103,6 +119,8 @@ export async function verifyAutomation(webContents, waitFor, screenshot) {
   assert.equal(await webContents.executeJavaScript(panel + ".querySelector('[data-label=defoldDestination]').textContent"),
     'Defold auto-export folder')
   assert.equal(await webContents.executeJavaScript(panel + ".querySelector('[name=defoldDestination]').value"), '')
+  assert.equal(await webContents.executeJavaScript(panel + ".querySelector('[data-label=unityEditor]').textContent"), 'Unity for .unitypackage')
+  assert.deepEqual(await webContents.executeJavaScript(`[${editor}.value, ${editor}.disabled]`), [installedVersion, true])
   const invalid = join(dirname(path), 'invalid-workflow-preset.json')
   await writeFile(invalid, JSON.stringify({ ...preset, version: 2 }))
   await loadPreset(webContents, invalid)
@@ -128,6 +146,7 @@ export async function verifyAutomation(webContents, waitFor, screenshot) {
   await webContents.executeJavaScript("document.querySelector('#index-automation [data-rule]').requestSubmit()")
   await waitFor("!document.querySelector('#index-automation [data-start]').disabled")
   assert.deepEqual((await webContents.executeJavaScript(saved)).settings.assetFilter, preset.settings.assetFilter)
+  assert.equal((await webContents.executeJavaScript(saved)).unityEditorVersion ?? '', installedVersion)
   assert.equal(await webContents.executeJavaScript(presetNotice), '')
   await setLanguage('ru')
   await webContents.executeJavaScript(`

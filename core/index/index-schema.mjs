@@ -1,4 +1,5 @@
-import { packageWatch, packageWatchByFormat, packageWatchIoStore, packageWatchSerialized } from './schema/package-watch.mjs'
+import { packageWatch, packageWatchByFormat, packageWatchIoStore, packageWatchSerialized,
+  packageWatchUnityEditor } from './schema/package-watch.mjs'
 import { folderRunsSchema } from './schema/folder-runs.mjs'
 import { packageOutputRoots } from './schema/package-storage.mjs'
 import { packageCleanup, packageCleanupOutcomes } from './schema/package-cleanup.mjs'
@@ -203,7 +204,7 @@ const packageImportPause = `
     CHECK (pause_requested IN (0, 1) AND (type = 'package-import' OR pause_requested = 0));
 `
 
-export const schemaVersion = 25
+export const schemaVersion = 26
 
 export function transaction(db, write) {
   db.exec('BEGIN IMMEDIATE')
@@ -262,6 +263,7 @@ export function migrate(db) {
       db.exec(previewIntelligenceSchema)
     }
     if (lockedVersion < 25) db.exec(applicationSettingsSchema)
+    if (lockedVersion < 26) db.exec(packageWatchUnityEditor)
     db.exec('PRAGMA user_version = ' + schemaVersion)
   })
 }

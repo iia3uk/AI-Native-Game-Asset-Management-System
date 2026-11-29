@@ -30,6 +30,70 @@ async function settled(read, accept, ms = 16_000) {
   assert.fail('Automation did not reach its expected state: ' + JSON.stringify(value))
 }
 
+test('an explicit Unity editor recipe reprocesses a previously watched package and fails if the exact editor is absent',
+  { timeout: 32_000 }, async t => {
+    const directory = await testDirectory(t)
+    const root = join(directory, 'incoming')
+    await mkdir(root)
+    const path = join(root, 'Art.unitypackage')
+    await writeUnityFixture(path, unityEntries('7'.repeat(32), 'Assets/texture.png', texture))
+    const original = await readFile(path)
+    const app = await startServer(directory, { ASSET_VIEWER_DEFOLD_BOB: '' })
+    try {
+      const post = async (url, data, status = 200) => {
+        const response = await app.post(url, data)
+        const value = await response.json()
+        assert.equal(response.status, status, JSON.stringify(value))
+        return value
+      }
+      const read = async url => (await app.request(url)).json()
+      const wait = async id => (await settled(() => read(route + '/' + id), ({ run }) => run?.finishedAt)).run
+      const { library } = await post('/api/index/libraries', { path: root }, 201)
+      const settings = { formats: ['unitypackage'], exportFormats: 'glb', previews: false, duplicates: false }
+      const options = { libraryId: library.id, enabled: true, revision: 0, settings }
+      const invalid = await post(route, { ...options, unityEditorVersion: 'C:/Unity.exe' }, 400)
+      assert.equal(invalid.code, 'automation-unity-editor-version')
+      const version = '6000.9876.0f1'
+      assert.equal((await post(route + '/preset', { version: 1, settings: { ...settings, unityEditorVersion: version } }, 400)).code,
+        'automation-invalid-preset')
+      const first = await post(route, options)
+      assert.equal((await wait(first.runs[0].id)).phase, 'complete')
+      const firstJobs = await read(route + '/' + first.runs[0].id + '/jobs')
+      const raw = firstJobs.jobs.find(job => job.type === 'package-import')
+      assert.equal(raw.editorVersion, null)
+      assert.equal(raw.status, 'completed')
+
+      const saved = await post(route, { ...options, revision: 1, unityEditorVersion: version })
+      assert.equal(saved.unityEditorVersion, version)
+      assert.equal(saved.settings.unityEditorVersion, undefined)
+      const start = async () => (await post(route + '/' + library.id + '/start', {}, 202)).run
+      const requested = await start()
+      const result = await wait(requested.id)
+      assert.equal(result.phase, 'partial')
+      assert.equal(result.unityEditorVersion, version)
+      const currentJobs = () => read(route + '/' + result.id + '/jobs').then(({ jobs }) => jobs.filter(job => job.type === 'package-import'))
+      const [failed] = await currentJobs()
+      assert.notEqual(failed.id, raw.id)
+      assert.equal(failed.editorVersion, version)
+      assert.equal(failed.status, 'failed')
+      assert.match(failed.error, new RegExp(version.replaceAll('.', '\\.')))
+      const { job } = await read('/api/index/jobs/' + failed.id)
+      assert.equal(job.engineMode, 'engine-assisted')
+      assert.equal(job.result, null)
+      await post(route + '/' + result.id + '/retry', {}, 202)
+      await wait(result.id)
+      const [retried] = await currentJobs()
+      assert.equal(retried.id, failed.id)
+      assert.equal(retried.attempts, 2)
+      const repeated = await start()
+      assert.equal((await wait(repeated.id)).phase, 'complete')
+      assert.ok((await read(route + '/' + repeated.id + '/jobs')).jobs.every(job => job.type !== 'package-import'))
+      assert.deepEqual(await readFile(path), original)
+    } finally {
+      await app.close()
+    }
+  })
+
 test('a saved workflow stages Defold resources and reuses only verified exports after an interrupted report', { timeout: 35_000 }, async t => {
   const directory = await testDirectory(t)
   const source = join(directory, 'source')

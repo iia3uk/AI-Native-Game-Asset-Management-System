@@ -39,6 +39,7 @@ export function jobLines(jobs, locale) {
   const labels = queueLabels[locale]
   return jobs.map(job => [
     labels[job.type], job.source || job.assetName || job.library, job.format, job.exportFormats?.toUpperCase(),
+    job.editorVersion && 'Unity ' + job.editorVersion,
     jobStatusLabel(job, labels), job.error,
   ].filter(Boolean).join(' · '))
 }

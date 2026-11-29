@@ -1,11 +1,59 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises'
+import { basename, join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 import { promisify } from 'node:util'
 import { Matrix4, Quaternion, Vector3 } from 'three'
 
 const run = promisify(execFile)
+const automation = '/api/index/automation'
+
+async function responseJson(response, status) {
+  const body = await response.json()
+  assert.equal(response.status, status, JSON.stringify(body))
+  return body
+}
+
+export async function autoImportUnityPrefab(server, root, fixture, unityEditorVersion) {
+  const folder = join(root, 'watched-prefabs')
+  const destination = join(root, 'automatic-handoff')
+  await Promise.all([mkdir(folder), mkdir(destination)])
+  const { library } = await responseJson(await server.post('/api/index/libraries', { path: folder }), 201)
+  const scope = automation + '?library=' + library.id
+  const saved = await responseJson(await server.post(automation, {
+    enabled: true, libraryId: library.id, revision: 0, unityEditorVersion, defoldDestination: destination,
+    settings: { formats: ['unitypackage'], exportFormats: 'fbx,glb', previews: true, duplicates: true },
+  }), 200)
+  const initial = saved.runs[0].id
+  const wait = async select => {
+    const until = Date.now() + 120_000
+    let value
+    do {
+      value = await responseJson(await server.request(scope), 200)
+      const found = select(value.runs)
+      if (found) return found
+      await delay(180)
+    } while (Date.now() < until)
+    assert.fail('Prefab automation did not finish: ' + JSON.stringify(value))
+  }
+  assert.equal((await wait(runs => runs.find(run => run.id === initial && run.finishedAt))).phase, 'complete')
+  const path = join(folder, basename(fixture))
+  await rename(fixture, path)
+  const finished = await wait(runs => runs.find(run => run.trigger === 'change' && run.finishedAt))
+  assert.equal(finished.phase, 'complete', JSON.stringify(finished.report))
+  assert.equal(finished.unityEditorVersion, unityEditorVersion)
+  assert.deepEqual(finished.report.defold.issues, [])
+  const deliveries = finished.report.defold.projects.flatMap(project => project.exports)
+  assert.ok(deliveries.length && deliveries.every(delivery => delivery.compatibility === 'bob-build-pass'))
+  assert.equal(deliveries.reduce((count, delivery) => count + (delivery.collisionShapes ?? 0), 0), 3)
+  assert.ok(finished.report.previews.indexed > 0)
+  const { jobs } = await responseJson(await server.request(automation + '/' + finished.id + '/jobs'), 200)
+  const packages = jobs.filter(job => job.type === 'package-import')
+  assert.equal(packages.length, 1)
+  assert.equal(packages[0].editorVersion, unityEditorVersion)
+  return { path, job: (await responseJson(await server.request('/api/index/jobs/' + packages[0].id), 200)).job }
+}
 
 export async function verifyUnityPrefabDefold(t, server, root, job, row) {
   const bob = process.env.ASSET_VIEWER_DEFOLD_BOB
@@ -35,7 +83,8 @@ export async function verifyUnityPrefabDefold(t, server, root, job, row) {
   }
   const destination = join(root, 'prefab-handoff')
   await mkdir(destination)
-  const prepared = await post('/api/index/jobs/' + job.id + '/prepare-defold', {}, 201)
+  const prepared = await post('/api/index/jobs/' + job.id + '/prepare-defold', {})
+  assert.equal(prepared.reused, true)
   const endpoint = '/api/index/projects/' + prepared.project.id
   const collection = '?collection=' + prepared.collections[0].id
   const preview = await post(endpoint + '/handoff-plan' + collection, { destination })

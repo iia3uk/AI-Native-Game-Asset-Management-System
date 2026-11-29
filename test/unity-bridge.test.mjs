@@ -12,7 +12,7 @@ import { locateUnityBridge } from '../core/engines/unity/bridge/run.mjs'
 import { stageUnityInputs } from '../core/engines/unity/bridge/safe-inputs.mjs'
 import { planPackageCleanup } from '../core/packages/cleanup/plan.mjs'
 import { archiveBytes, ids, unityEntries } from './fixtures/unitypackage.mjs'
-import { verifyUnityPrefabDefold } from './fixtures/defold-unity-prefab.mjs'
+import { autoImportUnityPrefab, verifyUnityPrefabDefold } from './fixtures/defold-unity-prefab.mjs'
 import { isPrefabCollisionSource, prefabCollisionDocument } from '../core/engines/unity/bridge/prefab-collision.mjs'
 import { unityPrefabCollisionShapes } from '../core/engines/defold/collision/unity-prefab.mjs'
 import { startServer, testDirectory } from './server-fixture.mjs'
@@ -143,7 +143,7 @@ test('native Unity bridge exports separately editable prefab parts, a mesh, an a
   const { editor, match } = await locateUnityBridge(requested)
   assert.equal(match, 'exact', 'The native test requires the requested Unity Editor version')
   const root = await testDirectory(t)
-  const path = await createNativeFixture(root, editor)
+  let path = await createNativeFixture(root, editor)
   const original = await readFile(path)
   const packaged = process.env.ASSET_VIEWER_TEST_PACKAGED_DIR
   const server = packaged ? await startServer(root, { ELECTRON_RUN_AS_NODE: '1' }, {
@@ -152,13 +152,19 @@ test('native Unity bridge exports separately editable prefab parts, a mesh, an a
   }) : await startServer(root)
   const verifyDefold = process.env.ASSET_VIEWER_TEST_DEFOLD_PREFAB === '1'
   try {
-    const response = await server.post('/api/index/packages/import', {
-      path, hash: hash(original), formats: verifyDefold ? ['fbx', 'glb'] : ['fbx'], mode: 'engine-assisted',
-      editorVersion: requested,
-    })
-    assert.equal(response.status, 202)
-    const queued = (await response.json()).job
-    const job = await waitForJob(server, queued.id)
+    let job
+    if (verifyDefold) {
+      const imported = await autoImportUnityPrefab(server, root, path, requested)
+      path = imported.path
+      job = imported.job
+      t.diagnostic('A new watched .unitypackage triggered indexing, thumbnails and a Bob-verified Defold export')
+    } else {
+      const response = await server.post('/api/index/packages/import', {
+        path, hash: hash(original), formats: ['fbx'], mode: 'engine-assisted', editorVersion: requested,
+      })
+      assert.equal(response.status, 202)
+      job = await waitForJob(server, (await response.json()).job.id)
+    }
     assert.equal(job.status, 'completed', job.error)
     assert.equal(job.result.report.export.unity.status, 'completed', JSON.stringify(job.result.report.export.unity))
     assert.equal(job.result.report.export.unity.editorVersion, requested)

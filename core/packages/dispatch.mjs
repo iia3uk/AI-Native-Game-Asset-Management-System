@@ -112,7 +112,7 @@ export function packageOptions(format, input) {
   return { ...options, formats: formats || (options.mode === 'engineless' ? '' : 'fbx,glb') }
 }
 
-export async function stagePackage(directory, source, job, { signal, onProgress, publish, expectedFormat }) {
+export async function stagePackage(directory, source, job, { signal, onProgress, publish, expectedFormat, requireExactUnityEditor }) {
   const format = await detectPackage(source, { signal })
   if (expectedFormat && expectedFormat !== format) {
     throw new IndexInputError('Содержимое файла не соответствует формату автоимпорта (' + expectedFormat + ').')
@@ -123,7 +123,7 @@ export async function stagePackage(directory, source, job, { signal, onProgress,
   }
   if (format === 'unitypackage' || source.directory) {
     return stageUnityPackage(directory, source, job.sourceKey, {
-      signal, onProgress, formats: job.exportFormats, mode: job.engineMode, editorVersion: job.editorVersion,
+      signal, onProgress, formats: job.exportFormats, mode: job.engineMode, editorVersion: job.editorVersion, requireExactUnityEditor,
       publish: (result, move) => publish(result, move, Boolean(result.report.written)),
     })
   }

@@ -18,6 +18,8 @@ Unity collision descriptions apply the same hash and ownership checks. The worke
 
 The optional Unity Editor bridge reads text Prefab colliders in the existing isolated project. Its collider description is bound to the original prefab GUID and SHA-256 and the finished GLB SHA-256. The base-color fallback uses the editor's material ID, the staged material's exact texture reference and verified in-package PNG bytes. It limits material count, decoded image dimensions and appended bytes. The Defold handoff rechecks the recorded collision description by hash.
 
+Automatic use of the Unity Editor requires a locally saved .unitypackage workflow and an exact installed Unity 6 version. The editor field accepts version strings. Executable locations come from the existing engine discovery. The workflow keeps its saved version when loading or exporting a portable preset. If that version or Blender is unavailable, the job reports the error and keeps its original recipe for retry.
+
 The self-contained decoder builds pin .NET 10.0.15. The package hook rejects outdated runtime metadata in either Windows worker. This includes the fix for the .NET Brotli vulnerability CVE-2026-111497. [Microsoft advisory](https://github.com/dotnet/runtime/security/advisories/GHSA-p3jp-9v83-76w9).
 
 Desktop drag-and-drop accepts up to 16 native File objects and reads their paths through Electron's File bridge. Text and URLs provide no paths for this workflow. Drops populate the existing forms. Submitting those forms uses their existing path validation.

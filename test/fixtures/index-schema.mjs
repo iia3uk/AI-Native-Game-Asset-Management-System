@@ -19,7 +19,8 @@ export function removeIoStoreWatchSchema(db) {
     ${packageWatchByFormat}
     ${packageWatchSerialized}
     INSERT INTO package_watch_libraries SELECT * FROM saved_package_watch_settings;
-    INSERT INTO package_watch_imports SELECT * FROM saved_package_watch_jobs;
+    INSERT INTO package_watch_imports SELECT library_id, path_key, source_path, source_key, job_id, format
+      FROM saved_package_watch_jobs;
     INSERT INTO serialized_package_sources SELECT * FROM saved_package_watch_sources;
     DROP TABLE saved_package_watch_settings;
     DROP TABLE saved_package_watch_jobs;

@@ -27,6 +27,7 @@
 - Transfer verified Unreal box, sphere, capsule and convex colliders to their static game objects in 3D Defold handoffs. The project preview and automation report include collision coverage.
 - Transfer box, sphere and capsule colliders from supported binary Unity imports. The export marks meshes that different GameObjects use with conflicting shapes.
 - Import a text Unity Prefab with the optional Unity and Blender bridge. The Defold collection uses the complete object with recovered base-color images and supported static colliders. Separate model parts stay available in the catalog.
+- Choose an installed Unity version for watched .unitypackage files. The workflow converts new Prefabs through the editor and publishes to a saved Defold export folder.
 - Use a verified lower LOD for a static Unreal mesh when the imported model exceeds the Defold project's triangle budget. The plan records the selected model and triangle counts.
 - Configure AI providers, check the SQLite index, back it up and discover local editors and decoders from **Settings**.
 - Use **Overview** to open a connected library, inspect a recent job or follow an automation run from one screen.

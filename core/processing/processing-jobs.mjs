@@ -189,12 +189,13 @@ export class ProcessingJobs {
     adoptWatchedImports(this.#db, scope, excluded, runId, startedAt)
     if (slots <= 0) return !hasWatchedImportCandidate(this.#db, scope, excluded)
     let waiting = false
-    const queued = queueWatchedPackages(this.#db, slots, excluded, (path, key, formats) => {
-      if (this.#activeImport(path, key, formats, 'engineless', '')) {
+    const queued = queueWatchedPackages(this.#db, slots, excluded, (path, key, formats, editorVersion) => {
+      const mode = editorVersion ? 'engine-assisted' : 'engineless'
+      if (this.#activeImport(path, key, formats, mode, editorVersion)) {
         waiting = true
         return null
       }
-      const job = this.#createImport(path, key, formats, 'engineless', '', -10, 'watch')
+      const job = this.#createImport(path, key, formats, mode, editorVersion, -10, 'watch')
       attach(job.id)
       return job
     }, scope)
@@ -378,7 +379,7 @@ export class ProcessingJobs {
   }
 
   watchedImportSource(id) {
-    return this.#db.prepare(`SELECT l.root, l.enabled, w.source_path AS path, w.format
+    return this.#db.prepare(`SELECT l.root, l.enabled, w.source_path AS path, w.format, w.editor_version AS editorVersion
       FROM package_watch_imports w JOIN libraries l ON l.id = w.library_id WHERE w.job_id = ?`).get(id)
   }
 

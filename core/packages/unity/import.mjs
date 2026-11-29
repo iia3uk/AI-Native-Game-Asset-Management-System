@@ -54,7 +54,8 @@ async function reuse(root, key, hash, formats, signal, limits, verifyOriginals) 
 }
 
 export async function stageUnityPackage(directory, source, hash, {
-  signal, onProgress, limits = packageLimits, formats = [], mode = 'engineless', editorVersion = '', publish,
+  signal, onProgress, limits = packageLimits, formats = [], mode = 'engineless', editorVersion = '',
+  requireExactUnityEditor = false, publish,
 }) {
   signal?.throwIfAborted()
   if (!hashPattern.test(hash)) throw invalid('некорректный SHA-256 пакета.')
@@ -64,9 +65,11 @@ export async function stageUnityPackage(directory, source, hash, {
   }
   const [blender, editor] = await Promise.all([
     formats.length ? locateBatchBlender() : null,
-    mode === 'engineless' ? null : locateUnityBridge(editorVersion),
+    mode === 'engineless' ? null : locateUnityBridge(editorVersion, { exact: requireExactUnityEditor }),
   ])
-  const engine = editor && [mode, editorVersion, editor.identity ?? editor.issue]
+  if (requireExactUnityEditor && !editor?.editor) throw invalid('для сценария недоступна версия Unity ' + editorVersion + '.')
+  if (requireExactUnityEditor && !blender) throw invalid('для сценария требуется Blender с поддержкой экспорта GLB.')
+  const engine = editor && [mode, editorVersion, editor.identity ?? editor.issue, ...(requireExactUnityEditor ? ['watch-exact'] : [])]
   const key = formats.length ? hash + '-' + exportRecipe(formats, blender, engine) : hash
   const recipeDirectory = formats.length ? packageDirectory + '-export-v' + packageExportVersion : packageDirectory
   const root = await packageWorkspaceRoot(directory, recipeDirectory, { sourceRoot: source.directory ? source.root : undefined })
@@ -89,6 +92,9 @@ export async function stageUnityPackage(directory, source, hash, {
       try {
         const bridge = editor && await prepareUnityExports({ project, output, entries, selection: editor, signal,
           includePackageAssets: source.directory })
+        if (requireExactUnityEditor && bridge?.summary.status === 'failed') {
+          throw invalid('сбой редактора Unity ' + editorVersion + ' (' + bridge.summary.issue + ').')
+        }
         return await exportPackage({ output, scratch: staging, entries, formats, blender, bridge, signal, onProgress,
           authoredMaterials })
       } finally {

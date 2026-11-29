@@ -7,6 +7,7 @@ import { AutomationRun } from './run.mjs'
 import { automationPreset } from './preset.mjs'
 import { automationError } from './errors.mjs'
 import { DefoldActionState } from './defold-state.mjs'
+import { workflowUnityEditorVersion } from './unity-editor.mjs'
 
 const identifier = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/
 const checkId = id => {
@@ -14,8 +15,9 @@ const checkId = id => {
 }
 const iso = time => time === null ? null : new Date(time).toISOString()
 const ruleSettings = settings => {
-  const { defoldTarget, ...draft } = settings
-  return { settings: draft, ...(defoldTarget && { defoldDestination: defoldTarget.path }) }
+  const { defoldTarget, unityEditorVersion, ...draft } = settings
+  return { settings: draft, ...(defoldTarget && { defoldDestination: defoldTarget.path }),
+    ...(unityEditorVersion && { unityEditorVersion }) }
 }
 const shape = row => {
   if (!row) return undefined
@@ -76,6 +78,7 @@ export class AutomationCatalog {
       throw automationError('settings-or-preset', 'Укажите настройки или шаблон сценария.')
     }
     const settings = Object.hasOwn(input, 'preset') ? automationPreset(input.preset).settings : automationSettings(input.settings)
+    const editor = input.unityEditorVersion === undefined ? undefined : workflowUnityEditorVersion(input.unityEditorVersion)
     if (settings.imports && settings.formats.length && (library.output_root_id ||
         [...ignoredPaths, ...this.#index.packageStorage.paths()].some(path => inside(path, library.root)))) {
       throw automationError('import-source-required', 'Для автоимпорта выберите папку исходных пакетов.')
@@ -86,8 +89,11 @@ export class AutomationCatalog {
       if ((previous?.revision ?? 0) !== input.revision) {
         throw automationError('stale-revision', 'Настройки сценария уже изменились.', IndexConflictError)
       }
-      const target = defoldTarget === undefined ? (previous && storedAutomation(previous.settings).defoldTarget) : defoldTarget
-      const snapshot = target ? { ...settings, defoldTarget: target } : settings
+      const stored = previous && storedAutomation(previous.settings)
+      const target = defoldTarget === undefined ? stored?.defoldTarget : defoldTarget
+      const selectedEditor = editor ?? stored?.unityEditorVersion
+      const snapshot = { ...settings, ...(target && { defoldTarget: target }),
+        ...(selectedEditor && { unityEditorVersion: selectedEditor }) }
       this.#db.prepare(`INSERT INTO automation_rules (library_id, enabled, settings, next_at)
         VALUES (?, ?, ?, ?) ON CONFLICT(library_id) DO UPDATE SET enabled = excluded.enabled,
            settings = excluded.settings, revision = revision + 1, pending_scan_id = NULL, next_at = excluded.next_at`)
@@ -146,7 +152,7 @@ export class AutomationCatalog {
     }
     const rows = this.#db.prepare(`SELECT j.id, j.type, j.status, j.attempts, j.progress, j.error,
       j.library_id AS libraryId, j.asset_id AS assetId, w.format, w.source_path AS source,
-      j.export_formats AS exportFormats, a.name AS assetName, l.name AS library
+      j.export_formats AS exportFormats, NULLIF(w.editor_version, '') AS editorVersion, a.name AS assetName, l.name AS library
       FROM automation_run_jobs r JOIN processing_jobs j ON j.id = r.job_id
       LEFT JOIN package_watch_imports w ON w.job_id = j.id LEFT JOIN assets a ON a.id = j.asset_id
       LEFT JOIN libraries l ON l.id = j.library_id WHERE r.run_id = ?

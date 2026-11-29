@@ -63,7 +63,9 @@ In **Automation**, choose **Defold auto-export folder** and save the workflow. U
 
 Turning off package import keeps the saved destination dormant. Enabling import again uses that destination for later runs.
 
-CLI callers can set `defoldDestination` alongside `enabled`, `revision` and `settings` in the JSON for `automation-set`. `automation-run` waits for the native handoff when that local destination is configured.
+For automatic text Prefab conversion, enable the `.unitypackage` format and pick an installed version in **Unity для .unitypackage**. Save the workflow with automatic runs enabled. A new package then goes through the Unity bridge and Blender, enters the catalog, and publishes to the configured Defold folder. The version stays in the local workflow and its run history. If Unity or Blender is unavailable, the run reports the failed job and lets you retry it. Choose **Без редактора** to return to independent extraction. [Unity Editor command line](https://docs.unity.com/en-us/engine/6000.0/manual/unity-editor/command-line-arguments/editor).
+
+CLI callers can set `defoldDestination` and `unityEditorVersion` alongside `enabled`, `revision` and `settings` in the JSON for `automation-set`. `automation-run` waits for the native handoff when that local destination is configured.
 
 ```text
 asset-viewer engines --json

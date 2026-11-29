@@ -1,16 +1,31 @@
 export function automationForm(form) {
   const fields = form.elements
   const interval = form.querySelector('[data-interval]')
+  const editor = fields.unityEditorVersion
+  const editorOff = editor.options[0]
+  let versions = []
+
+  function fillEditors(selected) {
+    const choices = [...versions]
+    if (selected && !choices.includes(selected)) choices.push(selected)
+    editor.replaceChildren(editorOff, ...choices.map(version => new Option(version, version)))
+    editor.value = selected
+  }
 
   function toggle() {
     interval.hidden = fields.trigger.value !== 'interval'
     fields.kind.disabled = !fields.previews.checked
     fields.exportFormats.disabled = !fields.imports.checked
+    editor.disabled = !fields.imports.checked || ![...fields.format].some(option => option.value === 'unitypackage' && option.checked)
   }
 
   return {
     toggle,
-    set({ enabled, settings, defoldDestination = '' }) {
+    setEditors(next) {
+      versions = [...new Set(next.filter(value => typeof value === 'string' && /^6000\.\d+\.\d+[fp]\d+(?:c\d+)?$/.test(value)))]
+      fillEditors(editor.value)
+    },
+    set({ enabled, settings, defoldDestination = '', unityEditorVersion = '' }) {
       fields.enabled.checked = enabled
       fields.trigger.value = settings.trigger
       fields.interval.value = settings.intervalMinutes
@@ -19,6 +34,7 @@ export function automationForm(form) {
       fields.imports.checked = settings.imports
       fields.exportFormats.value = settings.exportFormats
       fields.defoldDestination.value = defoldDestination
+      if (editor.value !== unityEditorVersion) fillEditors(unityEditorVersion)
       fields.previews.checked = settings.previews
       fields.kind.value = settings.kind
       fields.duplicates.checked = settings.duplicates
@@ -29,7 +45,8 @@ export function automationForm(form) {
       toggle()
     },
     get() {
-      return { enabled: fields.enabled.checked, defoldDestination: fields.defoldDestination.value.trim(), settings: {
+      return { enabled: fields.enabled.checked, defoldDestination: fields.defoldDestination.value.trim(),
+        unityEditorVersion: editor.value, settings: {
         trigger: fields.trigger.value, intervalMinutes: fields.interval.valueAsNumber,
         formats: [...fields.format].filter(option => option.checked).map(option => option.value),
         packageFolder: fields.packageFolder.value,

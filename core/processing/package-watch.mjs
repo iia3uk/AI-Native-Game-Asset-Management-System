@@ -2,14 +2,14 @@ import { join, relative } from 'node:path'
 import { inside, pathKey, portablePath } from '../files/asset-files.mjs'
 import { watchedFormatByExtension, watchedPackageRecipe } from '../packages/watch-formats.mjs'
 
-function candidates({ id, root }, formats, ignoredPaths, { packageFolder, maxPackageMiB } = {}) {
+function candidates({ id, root }, formats, ignoredPaths, { packageFolder, maxPackageMiB, unityEditorVersion = '' } = {}) {
   if (ignoredPaths.some(path => inside(path, root))) return null
   const extensions = formats.flatMap(format => watchedPackageRecipe(format).extensions)
   if (!extensions.length) return null
   const excluded = ignoredPaths.filter(path => inside(root, path)).map(path => pathKey(portablePath(relative(root, path))) + '/')
   const prefix = packageFolder && pathKey(packageFolder) + '/'
   const filters = excluded.map(() => 'AND substr(a.path_key, 1, length(?)) <> ?')
-  const args = [id, ...extensions, ...excluded.flatMap(path => [path, path])]
+  const args = [unityEditorVersion, id, ...extensions, ...excluded.flatMap(path => [path, path])]
   if (prefix) {
     filters.push('AND substr(a.path_key, 1, length(?)) = ?')
     args.push(prefix, prefix)
@@ -22,6 +22,7 @@ function candidates({ id, root }, formats, ignoredPaths, { packageFolder, maxPac
   }
   return { args, sql: `WITH candidates AS (
     SELECT a.rowid, a.library_id, a.path_key, a.path, a.ext,
+      CASE WHEN a.ext = 'unitypackage' THEN ? ELSE '' END AS editor_version,
       CASE WHEN a.ext IN ('asset', 'assets', 'sharedassets', 'utoc') THEN s.source_key
            WHEN a.ext IN ('bundle', 'unity3d') THEN COALESCE(s.source_key, a.hash) ELSE a.hash END AS source_key
     FROM assets a LEFT JOIN watched_package_sources s ON s.asset_id = a.id
@@ -33,7 +34,8 @@ function candidates({ id, root }, formats, ignoredPaths, { packageFolder, maxPac
 
 const librarySql = 'SELECT id, root FROM libraries WHERE id = ? AND enabled = 1'
 const unclaimed = `c.source_key IS NOT NULL AND NOT EXISTS (
-  SELECT 1 FROM package_watch_imports w WHERE w.library_id = c.library_id AND w.path_key = c.path_key AND w.source_key = c.source_key
+  SELECT 1 FROM package_watch_imports w WHERE w.library_id = c.library_id AND w.path_key = c.path_key
+    AND w.source_key = c.source_key AND w.editor_version = c.editor_version
 )`
 
 export function hasWatchedImportCandidate(db, scope, ignoredPaths) {
@@ -51,6 +53,7 @@ export function adoptWatchedImports(db, scope, ignoredPaths, runId, startedAt) {
     INSERT OR IGNORE INTO automation_run_jobs (run_id, job_id)
     SELECT ?, j.id FROM candidates c JOIN package_watch_imports w
       ON w.library_id = c.library_id AND w.path_key = c.path_key AND w.source_key = c.source_key
+        AND w.editor_version = c.editor_version
     JOIN processing_jobs j ON j.id = w.job_id
     WHERE j.export_formats = ? AND (j.created_at >= ? OR j.status IN ('pending','running'))`)
     .run(...eligible.args, runId, scope.exportFormats, new Date(startedAt).toISOString())
@@ -62,8 +65,8 @@ export function queueWatchedPackages(db, slots, ignoredPaths, enqueue, scope = n
     : db.prepare(`SELECT DISTINCT l.id, l.root FROM libraries l JOIN package_watch_libraries w ON w.library_id = l.id
       WHERE l.enabled = 1 ORDER BY l.id`).all()
   const settings = db.prepare('SELECT format FROM package_watch_libraries WHERE library_id = ?')
-  const remember = db.prepare(`INSERT INTO package_watch_imports (library_id, path_key, source_path, source_key, job_id, format)
-    VALUES (?, ?, ?, ?, ?, ?)`)
+  const remember = db.prepare(`INSERT INTO package_watch_imports
+    (library_id, path_key, source_path, source_key, job_id, format, editor_version) VALUES (?, ?, ?, ?, ?, ?, ?)`)
   let queued = 0
   for (const library of libraries) {
     const { id, root } = library
@@ -71,7 +74,8 @@ export function queueWatchedPackages(db, slots, ignoredPaths, enqueue, scope = n
     const eligible = candidates(library, formats, ignoredPaths, scope ?? undefined)
     if (!eligible) continue
     const find = db.prepare(eligible.sql + `
-      SELECT c.rowid, c.path_key AS pathKey, c.path, c.source_key AS sourceKey, c.ext FROM candidates c
+      SELECT c.rowid, c.path_key AS pathKey, c.path, c.source_key AS sourceKey, c.ext, c.editor_version AS editorVersion
+      FROM candidates c
       WHERE c.rowid > ? AND ${unclaimed} ORDER BY c.rowid LIMIT ?`)
     let cursor = 0
     while (queued < slots) {
@@ -80,9 +84,11 @@ export function queueWatchedPackages(db, slots, ignoredPaths, enqueue, scope = n
       for (const candidate of page) {
         cursor = candidate.rowid
         const format = watchedFormatByExtension.get(candidate.ext)
-        const job = enqueue(join(root, candidate.path), candidate.sourceKey, scope?.exportFormats ?? watchedPackageRecipe(format).formats)
+        const { editorVersion } = candidate
+        const job = enqueue(join(root, candidate.path), candidate.sourceKey,
+          scope?.exportFormats ?? watchedPackageRecipe(format).formats, editorVersion)
         if (!job) continue
-        remember.run(id, candidate.pathKey, candidate.path, candidate.sourceKey, job.id, format)
+        remember.run(id, candidate.pathKey, candidate.path, candidate.sourceKey, job.id, format, editorVersion)
         queued++
       }
     }

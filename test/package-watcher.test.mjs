@@ -198,12 +198,14 @@ test('Schema 10 migration keeps existing Unity opt-ins and automatic job history
     removePackageOutputStorageSchema(legacy)
     removePackageImportPauseSchema(legacy)
     legacy.exec(`ALTER TABLE package_watch_libraries RENAME TO settings_v11;
-      ALTER TABLE package_watch_imports DROP COLUMN format;
+      ALTER TABLE package_watch_imports RENAME TO imports_v10;
       DROP TABLE watched_package_sources;
       DROP INDEX live_watched_packages;
       ${packageWatch}
       INSERT INTO package_watch_libraries SELECT library_id FROM settings_v11;
+      INSERT INTO package_watch_imports SELECT library_id, path_key, source_path, source_key, job_id FROM imports_v10;
       DROP TABLE settings_v11;
+      DROP TABLE imports_v10;
       PRAGMA user_version = 10;`)
   } finally {
     legacy.close()
@@ -268,7 +270,7 @@ test('Schema 11 migration keeps every previous format and its automatic job hist
     assert.deepEqual(jobs.map(job => index.jobs.get(job.id)), jobs)
     assert.deepEqual(jobs.map(job => index.jobs.watchedImportSource(job.id)), sources)
     assert.equal(index.jobs.refillWatchedImports([]), 0)
-    assert.equal(index.integrity().schemaVersion, 25)
+    assert.equal(index.integrity().schemaVersion, 26)
   } finally {
     await index.close()
   }

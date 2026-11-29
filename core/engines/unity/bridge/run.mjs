@@ -7,15 +7,17 @@ import { readBoundedText } from '../../../files/asset-files.mjs'
 import { discoverUnity, selectUnity } from '../discovery.mjs'
 import { createBridgeProject, exporterVersion, unityBridgeVersion } from './project.mjs'
 import { isUnityExportTarget, stageUnityInputs } from './safe-inputs.mjs'
+import { unityBridgeVersionPattern } from '../options.mjs'
 
 const execute = promisify(execFile)
-const supportsBridge = editor => /^6000\.\d+\.\d+[fp]/.test(editor?.version ?? '')
+const supportsBridge = editor => unityBridgeVersionPattern.test(editor?.version ?? '')
 const formats = new Map([['prefab', 'fbx'], ['component', 'fbx'], ['mesh', 'fbx'], ['animation', 'fbx'],
   ['texture', 'png'], ['material', 'json']])
 
-export async function locateUnityBridge(requested) {
+export async function locateUnityBridge(requested, { exact = false } = {}) {
   const editors = await discoverUnity(process.env, homedir())
   const matched = requested && selectUnity(editors, requested)
+  if (exact && matched?.status !== 'exact') return { issue: 'unity-version-unavailable' }
   const editor = requested ? matched.candidate :
     editors.find(item => item.source === 'configured' && supportsBridge(item)) ?? editors.find(supportsBridge)
   if (!supportsBridge(editor)) return { issue: requested ? 'unity-version-unavailable' : 'unity-editor-unavailable' }

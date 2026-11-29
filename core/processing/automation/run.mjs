@@ -65,8 +65,8 @@ export class AutomationRun {
 
   import() {
     const { library_id: libraryId, created_at: createdAt } = this.run
-    const { formats, packageFolder, maxPackageMiB, exportFormats } = this.settings
-    if (!this.index.jobs.automationImports({ libraryId, formats, packageFolder, maxPackageMiB, exportFormats },
+    const { formats, packageFolder, maxPackageMiB, exportFormats, unityEditorVersion } = this.settings
+    if (!this.index.jobs.automationImports({ libraryId, formats, packageFolder, maxPackageMiB, exportFormats, unityEditorVersion },
       this.ignoredPaths, this.id, createdAt, id => this.attach(id))) return
     if (this.wait('package-import')) return
     // Import publication already records the output scan in the same transaction as the package result.

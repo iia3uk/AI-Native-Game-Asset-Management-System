@@ -117,7 +117,8 @@ export class ProcessingWorker {
     const storage = job.outputRootId ? this.index.packageStorage.get(job.outputRootId) : null
     const directory = job.outputRootId ? verifySharedStorage(storage) : this.importDirectory
     await stagePackage(directory, source, job, {
-      signal, onProgress, expectedFormat: job.trigger === 'watch' ? watched?.format : undefined,
+      signal, onProgress, expectedFormat: job.trigger === 'watch' || watched?.editorVersion ? watched?.format : undefined,
+      requireExactUnityEditor: Boolean(watched?.editorVersion),
       publish: (result, move, hasAssets) => {
         signal.throwIfAborted()
         return this.index.jobs.completeImport(job.id, this.#id, () => {

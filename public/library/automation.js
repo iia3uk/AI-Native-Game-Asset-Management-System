@@ -37,6 +37,7 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
   let requestedRun
   let statusError
   let jobPage
+  let inventory
   const visible = () => dialog.open && panel.open
   const currentRun = () => state?.runs.find(run => run.id === $('runs').value)
   const preset = mountAutomationPreset($('preset'), {
@@ -44,7 +45,8 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
     readSettings: () => ruleForm.get().settings,
     text, errorText,
     applySettings(settings) {
-      ruleForm.set({ enabled: form.elements.enabled.checked, settings, defoldDestination: form.elements.defoldDestination.value })
+      const { enabled, defoldDestination, unityEditorVersion } = ruleForm.get()
+      ruleForm.set({ enabled, settings, defoldDestination, unityEditorVersion })
       markDirty()
     },
   })
@@ -251,7 +253,13 @@ export function mountAutomation(panel, { json, post, library, dialog, onSaved })
       $('runs').replaceChildren()
       paint()
     }
-    if (visible()) void refresh()
+    if (visible()) {
+      void refresh()
+      if (!inventory) {
+        inventory = json('/api/index/engines').then(result => ruleForm.setEditors(result.unity.map(editor => editor.version)))
+          .catch(() => { inventory = null })
+      }
+    }
   }
   panel.addEventListener('toggle', () => panel.open ? sync() : stop())
   observeWorkspaceLanguage(translate)

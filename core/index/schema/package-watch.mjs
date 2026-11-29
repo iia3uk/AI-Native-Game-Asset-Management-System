@@ -95,3 +95,20 @@ export const packageWatchIoStore = `
     WHERE ext IN ('unitypackage', 'bundle', 'unity3d', 'pak', 'asset', 'assets', 'sharedassets', 'utoc')
       AND missing_since IS NULL AND hash IS NOT NULL;
 `
+
+export const packageWatchUnityEditor = `
+  ALTER TABLE package_watch_imports RENAME TO previous_package_watch_imports;
+  CREATE TABLE package_watch_imports (
+    library_id TEXT NOT NULL REFERENCES libraries(id),
+    path_key TEXT NOT NULL,
+    source_path TEXT NOT NULL,
+    source_key TEXT NOT NULL,
+    job_id TEXT NOT NULL UNIQUE REFERENCES processing_jobs(id),
+    format TEXT NOT NULL CHECK (format IN ('unitypackage', 'unityfs', 'unreal-pak', 'unity-serialized', 'unreal-iostore')),
+    editor_version TEXT NOT NULL DEFAULT '' CHECK (editor_version = '' OR format = 'unitypackage'),
+    PRIMARY KEY (library_id, path_key, source_key, editor_version)
+  ) STRICT;
+  INSERT INTO package_watch_imports (library_id, path_key, source_path, source_key, job_id, format)
+    SELECT library_id, path_key, source_path, source_key, job_id, format FROM previous_package_watch_imports;
+  DROP TABLE previous_package_watch_imports;
+`
