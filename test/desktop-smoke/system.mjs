@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { shell } from 'electron'
+import { dialog, shell } from 'electron'
 
 export async function verifySystemSettings(webContents, waitFor, screenshot) {
   await webContents.executeJavaScript("document.querySelector('#system-mode').click()")
@@ -44,6 +44,32 @@ export async function verifySystemSettings(webContents, waitFor, screenshot) {
   await waitFor("document.querySelectorAll('#system-engine-list li').length >= 3")
   const extension = "document.querySelector('#system-defold-extension')"
   assert.equal(await webContents.executeJavaScript(extension + ".textContent"), 'Show Defold extension')
+  const connect = "document.querySelector('#system-defold-builders [data-builder=connect]')"
+  const clear = "document.querySelector('#system-defold-builders [data-builder=clear]')"
+  assert.equal(await webContents.executeJavaScript(connect + '.textContent'), 'Connect installed Defold…')
+  const openDialog = dialog.showOpenDialog
+  const editor = process.env.ASSET_VIEWER_SMOKE_DEFOLD_EDITOR
+  let approved = false
+  try {
+    dialog.showOpenDialog = async (_window, options) => {
+      assert.equal(options.title, 'Select a trusted Defold installation')
+      assert.deepEqual(options.properties, ['openFile'])
+      approved = true
+      return editor ? { canceled: false, filePaths: [editor] } : { canceled: true, filePaths: [] }
+    }
+    await webContents.executeJavaScript(connect + '.click()')
+    await waitFor('!' + connect + '.disabled')
+    assert.equal(approved, true)
+    if (editor) {
+      assert.equal(await webContents.executeJavaScript(clear + '.hidden'), false)
+      assert.match(await webContents.executeJavaScript("document.querySelector('#system-defold-builders ul').textContent"), /Bob \d+\.\d+\.\d+/)
+      await webContents.executeJavaScript(clear + '.click()')
+      await waitFor(clear + '.hidden')
+      console.log('Desktop settings: connected and disconnected a real installed Defold builder through the native picker.')
+    }
+  } finally {
+    dialog.showOpenDialog = openDialog
+  }
   const showItemInFolder = shell.showItemInFolder
   let shown
   try {

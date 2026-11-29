@@ -28,15 +28,19 @@ export function bobPlatform(target) {
   return arch + (process.platform === 'darwin' ? '-macos' : '-linux')
 }
 
-export async function inspectBob(builder, target, signal) {
+export async function inspectBob(builder, target, signal, editor) {
   const jar = absolutePath(builder)
   const file = jar && await lstat(jar).catch(() => null)
   if (extname(jar ?? '').toLowerCase() !== '.jar' || !file?.isFile()) {
     throw failure('jar', 'Укажите локальный bob.jar в ASSET_VIEWER_DEFOLD_BOB.')
   }
   const platform = bobPlatform(target)
+  const java = editor?.java ?? 'java'
+  const javaFile = editor && await lstat(java).catch(() => null)
+  if (editor && !javaFile?.isFile()) throw failure('java', 'Проверьте Java и bob.jar.')
+  const args = editor ? ['-cp', jar, 'com.dynamo.bob.Bob'] : ['-jar', jar]
   const options = { timeout: 15_000, signal, windowsHide: true, maxBuffer: 4 * 1024 ** 2 }
-  const { stdout } = await run('java', ['-jar', jar, '--version'], options).catch(error => {
+  const { stdout } = await run(java, [...args, '--version'], options).catch(error => {
     signal.throwIfAborted()
     if (error.killed) throw failure('unresponsive', 'Сборщик не ответил.')
     throw failure('java', 'Проверьте Java и bob.jar.')
@@ -45,19 +49,22 @@ export async function inspectBob(builder, target, signal) {
   const version = defoldVersion(identity?.[1])
   const sha1 = defoldSha1(identity?.[2])
   if (!version || !sha1) throw failure('identity', 'Версия и SHA сборщика не определены.')
-  const archive = await run('jar', ['tf', jar], options).catch(() => null)
+  const archiveTool = editor ? editor.archiveTool : 'jar'
+  const archive = archiveTool && await run(archiveTool, ['tf', jar], options).catch(() => null)
   signal.throwIfAborted()
   const files = new Set(archive?.stdout.split(/\r?\n/))
   const pbr = ['gltf.material', 'gltf_skinned.material'].every(name => files.has('builtins/materials/' + name))
-  return { jar, file, profile: pbr ? pbrProfile : baseProfile,
-    stamp: { version, sha1, platform } }
+  return { jar, file, java, javaFile, args, profile: pbr ? pbrProfile : baseProfile,
+    stamp: { version, sha1, platform, ...(editor && { source: 'installed-editor' }) } }
 }
 
 export async function buildDefoldHandoff(stage, { collection, physics, textureProfiles }, builder, signal) {
-  const { jar, file, stamp } = builder
-  const current = await lstat(jar).catch(() => null)
-  if (!current?.isFile() || current.ino !== file.ino || current.dev !== file.dev || !sameFile(current, file)) {
-    throw failure('jar-changed', 'Сборщик изменился после проверки.')
+  const { jar, file, java, javaFile, args, stamp } = builder
+  for (const [path, original] of [[jar, file], ...(javaFile ? [[java, javaFile]] : [])]) {
+    const current = await lstat(path).catch(() => null)
+    if (!current?.isFile() || current.ino !== original.ino || current.dev !== original.dev || !sameFile(current, original)) {
+      throw failure('jar-changed', 'Сборщик изменился после проверки.')
+    }
   }
   const config = join(stage.path, 'game.project')
   const binding = join(stage.path, 'asset-viewer.input_binding')
@@ -69,7 +76,7 @@ export async function buildDefoldHandoff(stage, { collection, physics, texturePr
   await writeFile(config, base, { flag: 'wx', signal })
   await writeFile(binding, '', { flag: 'wx', signal })
   try {
-    await run('java', ['-jar', jar, '--root', stage.path, '--output', 'asset-viewer-bob-build',
+    await run(java, [...args, '--root', stage.path, '--output', 'asset-viewer-bob-build',
       '--platform', stamp.platform, '--variant', 'release', ...(textureProfiles ? ['--texture-compression'] : []), 'build'],
     { cwd: stage.path, timeout: 180_000, signal, windowsHide: true, maxBuffer: 2 * 1024 ** 2 })
   } catch (error) {

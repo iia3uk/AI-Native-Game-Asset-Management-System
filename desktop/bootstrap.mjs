@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { setTimeout } from 'node:timers/promises'
 import { app, BrowserWindow, dialog, ipcMain, session, shell, utilityProcess } from 'electron'
 import { dataPaths } from '../core/config/data-paths.mjs'
+import { bindDefoldBuilderSettings } from './defold/builder-settings.mjs'
 import { bindDefoldExtensionFile } from './defold/extension-file.mjs'
 import { bindPackageCleanup } from './package-cleanup/ipc.mjs'
 import { bindPackageArchive } from './package-archive/ipc.mjs'
@@ -122,6 +123,7 @@ export async function startDesktop(applicationRoot = app.getAppPath(), { showWin
   bindPackageCleanup({ window, origin, paths, preferencesDirectory: electronData })
   bindPackageArchive({ window, origin, paths })
   bindDefoldExtensionFile({ window, origin, root })
+  bindDefoldBuilderSettings({ window, origin, config: paths.config })
   ipcMain.handle('asset-viewer:choose-folder', async (event, language) => {
     if (event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame ||
         !event.senderFrame?.url.startsWith(origin + '/')) return null

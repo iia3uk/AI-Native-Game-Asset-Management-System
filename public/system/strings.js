@@ -16,6 +16,10 @@ export const strings = {
     schema: 'Схема', errorLog: 'Журнал запуска найден', noErrorLog: 'Журнал ошибки запуска отсутствует',
     missingEngine: 'Установка не обнаружена', unknownEngine: 'Версия неизвестна',
     defoldExtension: 'Показать расширение Defold', defoldExtensionMissing: 'Файл расширения Defold недоступен.',
+    defoldBuilders: 'Сборщики Defold', defoldBuilderConnect: 'Подключить установленный Defold…',
+    defoldBuilderClear: 'Отключить сборщики', defoldBuilderHint: 'Подключите редактор для проверки экспорта встроенным Bob.',
+    defoldBuilderChecking: 'Проверяем встроенный Bob…', defoldBuilderInvalid: 'Выберите файл запуска Defold с установленными Bob и Java.',
+    defoldBuilderUnavailable: 'Не удалось проверить встроенный Bob.',
   },
   en: {
     title: 'Settings', providers: 'AI providers', diagnostics: 'Diagnostics', engines: 'Engine manager',
@@ -34,5 +38,9 @@ export const strings = {
     schema: 'Schema', errorLog: 'Startup log found', noErrorLog: 'No startup error log',
     missingEngine: 'Installation not detected', unknownEngine: 'Unknown version',
     defoldExtension: 'Show Defold extension', defoldExtensionMissing: 'The Defold extension file is unavailable.',
+    defoldBuilders: 'Defold builders', defoldBuilderConnect: 'Connect installed Defold…',
+    defoldBuilderClear: 'Disconnect builders', defoldBuilderHint: 'Connect an editor to validate exports with its bundled Bob.',
+    defoldBuilderChecking: 'Checking bundled Bob…', defoldBuilderInvalid: 'Choose the Defold launcher with Bob and Java installed.',
+    defoldBuilderUnavailable: 'Could not verify bundled Bob.',
   },
 }

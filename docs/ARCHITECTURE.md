@@ -2,6 +2,8 @@
 
 `core/catalog/projects/handoff/` plans and stages verified media exports. `core/engines/defold/` reads editor metadata, generates native resources and runs Bob on an isolated staging project. `core/engines/defold/editor/` verifies an export before generating project-relative resources for editor import.
 
+The engine inventory reads Defold launch history alongside standard installation directories. `desktop/defold/builder-settings.mjs` records editors chosen through the native picker in the app configuration directory. The shared builder resolver selects the approved editor that matches the export target. The service, CLI and editor integration use the same resolver and handoff build.
+
 Direct editor imports of saved collections reuse the scoped handoff planner with physics from the editor's open project. The confirmed installer preserves the project settings and rechecks membership, media evidence and the target before the final rename.
 
 The automation rule can capture export settings from an active Defold workspace. `core/processing/automation/defold-profile.mjs` resolves the platform, effective quality limits, optional build and linked physics. The run copies the rule's settings and passes this profile to the shared handoff planner. The source workspace and package collection keep their existing settings.

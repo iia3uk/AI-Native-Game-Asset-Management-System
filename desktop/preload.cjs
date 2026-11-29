@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('assetViewerDesktop', {
   setLanguage: value => { language = value === 'en' ? 'en' : 'ru' },
   chooseFolder: () => ipcRenderer.invoke('asset-viewer:choose-folder', language),
   revealDefoldExtension: () => ipcRenderer.invoke('asset-viewer:reveal-defold-extension'),
+  defoldBuilders: action => ipcRenderer.invoke('asset-viewer:defold-builders', action, language),
   cleanupSource: jobId => ipcRenderer.invoke('asset-viewer:cleanup-source', jobId, language),
   archiveSource: (jobId, action) => ipcRenderer.invoke('asset-viewer:archive-source', jobId, action, language),
   cleanupFolderRun: (id, action) => ipcRenderer.invoke('asset-viewer:cleanup-folder-run', id, action, language),

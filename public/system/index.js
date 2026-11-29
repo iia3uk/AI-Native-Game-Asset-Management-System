@@ -1,5 +1,6 @@
 import { renderEngineInventory } from '../shared/engine-inventory.js'
 import { bindWorkspaceLanguage } from '../shared/workspace-language.js'
+import { mountDefoldBuilders } from './defold-builders.js'
 import { mountDiagnostics } from './diagnostics.js'
 import { mountProviderSettings } from './providers.js'
 import { strings } from './strings.js'
@@ -12,6 +13,7 @@ export function mountSystemSettings({ json, post }) {
   const text = () => strings[language()]
   const providers = mountProviderSettings($('providers'), { json, post, text })
   const diagnostics = mountDiagnostics($('diagnostics'), { json, post, text, language })
+  const defoldBuilders = mountDefoldBuilders($('defold-builders'), text)
   const buttons = [...dialog.querySelectorAll('[data-pane]')]
   const reloadEngines = $('refresh-engines')
   const defoldExtension = $('defold-extension')
@@ -27,6 +29,7 @@ export function mountSystemSettings({ json, post }) {
   async function loadEngines() {
     if (reloadEngines.disabled) return
     reloadEngines.disabled = true
+    void defoldBuilders.load()
     $('engine-status').textContent = text().loading
     try {
       inventory = await json('/api/index/engines')
@@ -44,6 +47,7 @@ export function mountSystemSettings({ json, post }) {
     dialog.lang = language()
     for (const node of dialog.querySelectorAll('[data-label]')) node.textContent = text()[node.dataset.label]
     for (const { translate } of Object.values(views)) translate()
+    defoldBuilders.translate()
     extensionStatus.textContent = text().defoldExtensionMissing
   }
 

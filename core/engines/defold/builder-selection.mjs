@@ -1,8 +1,11 @@
 import { extname } from 'node:path'
+import { dataPaths } from '../../config/data-paths.mjs'
 import { IndexInputError } from '../../index/index-errors.mjs'
 import { absolutePath } from '../discovery-files.mjs'
 import { inspectBob } from './bob.mjs'
-import { assertBobTarget, defoldVersion } from './build-target.mjs'
+import { assertBobTarget, defoldVersion, matchesDefoldBuild } from './build-target.mjs'
+import { readEditorBuilders } from './builder-preferences.mjs'
+import { editorBobInstallation } from './editor-builder.mjs'
 
 function candidates(text) {
   if (!text) return new Map()
@@ -29,8 +32,18 @@ export async function selectDefoldBob(project, signal, env = process.env) {
   const target = project.defoldTarget
   const versioned = target && candidates(env.ASSET_VIEWER_DEFOLD_BOBS).get(target.version)
   const path = versioned || env.ASSET_VIEWER_DEFOLD_BOB
-  if (!path) return null
-  const bob = await inspectBob(path, project.platform, signal)
-  assertBobTarget(target, bob.stamp)
-  return bob
+  if (path) {
+    const bob = await inspectBob(path, project.platform, signal)
+    assertBobTarget(target, bob.stamp)
+    return bob
+  }
+  for (const executable of await readEditorBuilders(dataPaths(env).config)) {
+    signal.throwIfAborted()
+    const editor = await editorBobInstallation(executable)
+    if (!editor || target && !matchesDefoldBuild(target, editor.build)) continue
+    const bob = await inspectBob(editor.jar, project.platform, signal, editor)
+    assertBobTarget(editor.build, bob.stamp)
+    return bob
+  }
+  return null
 }
