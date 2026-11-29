@@ -242,6 +242,7 @@ export class ModelStage {
     this.grid.scale.setScalar(Math.max(.015, Math.max(size.x, size.y, size.z) / 3.5))
     this.grid.position.y = -Math.max(.0002, size.length() * .0002)
     this.fit()
+    if (!this.element.hidden) this.renderer.render(this.scene, this.camera)
     let meshes = 0
     let triangles = 0
     for (const { mesh, defaultVisible } of parts.meshes) {

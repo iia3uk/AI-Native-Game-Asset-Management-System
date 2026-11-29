@@ -13,6 +13,9 @@ import { checkedPath, fileInfo, readBoundedText } from './core/files/asset-files
 import { dataPaths } from './core/config/data-paths.mjs'
 import { generateFixtures } from './scripts/generate-fixtures.mjs'
 import { indexRoutes } from './core/http/index-http.mjs'
+import { fabNativeRoutes } from './core/http/fab-native.mjs'
+import { servePainterProject } from './core/engines/substance-painter/preview.mjs'
+import { serveUnrealPreview } from './core/engines/unreal/viewer/file-preview.mjs'
 import { sharedDirectoryAvailable } from './core/packages/storage/shared.mjs'
 
 const project = fileURLToPath(new URL('.', import.meta.url))
@@ -55,6 +58,7 @@ const indexed = indexRoutes({ paths,
   ignoredWatchPaths: [paths.cache, paths.backups, paths.imports], json, body, allowsWrite,
   exportProtectedRoots: [paths.data, paths.cache, paths.config, library],
   openFolder: openIndexedFolder, invalidateFolder: invalidateIndexedFolder, viewerFile: indexedViewerFile })
+const fabNative = fabNativeRoutes({ library, fabJson, isAsset, json, allowsWrite, safeFile, sendFile })
 
 async function safeFile(base, subpath) {
   const file = await fileInfo(base, subpath)
@@ -274,6 +278,14 @@ async function handleFolder(request, response, path) {
       }
     }
   }
+  if (request.method === 'POST' && (route === 'painter' || route === 'painter-preview')) {
+    const file = folder.fileIds.get(fileId)
+    if (file?.ext === 'spp') return servePainterProject(folder.root, file, response, json, route === 'painter-preview')
+  }
+  if (request.method === 'POST' && route === 'unreal-preview') {
+    const file = folder.fileIds.get(fileId)
+    if (file?.ext === 'uasset') return serveUnrealPreview(folder.root, file, response, json)
+  }
   return json(response, 404, { error: 'Файл или папка отсутствует' })
 }
 
@@ -326,7 +338,7 @@ const server = createServer(async (request, response) => {
   response.setHeader('X-Content-Type-Options', 'nosniff')
   response.setHeader('Referrer-Policy', 'no-referrer')
   response.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
-  response.setHeader('Content-Security-Policy', `default-src 'self'; script-src 'self' 'sha256-${importMapHash}' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`)
+  response.setHeader('Content-Security-Policy', `default-src 'self'; script-src 'self' 'sha256-${importMapHash}' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`)
   try {
     const activePort = server.address()?.port
     const host = request.headers.host
@@ -365,10 +377,12 @@ const server = createServer(async (request, response) => {
       await handleFolder(request, response, path)
       return
     }
+    if (request.method === 'POST' && await fabNative.action(request, response, path)) return
     if (!['GET', 'HEAD'].includes(request.method)) {
       json(response, 405, { error: 'Метод недоступен' })
       return
     }
+    if (await fabNative.output(request, response, path)) return
     if (path === '/api/review') {
       json(response, 200, await loadReview())
     } else if (path === '/api/library') {

@@ -5,6 +5,7 @@ import { requireLayout, skipUnrealString, unrealExportStride, unrealObjectTables
 export { requireLayout, skipUnrealString } from '../package-tables.mjs'
 
 const editorLayouts = new Map([
+  [513, { editorVersion: 17, importStride: 28, localizationId: false }],
   [514, { editorVersion: 20, importStride: 28, localizationId: false }],
   [518, { editorVersion: 37, importStride: 28, localizationId: true }],
   [522, { editorVersion: 40, importStride: 36, localizationId: true }],

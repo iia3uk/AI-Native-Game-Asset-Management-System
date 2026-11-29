@@ -4,6 +4,9 @@ The current development version is `0.1.3`.
 
 ## Catalog
 
+- Fab Blender files use the same preview converter as local folders. Electron opened the real FANTASTIC Dungeon Pack architecture with resolved textures. In Greenwood Fantasy Village, the Blueprint card linked its typed mesh import and Electron rendered the referenced geometry. The existing batch import with UE Viewer exported 146 GLBs and linked textures on 100 models from Greenwood.
+- Substance Painter projects expose stored mesh and texture-set metadata. Electron opened the Adobe MeetMat `.spp` directly with 56,424 rendered triangles and all three texture-set names. A companion glTF export supplies the painted materials.
+
 - Legacy UE Viewer normal maps now use a tangent frame derived from UVs when a mesh exports invalid tangents. Electron rendered both SM_G_Crystal_Pile_01 and SM_G_Crystal_02 in color. The same session verified MoltenElemental's Attack poses, 47 clips across the four elemental rigs and both textured materials on SM_Tree_2.
 
 - Local-folder previews can load matching PSA sidecars from a legacy UE Viewer export. The real StylizedElementals pack exposed all 47 clips across four rigs in Electron. The Shadow Elemental retained its color on the arms and head, and Walk visibly changed its pose. Both legacy SM_Tree_2 previews used their verified bark map and foliage tints with the existing cutout. S_TrailMesh_2 uses WorldGridMaterial in the original static mesh and shows a placeholder notice when opened from the legacy export.

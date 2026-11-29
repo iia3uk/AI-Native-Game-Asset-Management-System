@@ -12,6 +12,8 @@ import { label, normalize, sizeLabel } from './catalog/format.js'
 import { renderPackList } from './catalog/pack-list.js'
 import { renderFileList } from './catalog/file-list.js'
 import { ensurePreview } from './preview/loaders/prepare.js'
+import { painterCompanion, painterError, painterInstructions, painterSummary, readPainterProject } from './preview/native/painter.js'
+import { isUnrealSourceFile, mountFabUnrealImport, readUnrealPreview, showBlueprintMeshes, unrealPreviewMessage } from './preview/native/unreal.js'
 import { withActorXPreview } from './preview/loaders/actorx.js'
 import { json, post } from './shared/http.js'
 import { mountIndex } from './library/index.js'
@@ -32,7 +34,7 @@ const ui = Object.fromEntries([
   'fit', 'zoom-in', 'zoom-out', 'rotate', 'wireframe', 'texture-tools', 'texture-variant', 'animation-tools', 'animation', 'animation-in-place', 'play', 'model-stats',
   'view-options', 'lighting', 'part-tools', 'preview-part', 'color-source',
   'selected-name', 'decision', 'note', 'save-note', 'notice', 'file-tabs', 'model-textures', 'file-search', 'file-list',
-  'license', 'fab-link', 'source-link',
+  'license', 'fab-link', 'source-link', 'native-file-detail', 'fab-unreal-import', 'blueprint-models',
   'fab-mode', 'open-folder', 'demo-mode', 'folder-tools', 'folder-root', 'rescan-folder', 'folder-dialog', 'folder-form',
   'folder-path', 'folder-pick', 'folder-status', 'folder-cancel', 'folder-submit', 'library-title', 'category-wrap',
   'folder-browser', 'add-folder', 'remove-folder',
@@ -49,6 +51,9 @@ const { localFolders, userFolders, savedFolders, saveFolders, registerFolder, re
 const classification = createClassification(localStorage)
 const { folderCategory, modelCategory, categoryLabel, fillCategories, categoryValue } = classification
 const viewerRelations = mountViewerRelations($('viewer-relations'), { json, post, openPreview: openIndexedPreview })
+const fabUnrealImport = mountFabUnrealImport(ui['fab-unreal-import'], ui.notice, {
+  state, stage: path => indexed.stageFolderProcessing(path, 'quick'),
+})
 let localSelection
 let stage
 let pendingSave = false
@@ -118,7 +123,7 @@ async function thumbnailInput(pack, category, candidateIds) {
   if (folder) candidates.push(...models.filter(file => file.convertible && !file.preview)
     .sort((a, b) => a.size - b.size).slice(0, 4))
   return { files: candidates, resources: modelResources(folder, data.files),
-    unityMaterials: data.unityMaterials, prepare: file => ensurePreview(file, folder) }
+    unityMaterials: data.unityMaterials, prepare: file => ensurePreview(file, folder, pack) }
 }
 
 function updateTabs() {
@@ -299,7 +304,13 @@ async function selectFile(file, { assetId, transitioning = false } = {}) {
   const load = ++state.load
   state.actorXLoad?.abort()
   state.actorXLoad = null
+  state.nativeLoad?.abort()
+  state.nativeLoad = null
+  ui['native-file-detail'].hidden = true
+  ui['blueprint-models'].hidden = true
+  ui['blueprint-models'].replaceChildren()
   state.file = file
+  fabUnrealImport.select(file)
   if (transitioning) viewerRelations.hide()
   else viewerRelations.select(file && state.folder?.indexed ? {
     id: assetId, key: state.folder.id + '/' + file.id, name: file.name,
@@ -360,6 +371,40 @@ async function selectFile(file, { assetId, transitioning = false } = {}) {
   renderFiles(true)
   renderDecision()
   if (!file) return status(() => state.folder ? tr('В папке нет подходящих файлов.', 'No matching files in this folder.') : tr('В этом наборе нет выбранного файла.', 'No file is selected in this pack.'))
+  if (isUnrealSourceFile(file)) {
+    const controller = state.nativeLoad = new AbortController()
+    status(() => tr('Читаю ресурс Unreal…', 'Reading Unreal asset…'))
+    let result
+    try {
+      result = await readUnrealPreview(file, state.folder, state.active, controller.signal)
+    } catch (error) {
+      if (load === state.load) status(() => errorText(error))
+      return
+    }
+    if (load !== state.load) return
+    state.nativeLoad = null
+    if (!result.blob) {
+      if (result.blueprint && !showBlueprintMeshes(ui['blueprint-models'], result.blueprint, state.active.files,
+        asset => {
+          ui['file-search'].value = ''
+          state.kind = 'all'
+          void selectFile(asset)
+        })) {
+        return status(() => tr('Blueprint Unreal. Связанные модели в этом наборе не найдены.',
+          'Unreal Blueprint. No referenced models were found in this pack.'))
+      }
+      return status(() => unrealPreviewMessage(result))
+    }
+    const preview = imageObjectUrl = URL.createObjectURL(result.blob)
+    const kind = result.format === 'glb' ? 'model' : result.format === 'png' ? 'image' : 'audio'
+    file = { ...file, kind, preview, previewFormat: result.format, ...(kind === 'audio' && { ext: result.format }) }
+    if (kind === 'model') {
+      ui['native-file-detail'].hidden = false
+      showViewerText(ui['native-file-detail'], () => tr(
+        'Геометрия из Unreal. Исходные материалы можно восстановить при импорте набора.',
+        'Geometry from Unreal. Use pack import to recover supported source materials.'))
+    }
+  }
   if (audioPreview.show(file)) return status('')
   if (file.kind === 'image' && file.previewIssue === 'unity-texture-preview-unavailable') {
     return status(() => tr('Уменьшенная копия недоступна. Полное изображение доступно справа.', 'Thumbnail unavailable. The full image is available in the details panel.'))
@@ -397,15 +442,40 @@ async function selectFile(file, { assetId, transitioning = false } = {}) {
     image.src = preview
     return
   }
-  if (file.kind !== 'model' || (!file.preview && !file.convertible)) {
+  let modelFile = file
+  if (file.ext === 'spp') {
+    const companion = painterCompanion(file, state.folder?.resources ?? state.active.files)
+    const controller = state.nativeLoad = new AbortController()
+    let result
+    status(() => tr('Читаю проект Substance 3D Painter…', 'Reading the Substance 3D Painter project…'))
+    try {
+      result = await readPainterProject(file, state.folder, state.active, controller.signal, !companion)
+    } catch (error) {
+      if (load === state.load) status(() => errorText(error))
+      return
+    }
+    if (load !== state.load) return
+    state.nativeLoad = null
+    if (!result.project) return status(() => painterError(result.code))
+    ui['native-file-detail'].hidden = false
+    showViewerText(ui['native-file-detail'], () => painterSummary(result.project, result.blob))
+    if (companion) modelFile = companion
+    else if (result.blob) {
+      const preview = imageObjectUrl = URL.createObjectURL(result.blob)
+      modelFile = { ...file, kind: 'model', preview, previewFormat: 'glb' }
+    } else return status(() => painterInstructions(file))
+  } else if (['sbs', 'sbsar'].includes(file.ext)) {
+    return status(() => painterInstructions(file))
+  }
+  if (modelFile.kind !== 'model' || (!modelFile.preview && !modelFile.convertible)) {
     return status(() => file.previewIssue ? tr('Не удалось создать GLB-превью. Исходник доступен справа.', 'Could not create a GLB preview. The source file is available in the details panel.') :
       tr('Для этого файла нет браузерного предпросмотра. Исходник доступен справа.', 'A browser preview is unavailable for this file. The source file is available in the details panel.'))
   }
   try {
-    let preview = file
-    if (file.convertible && !file.preview) {
+    let preview = modelFile
+    if (modelFile.convertible && !modelFile.preview) {
       status(() => tr('Blender готовит предпросмотр…', 'Blender is preparing a preview…'))
-      try { preview = await ensurePreview(file, state.folder) }
+      try { preview = await ensurePreview(modelFile, state.folder, state.active) }
       catch (error) {
         if (load === state.load) {
           state.previewFailed = true

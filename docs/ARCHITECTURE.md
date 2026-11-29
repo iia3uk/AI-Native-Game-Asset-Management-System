@@ -10,6 +10,10 @@ The automation rule can capture export settings from an active Defold workspace.
 
 `server.mjs` is the loopback HTTP adapter. The browser renderer starts in `public/app.js`. Fab remains a separate file-backed source. The browser components use the following boundaries.
 
+Fab native previews bind a file ID to its catalog entry and extracted version directory in `core/library/fab/`. Blender reuses its existing local-folder converter. Unreal per-file previews use a bounded worker and the existing static-mesh and source-media readers. Typed Blueprint mesh imports link back to the active pack. The bulk action opens the existing folder import workflow with that pack's extracted root.
+
+`core/engines/substance-painter/` reads fixed HDF5 project datasets in an isolated WASM filesystem. Windows geometry preview uses the ASSIMP importer shipped with the standard installed Painter and publishes a neutral GLB. The viewer can display Painter's authored glTF export as a project companion when present.
+
 - `public/catalog/` owns folder sessions, saved categories, and the pack and file list views.
 - `public/library/` owns the indexed library interface, quality profiles and cached thumbnails. The importer is in `public/package-importer/`.
 - `public/preview/loaders/` loads models, decodes images and resolves preview resources. `public/preview/materials/` binds textures and normalizes preview materials. `public/preview/scene/` handles parts, root motion, camera framing and resource disposal. Camera fitting samples active draw ranges and uses the authored material side and world winding. The stage applies the chosen camera direction before rendering.

@@ -32,6 +32,7 @@
     "@modelcontextprotocol/sdk": "1.32.2",
     "@threenative/raw-unreal": "0.1.26",
     "electron-updater": "6.8.12",
+    "h5wasm": "0.10.3",
     "rhino3dm": "8.32.1",
     "three": "^0.187.0",
     "zod": "4.6.7"
@@ -77,7 +78,8 @@
     "asarUnpack": [
       "scripts/export-blend.py",
       "integrations/defold/*.editor_script",
-      "core/engines/blender/scripts/*.py"
+      "core/engines/blender/scripts/*.py",
+      "core/engines/substance-painter/export-mesh.ps1"
     ],
     "win": {
       "icon": "public/brand/asset-viewer.ico",

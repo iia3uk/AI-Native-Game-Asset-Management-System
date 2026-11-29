@@ -3,6 +3,7 @@ import { json, post } from '../shared/http.js'
 import { readLocal, storageNamespace, storedValue } from './viewer-storage.js'
 
 const foldersStorage = storageNamespace + '.folders.v1'
+const blenderFormats = new Set(['blend', 'usd', 'usda', 'usdc', 'usdz', 'abc'])
 export const localTextures = file => file.kind === 'image' && (file.preview || convertedImages.has(file.ext))
 
 export function createFolderCatalog(storage) {
@@ -50,7 +51,9 @@ export function createFolderCatalog(storage) {
     const folder = pack.folderKey && localFolders.get(pack.folderKey)
     const url = folder ? `/api/folder/${folder.id}/group/${pack.groupId}` : '/api/packs/' + pack.id
     if (!packRequests.has(url)) {
-      const request = json(url).catch(error => { packRequests.delete(url); throw error })
+      const request = json(url).then(document => folder ? document : { ...document, files: document.files.map(file =>
+        file.kind === 'model' && blenderFormats.has(file.ext) ? { ...file, convertible: true } : file) })
+        .catch(error => { packRequests.delete(url); throw error })
       packRequests.set(url, request)
     }
     return packRequests.get(url)

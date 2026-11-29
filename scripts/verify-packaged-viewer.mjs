@@ -275,6 +275,7 @@ export default async function verifyPackagedViewer({ appOutDir, electronPlatform
     if (!extractFile(archive, normalize(path)).includes(marker)) throw new Error('Missing skinning patch in app.asar: ' + path)
   }
   await access(join(resources, 'app.asar.unpacked', 'scripts', 'export-blend.py'))
+  await access(join(resources, 'app.asar.unpacked', 'core', 'engines', 'substance-painter', 'export-mesh.ps1'))
   await access(join(resources, 'app.asar.unpacked', 'integrations', 'defold', 'asset_viewer.editor_script'))
   for (const path of [
     'AssetViewer.UnityBundle.exe', 'AssetViewer.UnityBundle.dll', 'AssetsTools.NET.dll', 'coreclr.dll',

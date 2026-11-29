@@ -73,5 +73,5 @@ export function unrealObjectTables(bytes, { layout, importOffset, importCount, i
     requireLayout(matches.length <= 1)
     return matches[0] ?? null
   }
-  return { layout, nameAt, imported, exported, topLevel }
+  return { layout, nameAt, imported, importCount, exported, topLevel }
 }

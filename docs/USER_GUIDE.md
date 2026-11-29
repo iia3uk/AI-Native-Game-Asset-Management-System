@@ -2,6 +2,10 @@
 
 ## Preview an asset
 
+- **Blender.** Select a `.blend` file in Fab or Local folders. Asset Viewer uses an installed Blender in the background and opens a temporary GLB. Textures that are packed or can be resolved inside the selected folder are included when the exporter supports them.
+- **Unreal.** Select a `.uasset` to preview supported static geometry, textures or audio. For supported Blueprints, the details panel links to the mesh assets named by the package. To process the whole Fab download in the desktop app, select **Process Unreal pack**, choose the output directory and start the existing import. Blueprint graphs and levels require Unreal.
+- **Substance 3D Painter.** Select an `.spp` to inspect its stored mesh and configured texture sets. On Windows, the standard Painter installation also supplies the decoder for an interactive geometry preview. For painted materials, use **File → Export Textures → glTF PBR Metal Roughness** in Painter. Add the resulting `.glb` or `.gltf` with its companions next to the `.spp`, using the same basename, and rescan. A same-named subfolder also works. [Adobe export templates](https://experienceleague.adobe.com/en/docs/substance-3d-painter/using/export/output-templates/default-output-templates/predefined-presets)
+
 Open **Демобиблиотека** to try the generated cabin, pine and rocks, and textured pennant. Select a group on the left and an asset on the right. Use the mouse to orbit and zoom. Toggle **Сетка** for wireframe or **Часть** to inspect a single part. The cabin has a **Turntable** clip available in the animation controls.
 
 Use **Локальные папки** to open an existing folder without creating a database library. Use the existing **Fab** tab for an optional Fab catalog. For the full list of formats and texture overrides, see [README.ru.md](../README.ru.md).
