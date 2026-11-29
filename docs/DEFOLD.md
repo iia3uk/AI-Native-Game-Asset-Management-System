@@ -49,7 +49,7 @@ Defold 1.14.0 uses the base-color material profile. A Bob distribution with `glt
 
 ## Optional editor commands
 
-Install Asset Viewer with Windows Setup. Open **Settings → Engine manager → Show Defold extension**. Copy `asset_viewer.editor_script` into the Defold project and choose **Project → Reload Editor Scripts**. Choose **Edit → Asset Viewer: Configure application** and select the installed `Asset Viewer.exe`. Defold remembers that path in the user's editor preferences. **Open library** opens the Windows app. **Find resources** searches its existing local index and shows file metadata and available dependencies. These commands use the runtime bundled with Asset Viewer and work offline.
+Install Asset Viewer with Windows Setup. Open **Settings → Engine manager → Show Defold extension**. Copy `asset_viewer.editor_script` into the Defold project and choose **Project → Reload Editor Scripts**. Choose **Edit → Asset Viewer: Configure application** and select the installed `Asset Viewer.exe`. Defold remembers that path in the user's editor preferences. **Open library** opens the Windows app. **Find resources** searches its existing local index and shows file metadata and available dependencies. Choose **Review game object import** in the metadata dialog to import a supported model, image or sound directly. Confirmation installs the object and its dependencies in a fresh resource folder. A configured Bob checks the isolated import against the editor build. Without Bob the base-color profile is used and the result records `bob-not-run`. These commands use the runtime bundled with Asset Viewer and work offline.
 
 For import, choose **Import ready game object** or **Import ready collection**. Select a published `Handoff` folder, review the project and file count, then confirm. The installer checks the plan and source hashes and generates resources under a fresh `asset-viewer-import-*/content/` folder. A selected model includes its verified dependencies. The verified PBR profile carries over when the editor's version and `editor.engine_sha1` match the successful Bob build. Other editor builds use the base-color profile. [Editor scripts](https://defold.com/manuals/editor-scripts/) · [Editor API](https://defold.com/ref/editor-lua/).
 
@@ -71,9 +71,12 @@ asset-viewer project-handoff PROJECT_ID COLLECTION_ID --destination "C:/exports"
 asset-viewer project-handoff PROJECT_ID COLLECTION_ID --destination "C:/exports" --plan-key PLAN_KEY --json
 asset-viewer automation-defold FINISHED_RUN_ID --destination "C:/exports" --json
 asset-viewer defold-install "C:/exports/AssetViewer-defold-XXXXXX/Handoff" "C:/games/MyGame/game.project" --json
+asset-viewer defold-import-asset ASSET_ID "C:/games/MyGame/game.project" --json
 ```
 
 Without `--destination`, `automation-defold` prepares projects from completed package jobs in that workflow run. With an explicit destination it publishes reviewed-format collections to new folders and reports failures and skipped assets. `defold-install` previews by default. Pass the returned `--plan-key` to install. Use `--asset` with an indexed asset ID for one object or omit it for a collection. Pass `--editor-version` and `--editor-sha1` on both calls to check against the handoff's Bob build.
+
+`defold-import-asset` provides the editor search-to-import path for scripts and CLI callers. Preview the selected indexed asset with the desired editor version and SHA-1. Pass the returned `--plan-key` with the same options to install the generated object.
 
 The local MCP server exposes `plan_defold_collection` and `export_defold_collection` only when the operator configures an existing folder via `ASSET_VIEWER_MCP_DEFOLD_EXPORT` and explicitly allows both project and library IDs. Preview yields a collection-specific key. A user-approved export creates a new folder inside the configured destination. See [MCP scopes](MCP.md).
 

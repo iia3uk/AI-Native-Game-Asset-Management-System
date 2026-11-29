@@ -34,6 +34,8 @@ const fixture = { 'Panel.gltf': JSON.stringify(panel.document), 'Panel.bin': pan
 await Promise.all(Object.entries(fixture).map(([name, data]) => writeFile(join(libraryRoot, name), data)))
 
 const app = await startServer(root)
+const env = { ...process.env, ASSET_VIEWER_DATA_DIR: join(root, 'data'), FAB_ASSETS_ROOT: app.fab,
+  ASSET_VIEWER_DEFOLD_BOB: fallbackBob, ASSET_VIEWER_DEFOLD_BOBS: JSON.stringify({ [version]: bob }) }
 let result
 try {
   async function read(response) {
@@ -55,8 +57,6 @@ try {
     action: 'add', assetIds: assets.filter(asset => asset.ext !== 'bin').map(asset => asset.id),
   })
   const args = [cli, 'project-handoff', project.id, collection.id, '--destination', destination, '--json']
-  const env = { ...process.env, ASSET_VIEWER_DATA_DIR: join(root, 'data'), FAB_ASSETS_ROOT: app.fab,
-    ASSET_VIEWER_DEFOLD_BOB: fallbackBob, ASSET_VIEWER_DEFOLD_BOBS: JSON.stringify({ [version]: bob }) }
   const call = async (...options) => JSON.parse((await run(process.execPath, [...args, ...options], { env })).stdout)
   await assert.rejects(call(), /Проект нацелен на Defold/)
   assert.deepEqual(await readdir(destination), [])
@@ -105,6 +105,27 @@ assert.deepEqual((await readdir(importTarget)).sort(), ['game.project', 'test.in
 const installed = await install('--editor-sha1', sha1, '--plan-key', installation.key)
 assert.equal(installed.objects.length, 4)
 assert.equal(await readFile(targetConfig, 'utf8'), settings)
+const staticAsset = result.entries.find(entry => entry.source.ext === 'gltf').source.id
+const importAsset = async (...args) => JSON.parse((await run(process.execPath, [cli, 'defold-import-asset', staticAsset,
+  targetConfig, '--editor-version', version, '--editor-sha1', sha1, '--json', ...args], { env })).stdout)
+const before = await readdir(importTarget)
+const indexedPlan = await importAsset()
+assert.equal(indexedPlan.compatibility, 'bob-build-planned')
+assert.equal(indexedPlan.profile, result.native.profile)
+assert.equal(indexedPlan.files, 3)
+assert.deepEqual(await readdir(importTarget), before)
+await writeFile(targetConfig, settings.replace('Editor Import Verification', 'Edited settings'))
+await assert.rejects(importAsset('--plan-key', indexedPlan.key), /Проверьте импорт снова/)
+assert.deepEqual(await readdir(importTarget), before)
+await writeFile(targetConfig, settings)
+const direct = await importAsset('--plan-key', indexedPlan.key)
+assert.equal(direct.compatibility, 'bob-build-pass')
+assert.equal(direct.editorCompatibility, 'same-engine-build')
+assert.equal(direct.objects.length, 1)
+assert.equal(await readFile(targetConfig, 'utf8'), settings)
+await writeFile(targetConfig, settings + '[bootstrap]\nmain_collection = ' + direct.collection + 'c\n')
+await run('java', ['-jar', bob, '--root', importTarget, '--platform', 'x86_64-win32', 'build'], { timeout: 180_000 })
+console.log('Bob compiled the game object imported directly from the index and its dependencies.')
 await writeFile(targetConfig, settings + '[bootstrap]\nmain_collection = ' + installed.collection + 'c\n')
 await run('java', ['-jar', bob, '--root', importTarget, '--platform', 'x86_64-win32', 'build'], { timeout: 180_000 })
 console.log('Bob compiled the editor-imported collection with rebased Defold resource paths.')
@@ -140,5 +161,6 @@ if (mode === '--run') {
 await writeFile(join(root, 'verification.json'), JSON.stringify({ bobVersion, defoldTarget, bob: stamp, project: result.directory,
   executable: join(cwd, exe), collection: result.native.collection, runtime: mode === '--run' ? 'pass' : 'not-run',
   profile: result.native.profile,
+  indexedImport: { status: direct.compatibility, profile: direct.profile, resources: direct.objects, files: direct.files },
   editorImport: { status: 'bob-build-pass', compatibility: installation.editorCompatibility,
     differentEngineBuild: differentBuild.editorCompatibility, project: targetConfig, collection: installed.collection } }, null, 2))

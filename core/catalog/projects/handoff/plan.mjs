@@ -7,7 +7,7 @@ import { exportDestination, verifyExportSpace } from '../../../packages/export/p
 import { packageHashPattern, validPackageSegment } from '../../../packages/source.mjs'
 import { sharedDirectoryAvailable } from '../../../packages/storage/shared.mjs'
 import { projectBudget } from '../recommend.mjs'
-import { libraryScope } from '../settings.mjs'
+import { libraryScope, projectId as checkedId } from '../settings.mjs'
 import { handoffAssetLimit, handoffProfile } from './profile.mjs'
 import { defoldLayout } from '../../../engines/defold/resources.mjs'
 import { readDefoldProject } from '../../../engines/defold/project.mjs'
@@ -24,6 +24,22 @@ const byteLimit = 8 * 1024 ** 3
 const portableKey = path => path.normalize('NFC').toLowerCase()
 const safePath = path => path.length <= 2048 && path.split('/').every(segment => validPackageSegment(segment, 255))
 const samePath = (row, asset) => row?.id === asset.id && row.path === asset.path && row.hash === asset.hash && row.size === asset.size
+
+export async function prepareIndexedDefoldAsset(index, id, { physics, importDirectory, signal }) {
+  const details = index.inspect(checkedId(id))
+  const asset = details?.asset
+  if (!asset || asset.missingSince || !asset.hash) throw new IndexInputError('Выбранный ассет недоступен.')
+  const profile = handoffProfile('defold')
+  const collisions = defoldCollisionLookup(index, importDirectory, null, signal)
+  const { files, issue, ...options } = await planAsset(index, details, profile, { maxFileMiB: null }, {},
+    signal, physics, collisions)
+  if (!files) throw new IndexInputError('Ассет пока нельзя импортировать в Defold. ' + issue, { code: issue })
+  const bytes = files.reduce((total, file) => total + file.size, 0)
+  if (files.length > 400 || bytes > byteLimit) throw new IndexInputError('Превышен лимит размера передачи.')
+  const source = { id, name: asset.name, ext: asset.ext, path: asset.path, libraryId: asset.libraryId }
+  const entry = { source, entry: files[0].path, files: files.map(file => file.path), ...options }
+  return { folder: profile.folder, files, entry, bytes }
+}
 
 async function indexedFiles(index, asset, paths, folder, signal) {
   const storage = index.libraryStorage(asset.libraryId)

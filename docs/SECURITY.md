@@ -6,6 +6,8 @@ Library roots are explicit selections. Paths to child files are checked against 
 
 Defold project connection and resource inspection are read-only. Collection exports protect connected projects and libraries and publish a fresh folder after SHA-256 verification. Bob is enabled by a trusted local launch setting and builds an isolated project. Editor import accepts verified media from a selected handoff, regenerates native resources and requires confirmation bound to the target and contents. It creates a fresh project subdirectory. Scoped MCP export is opt-in and uses a fixed local destination with explicit project and library allowlists.
 
+Direct editor import opens the catalog read-only and accepts one indexed asset ID. The review key includes the target directory identity, project settings digest, media hashes and editor build. Publication verifies the indexed source and stages optional Bob validation outside the target. The installer rechecks the reviewed inputs before publishing a new resource folder and rejects targets inside a library or managed storage.
+
 Automated Defold export requires an explicitly saved local staging destination. The worker rechecks directory identity and rejects destinations under a `game.project` before publication. A mismatched existing export is reported for review. Resume cleanup only considers recorded temporary siblings whose identities still match.
 
 Defold reads authored Unreal shapes only from the recorded import that produced the exact model. It verifies the bounded shape document against the package artifact hash and rejects stale publication keys when the shape evidence changes. Editor import validates the embedded shapes and the destination's physics mode.

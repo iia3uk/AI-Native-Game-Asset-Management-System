@@ -12,7 +12,7 @@ import { importSource } from '../core/packages/source.mjs'
 import { importUnityBundle } from '../core/packages/unity/bundle/import.mjs'
 import { engineInventory } from '../core/engines/inventory.mjs'
 import { readDefoldProject } from '../core/engines/defold/project.mjs'
-import { installLocalDefoldHandoff } from './cli/defold-install.mjs'
+import { installLocalDefoldHandoff, installLocalIndexedDefoldAsset } from './cli/defold-install.mjs'
 import { inspectUnreal } from '../core/packages/unreal/inspect.mjs'
 import { exportUnrealWithEditor } from '../core/packages/unreal/export.mjs'
 import { extractUnrealPak } from '../core/packages/unreal/pak/import.mjs'
@@ -65,6 +65,8 @@ const commands = {
   'defold-project': { args: ['absolute-game.project'], options: {} },
   'defold-install': { args: ['absolute-handoff-folder', 'absolute-game.project?'],
     options: { asset: string, 'plan-key': string, 'editor-version': string, 'editor-sha1': string } },
+  'defold-import-asset': { args: ['asset-id', 'absolute-game.project?'],
+    options: { 'plan-key': string, 'editor-version': string, 'editor-sha1': string } },
   'thumbnail-cache': { args: [], options: { clear: flag, 'dry-run': flag } },
   profiles: { args: [], options: {} },
   profile: { args: ['profile-id'], options: { 'set-json': string, reset: flag } },
@@ -350,6 +352,9 @@ async function main([command, ...args]) {
   if (command === 'defold-project') return print(await readDefoldProject(input, { signal: AbortSignal.timeout(30_000) }), values.json)
   if (command === 'defold-install') return print(await installLocalDefoldHandoff(paths, input, setting, {
     asset: values.asset, key: values['plan-key'], editorVersion: values['editor-version'], editorSha1: values['editor-sha1'],
+  }), values.json)
+  if (command === 'defold-import-asset') return print(await installLocalIndexedDefoldAsset(paths, input, setting, {
+    key: values['plan-key'], editorVersion: values['editor-version'], editorSha1: values['editor-sha1'],
   }), values.json)
   if (command === 'unreal-inspect') {
     return print(await inspectUnreal(input, { signal: AbortSignal.timeout(120_000) }), values.json)

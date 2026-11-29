@@ -82,6 +82,51 @@ local function open_library()
     invoke(path, "open", nil, nil, false)
 end
 
+local function install(path, folder, asset, key)
+    local project = editor.external_file_attributes("game.project").path
+    local sha = type(editor.engine_sha1) == "string" and #editor.engine_sha1 == 40 and editor.engine_sha1 or nil
+    local args = folder and { "defold-install", folder, project } or { "defold-import-asset", asset, project }
+    table.insert(args, "--editor-version")
+    table.insert(args, editor.version)
+    table.insert(args, "--json")
+    if sha then
+        table.insert(args, "--editor-sha1")
+        table.insert(args, sha)
+    end
+    if folder and asset then
+        table.insert(args, "--asset")
+        table.insert(args, asset)
+    end
+    if key then
+        table.insert(args, "--plan-key")
+        table.insert(args, key)
+    end
+    return invoke(path, folder and "import" or "import-asset", json.encode({
+        folder = folder, project = project, asset = asset, key = key, editorVersion = editor.version, editorSha1 = sha,
+    }), args, key ~= nil)
+end
+
+local function confirm_import(path, folder, asset, plan)
+    local compatibility
+    if plan.compatibility == "bob-build-planned" then
+        compatibility = "Bob " .. plan.bob.version .. " will validate the staged resources."
+    elseif plan.editorCompatibility == "same-engine-build" then
+        compatibility = "Editor engine build matches the Bob build."
+    else
+        compatibility = "Editor engine build unverified. Materials use the base color profile."
+    end
+    local message = string.format("Project: %s\nAssets: %d\nSource files: %d\nMaterials: %s\n%s\nA new resource folder will be created.",
+        plan.targetProject, #plan.assets, plan.files, plan.profile, compatibility)
+    if plan.collisionIssues and #plan.collisionIssues > 0 then
+        message = message .. "\nCollision warnings: " .. table.concat(plan.collisionIssues, ", ")
+    end
+    if not present("Confirm Asset Viewer import", message, "Import") then return end
+    local result = install(path, folder, asset, plan.key)
+    present("Asset Viewer import complete", asset and result.objects[1] or result.collection)
+end
+
+local supported = { glb = true, gltf = true, png = true, jpg = true, jpeg = true, wav = true, ogg = true }
+
 local function search()
     local query = ""
     if not present("Find Asset Viewer resources", ui.string_field({
@@ -113,28 +158,10 @@ local function search()
     for _, embedded in ipairs(group.embedded or {}) do
         table.insert(lines, embedded.role .. " · " .. tostring(embedded.count) .. " embedded")
     end
-    present("Asset Viewer metadata", table.concat(lines, "\n"))
-end
-
-local function install(path, folder, asset, key)
-    local project = editor.external_file_attributes("game.project").path
-    local sha = type(editor.engine_sha1) == "string" and #editor.engine_sha1 == 40 and editor.engine_sha1 or nil
-    local args = { "defold-install", folder, project, "--editor-version", editor.version, "--json" }
-    if sha then
-        table.insert(args, "--editor-sha1")
-        table.insert(args, sha)
+    local accept = supported[asset.ext] and "Review game object import" or nil
+    if present("Asset Viewer metadata", table.concat(lines, "\n"), accept) then
+        confirm_import(path, nil, asset.id, install(path, nil, asset.id))
     end
-    if asset then
-        table.insert(args, "--asset")
-        table.insert(args, asset)
-    end
-    if key then
-        table.insert(args, "--plan-key")
-        table.insert(args, key)
-    end
-    return invoke(path, "import", json.encode({
-        folder = folder, project = project, asset = asset, key = key, editorVersion = editor.version, editorSha1 = sha,
-    }), args, key ~= nil)
 end
 
 local function import(single)
@@ -155,15 +182,7 @@ local function import(single)
         asset_id = by_label[selected]
         plan = install(path, folder, asset_id)
     end
-    local compatibility = plan.editorCompatibility == "same-engine-build"
-        and "Editor engine build matches the Bob build."
-        or "Editor engine build unverified. Materials use the base color profile."
-    local message = string.format("Project: %s\nAssets: %d\nSource files: %d\nMaterials: %s\n%s\nA new resource folder will be created.",
-        plan.targetProject, #plan.assets, plan.files, plan.profile, compatibility)
-    if not present("Confirm Asset Viewer import", message, "Import") then return end
-    local result = install(path, folder, asset_id, plan.key)
-    local resource = single and result.objects[1] or result.collection
-    present("Asset Viewer import complete", resource)
+    confirm_import(path, folder, asset_id, plan)
 end
 
 local function guarded(run)

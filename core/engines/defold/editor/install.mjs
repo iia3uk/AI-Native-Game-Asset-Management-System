@@ -35,7 +35,7 @@ async function prepare(source, projectFile, asset, editorBuild, protectedRoots, 
   if (manifest?.version !== 1 || manifest.project?.engine !== 'defold' || manifest.folder !== folder ||
       !uuid.test(manifest.collection?.id ?? '') || !Array.isArray(manifest.entries) || manifest.entries.length > 100 ||
       !Array.isArray(manifest.files) || manifest.files.length > 2000) throw invalid()
-  const { file, physics } = await readDefoldProject(projectFile, { scanResources: false, signal })
+  const { file, physics, settingsSha256 } = await readDefoldProject(projectFile, { scanResources: false, signal })
   const destination = await exportDestination(dirname(file), [...protectedRoots, root])
   if (inside(destination.path, root)) throw new IndexInputError('Выберите экспорт Defold вне проекта назначения.')
   const ids = new Set()
@@ -99,13 +99,15 @@ async function prepare(source, projectFile, asset, editorBuild, protectedRoots, 
   const matched = editorBuild?.sha1 && matchesDefoldBuild(editorBuild, testedBuild)
   const editorCompatibility = matched ? 'same-engine-build' : 'unverified-engine-build'
   if (matched && manifest.native.profile === pbrProfile) native.profile = pbrProfile
-  const key = sha(JSON.stringify([sha(text), root, destination, physics, asset, native.profile, editorBuild]))
+  const key = sha(JSON.stringify([sha(text), root, destination, settingsSha256, physics, asset, native.profile, editorBuild]))
   const plan = { key, targetProject: file, profile: native.profile, editorCompatibility, editorBuild, testedBuild,
     assets: entries.map(entry => entry.source), files: files.length, bytes: size }
   return { plan, root, destination, files, entries, native }
 }
 
-export async function installDefoldHandoff(source, project, { asset, key, editorVersion, editorSha1, protectedRoots, signal }) {
+export async function installDefoldHandoff(source, project, {
+  asset, key, editorVersion, editorSha1, protectedRoots, signal, beforePublish,
+}) {
   const editorBuild = editorVersion === undefined && editorSha1 === undefined ? null :
     defoldBuildTarget({ version: editorVersion, sha1: editorSha1 })
   const preview = () => prepare(source, project, asset, editorBuild, protectedRoots, signal)
@@ -135,6 +137,7 @@ export async function installDefoldHandoff(source, project, { asset, key, editor
     await writeFile(join(stage.path, 'asset-viewer-import.json'), JSON.stringify({
       sourceFiles: files.map(({ path, sha256 }) => ({ path, sha256 })), generated,
     }, null, 2) + '\n', { flag: 'wx', signal })
+    await beforePublish?.()
     await verifyExportDestination(destination)
     await verifyExportDestination(stage)
     await verifyExportDestination(reservation)

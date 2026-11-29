@@ -41,6 +41,8 @@ The current development version is `0.1.0`. Product and Beta development starts 
 
 ## Defold pipeline
 
+- The optional editor bridge can prepare a game object directly from an indexed search result. The preview lists the destination and file count, binds project settings and indexed dependencies, and installs in a new resource folder after confirmation. The demo's CLI run verified linked glTF media, project settings changes invalidating confirmation and direct import with the matching Bob build.
+
 - Defold exports can pick a lower LOD when a static Unreal model exceeds the triangle limit. The handoff keeps the same collection member, carries the chosen derivative's texture and collision bindings, and reports the LOD and budget change. The cooked mesh regression verified selection, manual LOD membership, stale file rejection and restored full detail when the budget allows it. Bob 1.14.1 compiled the reduced model for HTML5.
 
 - Defold editor discovery reads local version and engine SHA metadata. Connecting a `game.project` lists its native resources and project physics settings without changing the project.

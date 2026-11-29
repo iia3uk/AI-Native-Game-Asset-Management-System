@@ -1,16 +1,15 @@
-import { mkdir, rename, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
-import { checkedPath } from '../../../files/asset-files.mjs'
+import { rename, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { writeDefoldResources } from '../../../engines/defold/resources.mjs'
 import { buildDefoldHandoff } from '../../../engines/defold/bob.mjs'
 import { selectDefoldBob } from '../../../engines/defold/builder-selection.mjs'
-import { readVerifiedFile } from '../../../files/read-verified.mjs'
 import { IndexConflictError, IndexInputError } from '../../../index/index-errors.mjs'
 import { createDirectory, removeDirectory } from '../../../packages/export/directories.mjs'
 import { verifyExportDestination, verifyExportSpace } from '../../../packages/export/plan.mjs'
 import { packageHashPattern } from '../../../packages/source.mjs'
 import { prepareProjectHandoff } from './plan.mjs'
 import { automaticHandoffName, reusableHandoff } from './reuse.mjs'
+import { copyHandoffMedia } from './copy.mjs'
 
 const stale = () => new IndexConflictError('План передачи изменился. Проверьте его снова.', { code: 'project-handoff-stale' })
 
@@ -43,18 +42,7 @@ export async function projectHandoff(index, projectId, collectionId, input, {
     let directory
     try {
       trackStages?.([stage])
-      for (const { root, file, sourcePath, path, sha256 } of files) {
-        task.throwIfAborted()
-        await verifyExportDestination(stage)
-        const temporary = join(stage.path, path)
-        await mkdir(dirname(temporary), { recursive: true })
-        if (!await checkedPath(stage.path, dirname(temporary))) throw stale()
-        const changed = () => new IndexConflictError('Не удалось подтвердить SHA-256 файла ' + sourcePath + '.', {
-          code: 'project-handoff-hash', details: { path: sourcePath },
-        })
-        const verified = await readVerifiedFile(root, file, { temporary, signal: task, changed })
-        if (verified.hash !== sha256) throw changed()
-      }
+      await copyHandoffMedia(stage, files, task)
       const native = manifest.native ? await writeDefoldResources(stage, manifest, task) : undefined
       if (native && bob) Object.assign(native, await buildDefoldHandoff(stage, native, bob, task))
       const complete = { ...manifest, ...(native && { native }), ...(automatic && { handoffKey: plan.key }) }

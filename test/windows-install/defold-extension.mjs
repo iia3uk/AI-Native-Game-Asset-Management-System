@@ -32,6 +32,17 @@ export async function verifyInstalledDefoldExtension(executable, root, profile, 
   assert.equal(group.asset.id, assetId)
   assert.deepEqual(await call('open'), { opened: true })
   assert.equal((await request('scan', root)).ok, false)
+  const direct = { asset: assetId, project, editorVersion: '1.14.0' }
+  const initial = await readdir(game)
+  const indexedPlan = await call('import-asset', direct)
+  assert.equal(indexedPlan.assets[0].id, assetId)
+  assert.equal(indexedPlan.compatibility, 'bob-not-run')
+  assert.deepEqual(await readdir(game), initial)
+  assert.equal((await request('import-asset', { ...direct, key: 'b'.repeat(64) })).ok, false)
+  assert.deepEqual(await readdir(game), initial)
+  const indexed = await call('import-asset', { ...direct, key: indexedPlan.key })
+  assert.equal(indexed.objects.length, 1)
+  assert.match(await readFile(join(game, indexed.objects[0]), 'utf8'), /component: ".*\.model"/)
   for (const [index, delivery] of deliveries.entries()) {
     const input = { folder: delivery.directory, project, editorVersion: '1.14.0' }
     const before = await readdir(game)
@@ -47,5 +58,5 @@ export async function verifyInstalledDefoldExtension(executable, root, profile, 
     assert.match(collection, /prototype: ".*\.go"/)
   }
   assert.equal(await readFile(project, 'utf8'), config)
-  console.log('Installed Defold commands: offline search, metadata, library launch and confirmed asset and collection imports.')
+  console.log('Installed Defold commands: offline search, metadata, library launch and confirmed index and handoff imports.')
 }

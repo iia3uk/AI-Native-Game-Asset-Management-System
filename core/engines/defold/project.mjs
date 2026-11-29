@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { opendir } from 'node:fs/promises'
 import { basename, dirname, extname, join, relative } from 'node:path'
 import { checkedPath, folderPath, portablePath, readBoundedText } from '../../files/asset-files.mjs'
@@ -29,7 +30,7 @@ export async function readDefoldProject(input, { signal, scanResources = true } 
   const file = join(root, 'game.project')
   const settings = defoldConfig(config)
   const physics = settings.get('physics.type') === '3D' ? '3D' : '2D'
-  if (!scanResources) return { file, physics }
+  if (!scanResources) return { file, physics, settingsSha256: createHash('sha256').update(config).digest('hex') }
   const resources = []
   const counts = {}
   const stack = [root]
