@@ -130,7 +130,7 @@ export async function applyExternalTextures(model, file, files, unityMaterials, 
       material.color?.setHex(0xffffff)
       if (binding.viewerMaterial) {
         if ([...uses].every(mesh => binaryVertexMask(mesh.geometry.getAttribute('color')))) material.vertexColors = false
-        await attachViewerMaps(material, binding, texture, loadTexture)
+        await attachViewerMaps(material, binding, texture, loadTexture, uses)
       }
       // Unity shaders can use vertex colors as masks. This fallback applies a flat color texture.
       if ((unityBinding && file.ext === 'fbx') || isVertexMask(material, uses, colorUrl, variants)) material.vertexColors = false

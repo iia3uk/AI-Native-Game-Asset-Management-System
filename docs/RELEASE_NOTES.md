@@ -1,4 +1,11 @@
-# Asset Viewer 0.1.2 Beta
+# Asset Viewer 0.1.3 Beta
+
+- Fixed black crystal previews in StylizedCraftAssets. The viewer derives the tangent frame from UVs when a legacy Unreal mesh has invalid tangents and its linked normal map loads.
+- Verified the crystal colors in studio lighting and animation playback on MoltenElemental. All 47 clips across the four elemental rigs are available.
+
+Update an installed 0.1.2 copy from **Settings → Updates**. Windows Setup and Portable are also available below.
+
+## Asset Viewer 0.1.2 Beta
 
 - Windows copies installed with Setup can check GitHub Releases at startup or from **Settings → Updates**. The app asks before downloading and before restarting to install.
 - The updater reuses matching installer blocks when the previous Setup is cached. It downloads the full Setup if differential download is unavailable and verifies the resulting installer against the release SHA-512.

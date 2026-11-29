@@ -13,7 +13,23 @@ export function binaryVertexMask(color) {
   return black
 }
 
-export async function attachViewerMaps(material, binding, color, loadTexture) {
+function discardInvalidTangents(geometry) {
+  const tangent = geometry.getAttribute('tangent')
+  if (!tangent) return
+  for (let i = 0; i < tangent.count; i++) {
+    const x = tangent.getX(i)
+    const y = tangent.getY(i)
+    const z = tangent.getZ(i)
+    const lengthSquared = x * x + y * y + z * z
+    if (!Number.isFinite(lengthSquared) || lengthSquared <= 1e-12 || Math.abs(tangent.getW(i)) !== 1) {
+      // Three.js can derive the tangent frame from UVs when the export has no usable tangents.
+      geometry.deleteAttribute('tangent')
+      return
+    }
+  }
+}
+
+export async function attachViewerMaps(material, binding, color, loadTexture, meshes) {
   const maps = [
     ['normalMap', binding.normalUrl, THREE.NoColorSpace],
     ['emissiveMap', binding.emissiveUrl, THREE.SRGBColorSpace],
@@ -24,6 +40,9 @@ export async function attachViewerMaps(material, binding, color, loadTexture) {
     if (!map) return
     copyTextureMapping(map, color)
     map.colorSpace = space
+    if (name === 'normalMap') {
+      for (const mesh of meshes) discardInvalidTangents(mesh.geometry)
+    }
     material[name] = map
     if (name === 'emissiveMap') {
       material.emissive.setHex(0xffffff)

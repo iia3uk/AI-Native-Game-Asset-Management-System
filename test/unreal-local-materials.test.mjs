@@ -4,11 +4,13 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
+import { BufferGeometry, Float32BufferAttribute, MeshStandardMaterial, Texture } from 'three'
 import { scanFolder } from '../core/library/local-folders.mjs'
 import { previewStreamingColor } from '../core/library/unreal-packages/preview-color.mjs'
 import { branchGraph } from '../core/library/unreal-packages/preview-foliage.mjs'
 import { createClassification } from '../public/catalog/classification.js'
 import { fileReviewKey } from '../public/catalog/viewer-storage.js'
+import { attachViewerMaps } from '../public/preview/materials/unreal-preview.js'
 
 const sha = value => createHash('sha256').update(value).digest('hex')
 const seed = (id, sourcePath, hash = sha(sourcePath)) => ({ id: id.repeat(32), type: 'uasset', sourcePath, hash, exports: [] })
@@ -16,6 +18,24 @@ const prefix = 'Batch-Export/AssetViewer-Forest-ABC123/Package'
 const materials = 'Materials/MI_Mushroom.uasset'
 const texture = '/Game/Textures/T_Mushroom'
 const image = 'Textures/T_Mushroom.png'
+
+test('legacy Unreal normal maps recover from zero tangents and preserve valid frames', async () => {
+  const material = new MeshStandardMaterial()
+  const placeholder = new BufferGeometry().setAttribute('tangent', new Float32BufferAttribute([0, 0, 0, 1], 4))
+  const authored = new BufferGeometry().setAttribute('tangent', new Float32BufferAttribute([1, 0, 0, -1], 4))
+  const tangent = authored.getAttribute('tangent')
+  const color = new Texture()
+  const normal = new Texture({ width: 4, height: 4 })
+  const meshes = [{ geometry: placeholder }, { geometry: authored }]
+  const binding = { normalUrl: '/local-files/normal.png' }
+  await attachViewerMaps(material, binding, color, async () => { throw new Error('unavailable') }, meshes)
+  assert.equal(material.normalMap, null)
+  assert.equal(placeholder.hasAttribute('tangent'), true)
+  await attachViewerMaps(material, binding, color, async () => normal, meshes)
+  assert.equal(material.normalMap, normal)
+  assert.equal(placeholder.hasAttribute('tangent'), false)
+  assert.equal(authored.getAttribute('tangent'), tangent)
+})
 
 async function put(root, path, data) {
   const file = join(root, path)
