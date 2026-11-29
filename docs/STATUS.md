@@ -46,6 +46,9 @@ The current development version is `0.1.0`. Product and Beta development starts 
 
 ## Defold pipeline
 
+- Defold exports adapt models with extra skin weight sets to four normalized influences per vertex. The native resources share the original buffers and report the weight reduction. Official Bob 1.14.0 and 1.14.1 compiled the Windows demo and both engines moved the animated head bone at runtime. The verifier also compiled Android and HTML5 workflows.
+- The supplied Unreal `StylizedElementals` folder ran through automation, Bob 1.14.1 and installation into an isolated project. The Windows game verified playback cursors for all 47 original clips across four generated models. The handoff recorded the material and weight limitations per object.
+- A native Unity 6000.3.10f1 AssetBundle with two companion bundles produced one import job. Bob 1.14.1 built the generated collection and the Windows game played both clips on the skinned model. All four input files retained their original bytes. The watcher regression covers shared companions, a circular manifest pair and a companion update.
 - Defold profiles bind the saved project texture edge to the build and use Basis Universal for model maps on Android and HTML5. Bob 1.14.0 and 1.14.1 each produced a 512×256 Basis UASTC texture from a linked 960×512 model map under a 960-pixel budget. The verifier reads the compiled `.texturec` header using Bob's own schema. The source Unity package retains the same bytes.
 
 - Windows discovery also finds editors listed in Defold's launch history. The Engine manager connects an installed editor using the native picker and verifies its bundled Bob. Pinned projects use an approved editor with the matching version and engine SHA. With standalone Bob and Java removed from the test launch environment, the pipeline built and ran the native demo on the installed Defold 1.14.0 and the Steam Defold 1.13.1.

@@ -29,19 +29,19 @@ test('UnityFS folder watch uses only verified manifest siblings and queues a cha
   const fixture = {
     [modelName]: mesh,
     [modelName + '.manifest']: [
-      'ManifestFileVersion: 0', 'Dependencies:', '- C:/old-build/bundles/Paint.bin',
+      'ManifestFileVersion: 0', 'Dependencies:', '- C:/old-build/bundles/Paint.bundle',
       '- ../Outside.bundle', '- folder/../Sibling.bundle', '- C:/old-build/bundles/Invalid.bin',
     ].join('\r\n'),
-    'Paint.bin': paint,
-    'Paint.bin.manifest': 'ManifestFileVersion: 0\nDependencies:\n- Image.bin\n- Model.bundle\n',
-    'Image.bin': original,
+    'Paint.bundle': paint,
+    'Paint.bundle.manifest': 'ManifestFileVersion: 0\nDependencies:\n- Image.bundle\n- Model.bundle\n',
+    'Image.bundle': original,
     'Sibling.bundle': bundleHeader(5),
     'Invalid.bin': Buffer.alloc(96),
   }
   await writeFile(join(library, 'Outside.bundle'), bundleHeader(6))
   for (const [name, data] of Object.entries(fixture)) await writeFile(join(folder, name), data)
   const key = image => sha256(JSON.stringify(['unity-bundle-dependencies-v1', modelName, sha256(mesh),
-    [['Paint.bin', paint], ['Image.bin', image]].map(([name, data]) => ({
+    [['Paint.bundle', paint], ['Image.bundle', image]].map(([name, data]) => ({
       name, role: 'bundle', size: data.length, sha256: sha256(data),
     }))]))
 
@@ -51,12 +51,14 @@ test('UnityFS folder watch uses only verified manifest siblings and queues a cha
     await index.scan(id)
     assert.deepEqual(index.setPackageWatching(id, true, [], 'unityfs').packageWatchFormats, ['unityfs'])
     index.jobs.refillWatchedImports([])
+    assert.deepEqual(index.jobs.list({ type: 'package-import' }).map(job => job.packageName).sort(),
+      ['Model.bundle', 'Outside.bundle', 'Sibling.bundle'])
     const pending = () => index.jobs.list({ type: 'package-import' }).filter(job => job.packageName === modelName)
     const [first] = pending()
     assert.equal(first.sourceKey, key(original))
     assert.equal(index.jobs.watchedImportSource(first.id).format, 'unityfs')
 
-    await writeFile(join(folder, 'Image.bin'), revised)
+    await writeFile(join(folder, 'Image.bundle'), revised)
     const worker = new ProcessingWorker(index, { type: 'package-import', importDirectory: join(root, 'imports') })
     try {
       const stale = await worker.wait(first.id, AbortSignal.timeout(5000))

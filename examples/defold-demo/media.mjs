@@ -40,7 +40,7 @@ export function tone() {
 
 const texel = rgb => encodePngScanlines(1, 1, Buffer.from([0, ...rgb]))
 
-export function model(animated, { external = false } = {}) {
+export function model(animated, { external = false, extendedSkin = false } = {}) {
   const bufferViews = []
   const accessors = []
   const parts = []
@@ -104,10 +104,26 @@ export function model(animated, { external = false } = {}) {
     document.nodes[0].skin = 0
     document.nodes.push({ name: 'Body', children: [2] }, { name: 'Head', translation: [0, 24, 0] })
     const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
-    document.skins = [{ joints: [1, 2], skeleton: 1,
-      inverseBindMatrices: floats([...identity, ...identity.slice(0, 13), -24, 0, 1], 'MAT4', 2) }]
-    attributes.JOINTS_0 = accessor(Uint8Array.from(joints), 5121, 'VEC4', count)
-    attributes.WEIGHTS_0 = floats(Array.from({ length: count }, () => [1, 0, 0, 0]).flat(), 'VEC4', count)
+    const inverse = [...identity, ...identity.slice(0, 13), -24, 0, 1]
+    const bones = [1, 2]
+    if (extendedSkin) {
+      for (const name of ['SupportA', 'SupportB', 'SupportC', 'SupportD']) {
+        document.nodes[1].children.push(document.nodes.length)
+        bones.push(document.nodes.push({ name }) - 1)
+        inverse.push(...identity)
+      }
+      attributes.JOINTS_0 = accessor(Uint8Array.from(Array.from({ length: count }, () => [2, 3, 4, 5]).flat()),
+        5121, 'VEC4', count)
+      attributes.WEIGHTS_0 = accessor(Uint8Array.from(Array.from({ length: count }, () => [14, 11, 4, 2]).flat()),
+        5121, 'VEC4', count, { normalized: true })
+      attributes.JOINTS_1 = accessor(Uint8Array.from(joints), 5121, 'VEC4', count)
+      attributes.WEIGHTS_1 = accessor(Uint8Array.from(Array.from({ length: count }, () => [224, 0, 0, 0]).flat()),
+        5121, 'VEC4', count, { normalized: true })
+    } else {
+      attributes.JOINTS_0 = accessor(Uint8Array.from(joints), 5121, 'VEC4', count)
+      attributes.WEIGHTS_0 = floats(Array.from({ length: count }, () => [1, 0, 0, 0]).flat(), 'VEC4', count)
+    }
+    document.skins = [{ joints: bones, skeleton: 1, inverseBindMatrices: floats(inverse, 'MAT4', bones.length) }]
     document.animations = [{
       name: 'Nod',
       samplers: [{

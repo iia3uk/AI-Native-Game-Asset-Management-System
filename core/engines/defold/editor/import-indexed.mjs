@@ -25,7 +25,7 @@ export async function importIndexedDefoldAsset(index, asset, project, options) {
       physics, importDirectory: options.importDirectory, signal: options.signal,
       defoldVersion: build?.version ?? builder?.stamp.version,
     })
-    const native = { ...defoldLayout(folder, asset), physics }
+    const native = { ...defoldLayout(folder, asset, [entry]), physics }
     if (matched) native.profile = builder.profile
     if (builder) Object.assign(native, { bob: builder.stamp, compatibility: 'bob-build-planned' })
     const manifest = { version: 1, project: { engine: 'defold' }, collection: { id: asset },

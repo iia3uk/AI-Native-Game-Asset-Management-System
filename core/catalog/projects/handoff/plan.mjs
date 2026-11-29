@@ -240,7 +240,7 @@ export async function prepareProjectHandoff(index, projectId, collectionId, dest
   const manifest = { version: 1, project: { id: projectId, name: project.name, engine: project.engine, platform,
     revision: project.revision }, collection, folder: profile.folder, entries,
     files: [...files.values()].map(({ path, sha256, size }) => ({ path, sha256, size })),
-    ...(physics && { native: { ...defoldLayout(profile.folder, collectionId), physics,
+    ...(physics && { native: { ...defoldLayout(profile.folder, collectionId, entries), physics,
       ...(target && { target }), ...(automationProfile && { automationProfile }),
       ...(texturePreset && { texturePreset, textureMaxEdge: limits.maxTextureEdge,
         textureProfiles: profile.folder + '/asset-viewer.texture_profiles' }),

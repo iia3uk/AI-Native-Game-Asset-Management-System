@@ -93,7 +93,7 @@ async function prepare(source, projectFile, asset, editorBuild, protectedRoots, 
   }
   if (requested.size) throw invalid()
   await verifyExportSpace(destination.path, size)
-  const native = { ...defoldLayout(folder, manifest.collection.id), physics }
+  const native = { ...defoldLayout(folder, manifest.collection.id, entries), physics }
   if (['desktop', 'mobile', 'html5'].includes(manifest.native?.texturePreset)) {
     native.texturePreset = manifest.native.texturePreset
     if (manifest.native.textureMaxEdge !== undefined) {
@@ -109,7 +109,7 @@ async function prepare(source, projectFile, asset, editorBuild, protectedRoots, 
   const matched = editorBuild?.sha1 && matchesDefoldBuild(editorBuild, testedBuild)
   const editorCompatibility = matched ? 'same-engine-build' : 'unverified-engine-build'
   if (matched && manifest.native.profile === pbrProfile) native.profile = pbrProfile
-  const key = sha(JSON.stringify([sha(text), root, destination, settingsSha256, physics, asset, native.profile, editorBuild]))
+  const key = sha(JSON.stringify([sha(text), root, destination, settingsSha256, asset, native, editorBuild]))
   const plan = { key, targetProject: file, profile: native.profile, editorCompatibility, editorBuild, testedBuild,
     assets: entries.map(entry => entry.source), files: files.length, bytes: size }
   return { plan, root, destination, files, entries, native }

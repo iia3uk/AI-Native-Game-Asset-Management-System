@@ -5,6 +5,7 @@ export async function addDemoScene(root, report) {
   const objects = new Map(report.native.objects.map(object => [object.sourceId, object]))
   const byName = new Map(report.entries.map(entry => [entry.source.name, objects.get(entry.source.id)]))
   const address = (name, type) => 'demo:/' + name + '#' + type
+  const mascot = JSON.stringify(address('mascot', 'model'))
   const animation = JSON.stringify(byName.get('Mascot.glb').defaultAnimation)
   const instances = [
     ['panel', 'Panel.gltf', 106, 150],
@@ -29,10 +30,13 @@ export async function addDemoScene(root, report) {
     'demo/checker.sprite': 'default_animation: "Checker"\ntextures { sampler: "tex0" texture: "/' +
       byName.get('Checker.png').atlas + '" }\n',
     'demo/controller.script': 'function init(self)\n' +
-      '    model.play_anim("' + address('mascot', 'model') + '", ' + animation + ', go.PLAYBACK_LOOP_FORWARD)\n' +
+      '    local mascot = ' + mascot + '\n' +
+      '    model.play_anim(mascot, ' + animation + ', go.PLAYBACK_LOOP_FORWARD)\n' +
       '    sound.play("' + address('tone', 'sound') + '")\n' +
-      '    timer.delay(1, false, function()\n' +
-      '        assert(go.get("' + address('mascot', 'model') + '", "animation") == hash(' + animation + '))\n' +
+      '    timer.delay(0.25, false, function()\n' +
+      '        assert(go.get(mascot, "animation") == hash(' + animation + '))\n' +
+      '        local head = model.get_go(mascot, "Head")\n' +
+      '        assert(math.abs(go.get_rotation(head).z) > 0.05, "Head bone did not animate")\n' +
       '        print("DEFOLD_ASSET_VIEWER_READY")\n' +
       '        if sys.get_config_int("asset_viewer.smoke", 0) == 1 then msg.post("@system:", "exit", {code = 0}) end\n' +
       '    end)\nend\n',

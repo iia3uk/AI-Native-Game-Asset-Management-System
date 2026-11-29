@@ -21,6 +21,7 @@
 - Copy a selected Defold project's effective budget, platform, build and linked physics type into the local automation rule. Preserve the run's snapshot on retry and keep it outside portable presets. Require a matching Bob build when the selected profile pins a version.
 - Bind translated workspaces to the shared renderer language. Translate labels and app-owned validation messages while preserving drafts, selection, file metadata and worker diagnostics. Keep the language of generated AI reports an independent choice.
 - Apply the same package eligibility filters when dispatching work and linking existing watcher jobs. Keep active rule snapshots and account for companion bytes in package size conditions.
+- Group watched UnityFS files by verified companion paths and hashes among eligible packages. Keep a standalone candidate when no eligible package covers it and all its dependencies.
 - Treat a watched Unreal content folder as one scoped package. Commit its aggregate fingerprint with the scan and verify the directory and bytes again in the import worker.
 - Split generated Defold package collections by model bytes and object count. Keep the native resource limit enforced on each batch and report failures by collection.
 - Keep the exact Unity editor version for watched .unitypackage files in the saved rule and job receipt. Keep it out of portable presets. Retry the same recipe when the editor is unavailable.
@@ -34,6 +35,7 @@
 - Keep database diagnostics available when normal index startup fails. Run integrity checks with a read-only worker and place user-requested backups in the existing application backup directory.
 - Apply project library scopes to recommendations, collections and export plans. Intersect them with MCP permissions and keep project write operations local.
 - Prioritize Defold downstream of Asset Core. Keep Unity and Unreal importers independent. Verify Defold releases with Bob and a real engine launch where applicable.
+- Adapt glTF skin influences in Defold resource generation. Keep source models and shared buffers byte-identical. Report vertices that lose influences and verify skeletal motion in the bundled engine.
 - Check the running Bob version and engine SHA against the project's configured Defold target before exporting. Standalone paths come from trusted launch configuration. Installed-editor builders require selection through the native desktop dialog. Treat installation history as read-only discovery metadata.
 - Bind authored Defold colliders to verified model and collision records from the same import. Respect the destination project's physics type and report shapes that need review.
 - In cooked Unreal Complex As Simple mode use the triangle data from the owned BodySetup. Keep that geometry independent of render LOD selection and report unsupported cooked layouts.

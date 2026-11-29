@@ -16,13 +16,55 @@ function candidates({ id, root }, formats, ignoredPaths, { packageFolder, maxPac
     if (!ignoredPaths.some(ignored => inside(ignored, directory) || inside(directory, ignored))) {
       args.push(id, pathKey(path), maxPackageMiB == null ? null : maxPackageMiB * 1024 ** 2)
       sections.push(`
-        SELECT 0 AS rowid, library_id, path_key, path, 'unreal-content' AS ext, '' AS editor_version, source_key
+        SELECT 0 AS rowid, library_id, path_key, path, 'unreal-content' AS ext, '' AS editor_version, source_key,
+          NULL AS contents_hash, NULL AS resources
         FROM watched_unreal_content
         WHERE library_id = ? AND path_key = ? AND size <= COALESCE(?, size)`)
     }
   }
-  return sections.length ? { args, sql: 'WITH candidates AS (' + sections.join(' UNION ALL ') + ')' } : null
+  if (!sections.length) return null
+  const sources = sections.join(' UNION ALL ')
+  const sql = formats.includes('unityfs') ? 'WITH sources AS MATERIALIZED (' + sources + '), ' + groupedBundles :
+    'WITH candidates AS (' + sources + ')'
+  return { args, sql }
 }
+
+// Suppress a bundle only if another eligible source contains its exact bytes
+// and the full set of its companions. Equal groups pick one anchor by path.
+// Sources are scoped to one library. TEXT affinity lets SQLite index the JSON-derived keys.
+const groupedBundles = `
+  bundle_links AS MATERIALIZED (
+    SELECT owner.*, CAST(json_extract(link.value, '$.bundlePathKey') AS TEXT) AS child_key,
+      CAST(json_extract(link.value, '$.sha256') AS TEXT) AS child_hash
+    FROM sources owner CROSS JOIN json_each(owner.resources) link
+    WHERE owner.ext IN ('bundle', 'unity3d') AND child_key IS NOT NULL
+      AND NOT EXISTS (
+        SELECT 1 FROM package_watch_imports previous JOIN processing_jobs job ON job.id = previous.job_id
+        WHERE previous.library_id = owner.library_id AND previous.path_key = owner.path_key
+          AND previous.source_key = owner.source_key AND previous.editor_version = owner.editor_version
+          AND job.status = 'failed'
+      )
+  ),
+  candidates AS (
+    SELECT source.* FROM sources source
+    WHERE source.ext NOT IN ('bundle', 'unity3d') OR NOT EXISTS (
+      SELECT 1 FROM bundle_links owner
+      WHERE owner.child_key = source.path_key AND owner.child_hash = source.contents_hash
+        AND (json_array_length(owner.resources) > COALESCE(json_array_length(source.resources), 0)
+          OR (json_array_length(owner.resources) = json_array_length(source.resources) AND owner.path_key < source.path_key))
+        AND NOT EXISTS (
+          SELECT 1 FROM json_each(source.resources) required
+          WHERE NOT (json_extract(required.value, '$.bundlePathKey') IS owner.path_key
+            AND json_extract(required.value, '$.sha256') IS owner.contents_hash)
+            AND NOT EXISTS (
+              SELECT 1 FROM json_each(owner.resources) sibling
+              WHERE json_extract(sibling.value, '$.bundlePathKey') = json_extract(required.value, '$.bundlePathKey')
+                AND json_extract(sibling.value, '$.sha256') = json_extract(required.value, '$.sha256')
+            )
+        )
+    )
+  )
+`
 
 function fileCandidates(id, root, extensions, ignoredPaths, { packageFolder, maxPackageMiB, unityEditorVersion }, args) {
   const excluded = ignoredPaths.filter(path => inside(root, path)).map(path => pathKey(portablePath(relative(root, path))) + '/')
@@ -43,7 +85,8 @@ function fileCandidates(id, root, extensions, ignoredPaths, { packageFolder, max
     SELECT a.rowid, a.library_id, a.path_key, a.path, a.ext,
       CASE WHEN a.ext = 'unitypackage' THEN ? ELSE '' END AS editor_version,
       CASE WHEN a.ext IN ('asset', 'assets', 'sharedassets', 'utoc') THEN s.source_key
-           WHEN a.ext IN ('bundle', 'unity3d') THEN COALESCE(s.source_key, a.hash) ELSE a.hash END AS source_key
+           WHEN a.ext IN ('bundle', 'unity3d') THEN COALESCE(s.source_key, a.hash) ELSE a.hash END AS source_key,
+      a.hash AS contents_hash, s.resources
     FROM assets a LEFT JOIN watched_package_sources s ON s.asset_id = a.id
     WHERE a.library_id = ? AND a.ext IN ('unitypackage', 'bundle', 'unity3d', 'pak', 'asset', 'assets', 'sharedassets', 'utoc')
       AND a.ext IN (${extensions.map(() => '?').join(', ')}) AND a.missing_since IS NULL AND a.hash IS NOT NULL

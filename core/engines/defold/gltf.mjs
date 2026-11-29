@@ -1,55 +1,19 @@
 import { open } from 'node:fs/promises'
+import { join } from 'node:path'
 import { dependencyLocation } from '../../analysis/asset-analysis.mjs'
 import { encodePngScanlines } from '../../files/png.mjs'
+import { inspectGltf, readGltfBuffer } from './gltf-document.mjs'
+import { prepareDefoldSkin } from './gltf-skin.mjs'
 
-const chunkLimit = 16 * 1024 ** 2
+const imageLimit = 16 * 1024 ** 2
 const pngMagic = Buffer.from('89504e470d0a1a0a', 'hex')
 
-async function read(handle, size, offset) {
-  const buffer = Buffer.alloc(size)
-  let read = 0
-  while (read < size) {
-    const { bytesRead } = await handle.read(buffer, read, size - read, offset + read)
-    if (!bytesRead) throw new Error('Incomplete glTF document.')
-    read += bytesRead
-  }
-  return buffer
-}
-
-export async function inspectGltf(handle, ext) {
-  const { size } = await handle.stat()
-  let length = size
-  let offset = 0
-  let binary
-  if (ext === 'glb') {
-    const header = await read(handle, 20, 0)
-    length = header.readUInt32LE(12)
-    offset = 20
-    if (header.toString('ascii', 0, 4) !== 'glTF' || header.readUInt32LE(4) !== 2 ||
-        header.readUInt32LE(8) !== size || header.toString('ascii', 16) !== 'JSON' || length + offset > size) {
-      throw new Error('Invalid glTF 2.0 container.')
-    }
-    if (length + offset + 8 <= size) {
-      const chunk = await read(handle, 8, length + offset)
-      const start = length + offset + 8
-      const bytes = chunk.readUInt32LE(0)
-      if (chunk.toString('latin1', 4) === 'BIN\0' && start + bytes <= size) binary = { start, bytes }
-    }
-  }
-  if (length > chunkLimit) throw new Error('The glTF JSON exceeds the generation limit.')
-  const document = JSON.parse((await read(handle, length, offset)).toString('utf8').replace(/^\uFEFF/, ''))
-  if (document?.asset?.version !== '2.0') throw new Error('Defold export requires glTF 2.0.')
-  return { document, binary }
-}
-
-async function embeddedImage(handle, document, binary, image) {
-  const view = document.bufferViews?.[image.bufferView]
-  if (view && binary && view.buffer === 0 && !document.buffers?.[0]?.uri) {
+async function embeddedImage(source, image) {
+  const view = source.document.bufferViews?.[image.bufferView]
+  if (view) {
     const { byteLength, byteOffset = 0 } = view
-    if (Number.isSafeInteger(byteLength) && byteLength > 0 && byteLength <= chunkLimit &&
-        Number.isSafeInteger(byteOffset) && byteOffset >= 0 && byteOffset + byteLength <= binary.bytes) {
-      return read(handle, byteLength, binary.start + byteOffset)
-    }
+    return byteLength <= imageLimit && !view.extensions?.EXT_meshopt_compression
+      ? readGltfBuffer(source, view.buffer, byteOffset, byteLength) : null
   }
   const data = typeof image.uri === 'string' &&
     /^data:image\/(?:png|jpeg);base64,([A-Za-z0-9+/]+={0,2})$/i.exec(image.uri)
@@ -74,10 +38,11 @@ const pbrMaps = [
   ['PbrMaterial_emissiveTexture', material => material.emissiveTexture],
 ]
 
-export async function readModel(path, entry, writeTexture, usePbr) {
-  const handle = await open(path, 'r')
+export async function readModel(root, entry, { writeTexture, usePbr, skinScene, emit, signal }) {
+  const handle = await open(join(root, entry.entry), 'r')
   try {
     const { document, binary } = await inspectGltf(handle, entry.source.ext)
+    const source = { root, entry, document, handle, binary }
     for (const item of [...(document.buffers ?? []), ...(document.images ?? [])]) {
       if (item.uri === undefined) continue
       const link = dependencyLocation(entry.entry, item.uri, { uri: true })
@@ -102,7 +67,7 @@ export async function readModel(path, entry, writeTexture, usePbr) {
         const link = dependencyLocation(entry.entry, image.uri, { uri: true, embedded: image.bufferView !== undefined })
         if (link.path && entry.files.includes(link.path)) texture = link.path
         else if (link.location === 'embedded') {
-          const bytes = await embeddedImage(handle, document, binary, image)
+          const bytes = await embeddedImage(source, image)
           if (bytes?.subarray(0, 8).equals(pngMagic)) texture = await writeTexture('png', bytes)
           else if (bytes?.[0] === 0xff && bytes[1] === 0xd8) texture = await writeTexture('jpg', bytes)
         }
@@ -142,7 +107,9 @@ export async function readModel(path, entry, writeTexture, usePbr) {
       materials.push({ name: typeof material.name === 'string' && material.name.length <= 256 &&
         !/[\u0000-\u001f\u007f]/.test(material.name) ? material.name : '', bindings })
     }
-    return { skinned, clipCount, materials, limitations: [...limitations] }
+    const skinWeights = skinned && await prepareDefoldSkin(source, skinScene, emit, signal)
+    if (skinWeights?.trimmedVertices) limitations.add('skin-influences-reduced')
+    return { skinned, clipCount, materials, limitations: [...limitations], skinWeights }
   } finally {
     await handle.close()
   }

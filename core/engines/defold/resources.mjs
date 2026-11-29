@@ -16,9 +16,10 @@ import { generatedResourceLimit } from './limits.mjs'
 const quote = JSON.stringify
 const id = value => value.replaceAll('-', '')
 
-export function defoldLayout(folder, collectionId) {
+export function defoldLayout(folder, collectionId, entries) {
+  const hasModels = entries.some(entry => entry.entry && ['glb', 'gltf'].includes(entry.source.ext))
   return { profile: baseProfile, collection: folder + '/collections/' + id(collectionId) + '.collection',
-    compatibility: 'bob-not-run' }
+    compatibility: 'bob-not-run', ...(hasModels && { modelResourceVersion: 2 }) }
 }
 
 function modelText(entry, model, animations, defaultAnimation, resource, usePbr) {
@@ -37,7 +38,7 @@ function modelText(entry, model, animations, defaultAnimation, resource, usePbr)
   return text
 }
 
-async function buildObject(entry, stage, base, emit, writeTexture, resource, usePbr) {
+async function buildObject(entry, stage, base, emit, writeTexture, resource, usePbr, signal) {
   const ext = entry.source.ext
   const name = posix.basename(entry.entry, posix.extname(entry.entry))
   switch (ext) {
@@ -46,12 +47,16 @@ async function buildObject(entry, stage, base, emit, writeTexture, resource, use
       if (entry.unrealMaterials?.length) {
         entry = await restoreViewerMaterials(stage, entry, base + 'material-bound.gltf', emit)
       }
-      const model = await readModel(join(stage, entry.entry), entry, writeTexture, usePbr)
+      const meshName = posix.basename(entry.entry, posix.extname(entry.entry))
+      const skinScene = base + 'skin/' + meshName + '.gltf'
+      const model = await readModel(stage, entry, { writeTexture, usePbr, skinScene, emit, signal })
+      const { skinWeights } = model
+      const mesh = skinWeights ? skinScene : entry.entry
       // In Bob 1.14 an animationset keeps just the longest clip from each source.
       const animations = model.clipCount === 1 ? await emit('asset.animationset', 'animations { animation: ' +
-        resource(entry.entry) + ' }\n') : model.clipCount > 1 ? entry.entry : null
-      const defaultAnimation = model.clipCount === 1 ? posix.basename(entry.entry, posix.extname(entry.entry)) : null
-      const component = await emit('asset.model', modelText(entry.entry, model, animations, defaultAnimation, resource, usePbr))
+        resource(mesh) + ' }\n') : model.clipCount > 1 ? mesh : null
+      const defaultAnimation = model.clipCount === 1 ? meshName : null
+      const component = await emit('asset.model', modelText(mesh, model, animations, defaultAnimation, resource, usePbr))
       const { shapes, box } = entry.defold ?? {}
       const meshScenes = new Map()
       for (const [index, shape] of (shapes ?? []).entries()) {
@@ -62,6 +67,7 @@ async function buildObject(entry, stage, base, emit, writeTexture, resource, use
       return { component, type: 'model', ...(animations && { animations }), ...(defaultAnimation && { defaultAnimation }),
         ...(collision && { collision }), ...(shapes && { collisionShapeCount: shapes.length }),
         ...(entry.unrealMaterials?.length && { restoredMaterialSlots: entry.unrealMaterials.length }),
+        ...(skinWeights && { skinWeights }),
         skinned: model.skinned, clipCount: model.clipCount,
         limitations: model.limitations }
     }
@@ -115,7 +121,8 @@ export async function writeDefoldResources(stage, manifest, signal, prefix = '')
     const sourceId = entry.source.id
     const base = manifest.folder + '/objects/' + id(sourceId) + '/'
     const write = (name, value) => emit(base + name, value)
-    const object = await buildObject(entry, stage.path, base, write, writeTexture, resource, manifest.native.profile === pbrProfile)
+    const object = await buildObject(entry, stage.path, base, write, writeTexture, resource,
+      manifest.native.profile === pbrProfile, signal)
     const component = (id, path) => 'components { id: ' + quote(id) + ' component: ' + resource(path) + ' }\n'
     const prototype = await write('asset.go', component(object.type, object.component) +
       (object.collision ? component('collision', object.collision) : ''))

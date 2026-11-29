@@ -19,6 +19,7 @@ export const handoffLabels = {
     },
     defoldIssue: {
       'required-gltf-extensions': 'Требуется проверка расширений glTF',
+      'skin-influences-reduced': 'В версии для Defold оставлены четыре сильнейших влияния костей на вершину',
       'unavailable-base-color': 'Цветовая карта недоступна',
       'base-color-tint': 'Множитель цвета сохранён в glTF',
       'material-map-uv': 'Проверьте преобразование или дополнительный канал UV',
@@ -63,6 +64,7 @@ export const handoffLabels = {
     },
     defoldIssue: {
       'required-gltf-extensions': 'Verify required glTF extensions',
+      'skin-influences-reduced': 'The Defold version keeps the four strongest bone influences per vertex',
       'unavailable-base-color': 'Base color map unavailable',
       'base-color-tint': 'The color factor is preserved in glTF',
       'material-map-uv': 'Check the texture transform or secondary UV',

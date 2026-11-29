@@ -31,7 +31,7 @@ const destination = join(root, 'export')
 await Promise.all([mkdir(libraryRoot), mkdir(destination)])
 const panel = model(false, { external: true })
 const fixture = { 'Panel.gltf': JSON.stringify(panel.document), 'Panel.bin': panel.binary,
-  'Mascot.glb': model(true), 'Checker.png': checker(), 'Tone.wav': tone(),
+  'Mascot.glb': model(true, { extendedSkin: true }), 'Checker.png': checker(), 'Tone.wav': tone(),
   'Review.obj': 'v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n' }
 await Promise.all(Object.entries(fixture).map(([name, data]) => writeFile(join(libraryRoot, name), data)))
 
@@ -75,6 +75,13 @@ try {
   assert.equal(result.native.compatibility, 'bob-build-pass')
   assert.deepEqual(result.native.bob, stamp)
   assert.equal(result.native.objects.filter(item => item.skinned && item.animations).length, 1)
+  const mascot = result.native.objects.find(object => object.skinned)
+  assert.ok(mascot.skinWeights.vertices > 0)
+  assert.equal(mascot.skinWeights.trimmedVertices, mascot.skinWeights.vertices)
+  assert.ok(Math.abs(mascot.skinWeights.maxDiscardedWeight - 2 / 255) < 1e-6)
+  assert.ok(mascot.limitations.includes('skin-influences-reduced'))
+  const mascotEntry = result.entries.find(entry => entry.source.id === mascot.sourceId)
+  assert.deepEqual(await readFile(join(result.directory, mascotEntry.entry)), fixture['Mascot.glb'])
   assert.equal(result.native.objects.filter(item => item.collision).length, 1)
   assert.equal(result.native.objects.filter(item => item.tilesource).length, 1)
   if (result.native.profile === 'defold-gltf-pbr-v1') {
