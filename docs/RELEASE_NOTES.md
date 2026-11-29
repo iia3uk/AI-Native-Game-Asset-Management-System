@@ -1,3 +1,7 @@
+# Asset Viewer 0.1.7 Beta
+
+- Unreal import recognizes built-in physics materials and runtime virtual textures as dependencies, enabling supported meshes that reference them to be processed. Unsupported material graphs still require reconstruction.
+
 # Asset Viewer 0.1.6 Beta
 
 - Unreal mesh import now accepts material parameter collections as dependencies. A selection of Stylized Tree meshes was converted with Unreal Engine 5.8; their source textures still need additional material reconstruction.
