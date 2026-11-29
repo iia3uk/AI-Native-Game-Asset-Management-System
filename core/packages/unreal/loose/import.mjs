@@ -23,7 +23,7 @@ import { publishActorXAnimations } from '../../../conversion/unreal/viewer/actor
 import { createViewerDerivatives } from '../../../conversion/unreal/viewer/derivatives.mjs'
 import { locateBatchBlender } from '../../../engines/blender/batch.mjs'
 import { editorAnimationRevision } from '../../../engines/unreal/animation/ue4-514.mjs'
-import { unrealBridgeVersion } from '../../../engines/unreal/bridge/project.mjs'
+import { unrealBridgeVersion, unrealBridgeRevision } from '../../../engines/unreal/bridge/project.mjs'
 import { cookedCollisionRevision } from '../../../engines/unreal/collision/cooked.mjs'
 import { locateUnrealBridge } from '../../../engines/unreal/bridge/selection.mjs'
 import { looseMeshRevision } from '../../../engines/unreal/decoder/mesh-protocol.mjs'
@@ -91,7 +91,7 @@ async function editorRecipe(selection, mode, preferred) {
   if (!selection?.editor) return selection ? [mode, preferred, selection.issue] : null
   const { executable, version } = selection.editor
   const file = await lstat(executable)
-  return [mode, preferred, unrealBridgeVersion, executable, version, file.size, file.mtimeMs]
+  return [mode, preferred, unrealBridgeVersion, unrealBridgeRevision, executable, version, file.size, file.mtimeMs]
 }
 
 export async function stageUnrealLoose(directory, source, job, { signal, onProgress, publish }) {

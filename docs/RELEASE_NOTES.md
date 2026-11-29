@@ -1,4 +1,8 @@
-# Asset Viewer 0.1.5 Beta
+# Asset Viewer 0.1.6 Beta
+
+- Unreal mesh import now accepts material parameter collections as dependencies. A selection of Stylized Tree meshes was converted with Unreal Engine 5.8; their source textures still need additional material reconstruction.
+
+## Asset Viewer 0.1.5 Beta
 
 - Fixed Fab glTF previews with external geometry buffers and textures. The Flying Fantasy Town tomato model was checked in the viewer.
 - The fallback stays within the selected Fab pack and does not load resources from another origin.

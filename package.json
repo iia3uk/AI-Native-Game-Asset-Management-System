@@ -1,6 +1,6 @@
 {
   "name": "asset-viewer",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "productName": "Asset Viewer",
   "description": "Local-first game asset browser and searchable library index",
   "license": "MIT",

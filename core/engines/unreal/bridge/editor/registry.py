@@ -9,7 +9,7 @@ ASSET_TYPES = {
 DEPENDENCY_TYPES = ASSET_TYPES | {
     "MaterialFunction", "MaterialFunctionInstance", "MaterialFunctionMaterialLayer",
     "MaterialFunctionMaterialLayerInstance", "MaterialFunctionMaterialLayerBlend",
-    "MaterialFunctionMaterialLayerBlendInstance",
+    "MaterialFunctionMaterialLayerBlendInstance", "MaterialParameterCollection",
 }
 ENGINE_MODULES = {
     "/script/coreuobject", "/script/engine", "/script/physicscore", "/script/unrealed",

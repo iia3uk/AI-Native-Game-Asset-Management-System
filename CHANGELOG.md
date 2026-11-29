@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.6
+
+- Allow Unreal material parameter collections as dependencies when exporting meshes. Previously imported packages are reprocessed with the corrected bridge.
+
 ## 0.1.5
 
 - Fixed Fab glTF previews that reference separate geometry buffers and textures within the same unpacked pack.

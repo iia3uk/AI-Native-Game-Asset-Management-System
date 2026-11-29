@@ -1,8 +1,10 @@
 # Development status
 
-The current development version is `0.1.5`.
+The current development version is `0.1.6`.
 
 ## Catalog
+
+- Unreal mesh import accepts native material parameter collections as dependencies without exporting them as standalone assets. Twenty Stylized Tree meshes converted with Unreal 5.8; automatic color texture recovery remains incomplete.
 
 - Fab glTF previews resolve external buffers and textures within their own pack even when the dependencies are not selectable catalog entries. The Flying Fantasy Town tomato model was opened and visually checked with its texture in the browser viewer.
 
