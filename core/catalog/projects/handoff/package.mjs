@@ -5,7 +5,8 @@ import { packageArtifactPaths, recordedArtifact } from '../../../packages/artifa
 import { isUnrealLoose } from '../../../packages/unreal/loose/source.mjs'
 import { isUnrealArchive } from '../../../packages/unreal/containers.mjs'
 import { readPackageResult } from '../../../packages/manifest-page.mjs'
-import { handoffAssetLimit, handoffProfile } from './profile.mjs'
+import { handoffProfile } from './profile.mjs'
+import { defoldPackageBatches } from './package-batches.mjs'
 
 const { models, images, audio } = handoffProfile('defold')
 const formats = new Set([...models, ...images, ...audio])
@@ -102,6 +103,6 @@ export async function prepareDefoldPackage(index, id, importDirectory, signal) {
   if (!objects.length) throw new IndexInputError('В результате импорта нет индексированных GLB, glTF, изображений или звуков для Defold.')
   objects.sort((a, b) => a.path.localeCompare(b.path, 'en'))
   const name = (basename(job.packagePath ?? library.name).replace(/\.[^./\\]+$/, '') || 'Пакет').slice(0, 70) + ' · Defold'
-  const result = index.projects.fromDefoldPackage(id, library.id, name, objects, handoffAssetLimit)
+  const result = index.projects.fromDefoldPackage(id, library.id, name, defoldPackageBatches(objects))
   return { ...result, matched: objects.length, unavailable: files.length - members.length }
 }

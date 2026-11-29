@@ -5,7 +5,7 @@ Defold is the primary game engine target. Asset Viewer extracts Unity and Unreal
 ## From a package to game objects
 
 1. Import a supported Unity or Unreal package with GLB selected and wait for the output library scan.
-2. Open the completed job and choose **Подготовить коллекцию Defold**. The importer selects eligible indexed artifacts from that job, prioritizes recovered model derivatives and places the assets in collections of up to 100 members. Preparing the same job again opens the existing project.
+2. Open the completed job and choose **Подготовить коллекцию Defold**. The importer selects eligible indexed artifacts from that job, prioritizes recovered model derivatives and groups them by model bytes and object count. Each collection holds up to 100 members. Preparing the same job again opens the existing project.
 3. In Projects, choose **Передать файлы в движок** and select a staging destination outside your game project and asset libraries. Review the collection, then publish the files.
 4. Open the generated collection or import it with the optional editor extension. The manifest lists resource files, skipped assets, SHA-256 hashes, material limitations and the Bob build status.
 
@@ -70,6 +70,8 @@ In **Automation**, choose **Defold auto-export folder** and save the workflow. U
 Select **Defold project settings** to apply an active workspace's platform, effective budget, engine build and linked project's physics type to package exports. Save the workflow again to pick up project edits. Running and retried jobs keep their own saved settings. With a pinned engine version, the workflow requires a matching Bob and reports a retryable export error if the builder is unavailable. The export uses the package's indexed library and records the selected settings and skipped assets in the handoff. The saved profile stays outside portable presets.
 
 Turning off package import keeps the saved destination dormant. Enabling import again uses that destination for later runs.
+
+For loose Unreal assets, select **Unreal content folder** in the workflow's format list. The selected subfolder or library root becomes a single source package. In an Unreal project, select its `Content` directory. Keep material, texture and mesh directories together and retain `.uexp`, `.ubulk` and `.uptnl` companions. A companion edit creates a new source version. The CLI format key is `unreal-content`. [Unreal Engine directory structure](https://dev.epicgames.com/documentation/en-us/unreal-engine/unreal-engine-directory-structure).
 
 For automatic text Prefab conversion, enable the `.unitypackage` format and pick an installed version in **Unity для .unitypackage**. Save the workflow with automatic runs enabled. A new package then goes through the Unity bridge and Blender, enters the catalog, and publishes to the configured Defold folder. The version stays in the local workflow and its run history. If Unity or Blender is unavailable, the run reports the failed job and lets you retry it. Choose **Без редактора** to return to independent extraction. [Unity Editor command line](https://docs.unity.com/en-us/engine/6000.0/manual/unity-editor/command-line-arguments/editor).
 

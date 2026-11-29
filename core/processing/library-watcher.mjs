@@ -2,6 +2,7 @@ import { watch } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { extname, resolve } from 'node:path'
 import { checkedPath, identifyAsset, inside } from '../files/asset-files.mjs'
+import { isUnrealSourceFile } from '../packages/unreal/source.mjs'
 
 export class LibraryWatcher {
   #roots = new Map()
@@ -81,7 +82,7 @@ export class LibraryWatcher {
       state.watcher?.close()
       this.#roots.delete(id)
     }
-    for (const { id, root, formats } of libraries) {
+    for (const { id, root, formats, watchUnrealContent } of libraries) {
       if (this.#stopped) return
       let state = this.#roots.get(id)
       if (!state) {
@@ -98,6 +99,7 @@ export class LibraryWatcher {
       }
       if (identity && formats !== state.formats) state.reconcileAt = Date.now()
       state.formats = formats
+      state.watchUnrealContent = watchUnrealContent
       if (identity && !state.watcher) this.#attach(state)
     }
   }
@@ -110,6 +112,7 @@ export class LibraryWatcher {
           const target = resolve(state.root, filename)
           if (!inside(state.root, target) || this.ignoredPaths.some(path => inside(path, target))) return
           if (event === 'change' && !identifyAsset(filename) &&
+              !(state.watchUnrealContent && isUnrealSourceFile(filename)) &&
               !['.ress', '.resource'].includes(extname(filename).toLowerCase())) return
         }
         this.#dirty(state)

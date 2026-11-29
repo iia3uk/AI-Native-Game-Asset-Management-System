@@ -168,6 +168,7 @@ async function verifyDefoldProfile(webContents, waitFor, panel, saved, setLangua
     await webContents.executeJavaScript(`{
       const form = ${panel}.querySelector('[data-rule]')
       form.elements.imports.checked = true
+      form.querySelector('[name=format][value="unreal-content"]').checked = true
       form.elements.defoldDestination.value = ${JSON.stringify(destination)}
       form.elements.defoldDestination.dispatchEvent(new Event('input', { bubbles: true }))
       form.elements.defoldProfileProject.value = ${JSON.stringify(project.id)}
@@ -176,6 +177,9 @@ async function verifyDefoldProfile(webContents, waitFor, panel, saved, setLangua
     }`)
     const hint = panel + ".querySelector('[data-defold-profile-saved]')"
     await waitFor(`${hint}.textContent.includes('Profile revision 1 · up to 250 triangles')`)
+    const note = panel + ".querySelector('[data-unreal-content-note]')"
+    assert.equal(await webContents.executeJavaScript(`${note}.hidden`), false)
+    assert.match(await webContents.executeJavaScript(`${note}.textContent`), /one Unreal resource set/)
     await setLanguage('ru')
     assert.equal(await webContents.executeJavaScript(`${picker}.value`), project.id)
     assert.match(await webContents.executeJavaScript(`${hint}.textContent`), /Редакция профиля 1 · до 250 треугольников/)
@@ -183,9 +187,10 @@ async function verifyDefoldProfile(webContents, waitFor, panel, saved, setLangua
     assert.equal(stored.defoldProfile.id, project.id)
     assert.equal(stored.defoldProfile.limits.maxTriangles, 250)
     assert.equal(stored.settings.defoldProfile, undefined)
+    assert.ok(stored.settings.formats.includes('unreal-content'))
     if (screenshot) {
       await mkdir(dirname(screenshot), { recursive: true })
-      await webContents.executeJavaScript(`${hint}.scrollIntoView({ block: 'center' })
+      await webContents.executeJavaScript(`${note}.closest('fieldset').scrollIntoView({ block: 'start' })
         new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))`)
       await writeFile(screenshot, (await webContents.capturePage(undefined, { stayHidden: true })).toPNG())
     }

@@ -11,8 +11,8 @@ import { collisionMeshGlb } from './collision/mesh.mjs'
 import { baseProfile, pbrProfile } from './bob.mjs'
 import { defoldTextureProfile } from './platforms.mjs'
 import { restoreViewerMaterials } from './unreal-materials.mjs'
+import { generatedResourceLimit } from './limits.mjs'
 
-const generatedLimit = 128 * 1024 ** 2
 const quote = JSON.stringify
 const id = value => value.replaceAll('-', '')
 
@@ -91,7 +91,7 @@ export async function writeDefoldResources(stage, manifest, signal, prefix = '')
     signal.throwIfAborted()
     const data = Buffer.isBuffer(value) ? value : Buffer.from(value)
     bytes += data.length
-    if (bytes > generatedLimit || files.length >= 2000) throw new IndexConflictError('Превышен лимит ресурсов Defold.')
+    if (bytes > generatedResourceLimit || files.length >= 2000) throw new IndexConflictError('Превышен лимит ресурсов Defold.')
     await verifyExportDestination(stage)
     const target = join(stage.path, path)
     await mkdir(dirname(target), { recursive: true })

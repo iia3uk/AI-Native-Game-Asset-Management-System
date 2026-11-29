@@ -37,17 +37,29 @@ export async function prepareDefoldExports(index, runId, {
   } while (offset !== null)
   const projects = []
   const issues = []
+  const problem = (error, details) => {
+    signal.throwIfAborted()
+    if (!(error instanceof IndexInputError) && !(error instanceof IndexConflictError)) throw error
+    issues.push({ ...details, error: error.message, ...(error.code && { code: error.code }) })
+  }
+  const options = { protectedRoots, engine: 'defold', importDirectory, signal, automatic,
+    beforePublish, trackStages, automationProfile }
   for (const job of packages) {
     signal.throwIfAborted()
+    let prepared
     try {
-      const { project, collections, reused } = await prepareDefoldPackage(index, job.id, importDirectory, signal)
-      const item = { job: job.id, project: project.id, collections: collections.map(({ id }) => id), reused, exports: [] }
-      projects.push(item)
-      if (destination === undefined) continue
-      for (const { id } of collections) {
+      prepared = await prepareDefoldPackage(index, job.id, importDirectory, signal)
+    } catch (error) {
+      problem(error, { job: job.id })
+      continue
+    }
+    const { project, collections, reused } = prepared
+    const item = { job: job.id, project: project.id, collections: collections.map(({ id }) => id), reused, exports: [] }
+    projects.push(item)
+    if (destination === undefined) continue
+    for (const { id } of collections) {
+      try {
         if (beforePublish) await beforePublish()
-        const options = { protectedRoots, engine: 'defold', importDirectory, signal, automatic,
-          beforePublish, trackStages, automationProfile }
         const preview = await projectHandoff(index, project.id, id, { destination }, { ...options, preview: true })
         if (!preview.ready) {
           issues.push({ job: job.id, collection: id, skipped: preview.skipped, error: 'Нет ресурсов для экспорта.' })
@@ -64,11 +76,9 @@ export async function prepareDefoldExports(index, runId, {
           ...(collisionShapes && { collisionShapes }), ...(collisionWarnings && { collisionWarnings }),
           ...(lowerLods && { lowerLods }),
           ...(automatic && { reused: Boolean(result.reused) }) })
+      } catch (error) {
+        problem(error, { job: job.id, collection: id })
       }
-    } catch (error) {
-      signal.throwIfAborted()
-      if (!(error instanceof IndexInputError) && !(error instanceof IndexConflictError)) throw error
-      issues.push({ job: job.id, error: error.message, ...(error.code && { code: error.code }) })
     }
   }
   return { runId, projects, issues, ...(automationProfile && { profile: automationProfile }) }

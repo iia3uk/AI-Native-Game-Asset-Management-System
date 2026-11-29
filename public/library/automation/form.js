@@ -3,6 +3,7 @@ import { defoldProfileField } from './defold-profile.js'
 export function automationForm(form, text, number) {
   const fields = form.elements
   const interval = form.querySelector('[data-interval]')
+  const unrealNote = form.querySelector('[data-unreal-content-note]')
   const editor = fields.unityEditorVersion
   const editorOff = editor.options[0]
   const profile = defoldProfileField(form)
@@ -20,6 +21,7 @@ export function automationForm(form, text, number) {
     fields.kind.disabled = !fields.previews.checked
     fields.exportFormats.disabled = !fields.imports.checked
     editor.disabled = !fields.imports.checked || ![...fields.format].some(option => option.value === 'unitypackage' && option.checked)
+    unrealNote.hidden = !fields.imports.checked || ![...fields.format].some(option => option.value === 'unreal-content' && option.checked)
     profile.render(text(), number)
   }
 

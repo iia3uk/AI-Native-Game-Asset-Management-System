@@ -1,15 +1,34 @@
 import { join, relative } from 'node:path'
 import { inside, pathKey, portablePath } from '../files/asset-files.mjs'
-import { watchedFormatByExtension, watchedPackageRecipe } from '../packages/watch-formats.mjs'
+import { unrealContentFormat, watchedFormatByExtension, watchedPackageRecipe } from '../packages/watch-formats.mjs'
 
 function candidates({ id, root }, formats, ignoredPaths, { packageFolder, maxPackageMiB, unityEditorVersion = '' } = {}) {
   if (ignoredPaths.some(path => inside(path, root))) return null
-  const extensions = formats.flatMap(format => watchedPackageRecipe(format).extensions)
-  if (!extensions.length) return null
+  const extensions = formats.flatMap(format => watchedPackageRecipe(format)?.extensions ?? [])
+  const args = []
+  const sections = []
+  if (extensions.length) sections.push(fileCandidates(id, root, extensions, ignoredPaths, {
+    packageFolder, maxPackageMiB, unityEditorVersion,
+  }, args))
+  if (formats.includes(unrealContentFormat)) {
+    const path = packageFolder || '.'
+    const directory = join(root, path)
+    if (!ignoredPaths.some(ignored => inside(ignored, directory) || inside(directory, ignored))) {
+      args.push(id, pathKey(path), maxPackageMiB == null ? null : maxPackageMiB * 1024 ** 2)
+      sections.push(`
+        SELECT 0 AS rowid, library_id, path_key, path, 'unreal-content' AS ext, '' AS editor_version, source_key
+        FROM watched_unreal_content
+        WHERE library_id = ? AND path_key = ? AND size <= COALESCE(?, size)`)
+    }
+  }
+  return sections.length ? { args, sql: 'WITH candidates AS (' + sections.join(' UNION ALL ') + ')' } : null
+}
+
+function fileCandidates(id, root, extensions, ignoredPaths, { packageFolder, maxPackageMiB, unityEditorVersion }, args) {
   const excluded = ignoredPaths.filter(path => inside(root, path)).map(path => pathKey(portablePath(relative(root, path))) + '/')
   const prefix = packageFolder && pathKey(packageFolder) + '/'
   const filters = excluded.map(() => 'AND substr(a.path_key, 1, length(?)) <> ?')
-  const args = [unityEditorVersion, id, ...extensions, ...excluded.flatMap(path => [path, path])]
+  args.push(unityEditorVersion, id, ...extensions, ...excluded.flatMap(path => [path, path]))
   if (prefix) {
     filters.push('AND substr(a.path_key, 1, length(?)) = ?')
     args.push(prefix, prefix)
@@ -20,7 +39,7 @@ function candidates({ id, root }, formats, ignoredPaths, { packageFolder, maxPac
       + COALESCE((SELECT sum(json_extract(value, '$.size')) FROM json_each(s.resources)), 0) <= ?`)
     args.push(maxPackageMiB * 1024 ** 2)
   }
-  return { args, sql: `WITH candidates AS (
+  return `
     SELECT a.rowid, a.library_id, a.path_key, a.path, a.ext,
       CASE WHEN a.ext = 'unitypackage' THEN ? ELSE '' END AS editor_version,
       CASE WHEN a.ext IN ('asset', 'assets', 'sharedassets', 'utoc') THEN s.source_key
@@ -29,7 +48,7 @@ function candidates({ id, root }, formats, ignoredPaths, { packageFolder, maxPac
     WHERE a.library_id = ? AND a.ext IN ('unitypackage', 'bundle', 'unity3d', 'pak', 'asset', 'assets', 'sharedassets', 'utoc')
       AND a.ext IN (${extensions.map(() => '?').join(', ')}) AND a.missing_since IS NULL AND a.hash IS NOT NULL
       ${filters.join(' ')}
-  )` }
+  `
 }
 
 const librarySql = 'SELECT id, root FROM libraries WHERE id = ? AND enabled = 1'
@@ -77,13 +96,13 @@ export function queueWatchedPackages(db, slots, ignoredPaths, enqueue, scope = n
       SELECT c.rowid, c.path_key AS pathKey, c.path, c.source_key AS sourceKey, c.ext, c.editor_version AS editorVersion
       FROM candidates c
       WHERE c.rowid > ? AND ${unclaimed} ORDER BY c.rowid LIMIT ?`)
-    let cursor = 0
+    let cursor = -1
     while (queued < slots) {
       const page = find.all(...eligible.args, cursor, slots - queued)
       if (!page.length) break
       for (const candidate of page) {
         cursor = candidate.rowid
-        const format = watchedFormatByExtension.get(candidate.ext)
+        const format = candidate.ext === unrealContentFormat ? unrealContentFormat : watchedFormatByExtension.get(candidate.ext)
         const { editorVersion } = candidate
         const job = enqueue(join(root, candidate.path), candidate.sourceKey,
           scope?.exportFormats ?? watchedPackageRecipe(format).formats, editorVersion)

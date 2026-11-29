@@ -20,6 +20,8 @@
 - Copy a selected Defold project's effective budget, platform, build and linked physics type into the local automation rule. Preserve the run's snapshot on retry and keep it outside portable presets. Require a matching Bob build when the selected profile pins a version.
 - Bind translated workspaces to the shared renderer language. Translate labels and app-owned validation messages while preserving drafts, selection, file metadata and worker diagnostics. Keep the language of generated AI reports an independent choice.
 - Apply the same package eligibility filters when dispatching work and linking existing watcher jobs. Keep active rule snapshots and account for companion bytes in package size conditions.
+- Treat a watched Unreal content folder as one scoped package. Commit its aggregate fingerprint with the scan and verify the directory and bytes again in the import worker.
+- Split generated Defold package collections by model bytes and object count. Keep the native resource limit enforced on each batch and report failures by collection.
 - Keep the exact Unity editor version for watched .unitypackage files in the saved rule and job receipt. Keep it out of portable presets. Retry the same recipe when the editor is unavailable.
 - Keep the processing queue workspace on the existing durable job records and actions. Use a bounded summary for job lists and open individual manifests on demand.
 - Keep Overview on read-only index snapshots and route its actions to the existing workspaces. Use the same queue state predicates for overview counters and queue filters.

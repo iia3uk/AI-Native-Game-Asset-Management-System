@@ -2,6 +2,7 @@ import { lstat } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, normalize, win32 } from 'node:path'
 import { checkedPath, fileInfo, folderPath } from '../files/asset-files.mjs'
 import { IndexInputError } from '../index/index-errors.mjs'
+import { unrealContentFormat } from './watch-formats.mjs'
 
 export const packageHashPattern = /^[0-9a-f]{64}$/
 
@@ -58,7 +59,12 @@ export async function queuedPackageSource(path) {
   return { root, path: file.path, name: basename(file.path) }
 }
 
-export async function watchedPackageSource({ root, path, enabled }) {
+export async function watchedPackageSource({ root, path, enabled, format }) {
+  if (format === unrealContentFormat && enabled) {
+    const source = await scopedPackageSource(root, path)
+    if (source.directory) return source
+    throw new IndexInputError('Папка ресурсов Unreal больше не доступна.')
+  }
   const name = basename(path)
   if (!enabled || isAbsolute(path) || !validPackageSegment(name)) throw new IndexInputError('Недоступный источник автоимпорта.')
   const file = await fileInfo(root, path)

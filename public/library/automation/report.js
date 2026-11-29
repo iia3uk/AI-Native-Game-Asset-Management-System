@@ -16,6 +16,7 @@ export function reportLines(report, locale, number) {
   return [
     labels.sourceFiles(number(report.scan.assets)),
     ...(report.scan.packageSourcesChanged ? [labels.changedPackages(number(report.scan.packageSourcesChanged))] : []),
+    ...(report.scan.unrealContentUnavailable ? [labels.unrealContentUnavailable] : []),
     labels.checkedLibraries(number(report.libraries - report.skipped)),
     labels.similarityCoverage(number(report.previews.indexed), number(report.previews.eligible)),
     ...report.jobs.map(job => [jobs[job.type], jobStatusLabel(job, jobs), number(job.count)].join(' · ')),
@@ -43,7 +44,8 @@ export function reportLines(report, locale, number) {
 export function jobLines(jobs, locale) {
   const labels = queueLabels[locale]
   return jobs.map(job => [
-    labels[job.type], job.source || job.assetName || job.library, job.format, job.exportFormats?.toUpperCase(),
+    labels[job.type], job.format === 'unreal-content' && job.source === '.' ? labels.wholeLibrary : job.source || job.assetName || job.library,
+    job.format === 'unreal-content' ? labels.unrealContent : job.format, job.exportFormats?.toUpperCase(),
     job.editorVersion && 'Unity ' + job.editorVersion,
     jobStatusLabel(job, labels), job.error,
   ].filter(Boolean).join(' · '))

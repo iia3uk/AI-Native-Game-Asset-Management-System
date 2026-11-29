@@ -7,6 +7,8 @@ const recipes = {
 }
 
 export const watchedPackageFormats = Object.keys(recipes)
+export const unrealContentFormat = 'unreal-content'
+export const automationPackageFormats = [...watchedPackageFormats, unrealContentFormat]
 export const watchedPackageRecipe = format => Object.hasOwn(recipes, format) ? recipes[format] : undefined
 export const watchedFormatByExtension = new Map(Object.entries(recipes)
   .flatMap(([format, recipe]) => recipe.extensions.map(extension => [extension, format])))

@@ -59,6 +59,10 @@ Schema 12 adds the `unity-serialized` opt-in. `core/packages/unity/bundle/watch-
 
 Schema 16 preserves the existing watch settings, job history and Unity fingerprints in the shared watched-source schema. When `unreal-iostore` is enabled, the scan anchors the package on its TOC. The IoStore watch modules check the bounded TOC tables and stored ranges before combining the hashes of the TOC and numbered partitions. The watcher reconciles an already watched directory when its opted-in formats change. Automatic and manual IoStore imports use the same content key and worker.
 
+Schema 28 records one grouped Unreal content source per selected automation folder and scan. `core/packages/unreal/loose/watch-content.mjs` shares the manual import's fingerprint and publishes it with the asset scan. The queue combines eligible directories with archive candidates through the same receipt transaction.
+
+Defold package collection preparation groups indexed assets by accumulated model bytes and by object count. A batch keeps the existing native generation limit. The automation report identifies the collection that fails validation and continues with the other collections.
+
 The scan reads bounded glTF/GLB/VRM and Wavefront OBJ/MTL data and supported image headers outside the SQLite transaction. It reuses existing analysis when the processor version, path and content still match. Technical metrics and explicit dependency rows commit with the asset updates and scan result. Dependencies resolve within the same library's committed index. OBJ texture links resolve one step through indexed material libraries, so changing a texture or MTL updates the next report without rewriting the OBJ.
 
 Quality validation uses the current index report and the selected profile on demand. Profile edits use optimistic revisions and store their overrides in the same SQLite database, including backups. Evaluation is shared across interfaces and requires no extra scan.

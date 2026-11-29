@@ -132,6 +132,8 @@ npm run cli -- automation-retry <run-id> --json
 
 Use `automation-set --set-json` with `enabled`, `revision` and either `settings` or a `preset` object from `automation-preset`. Retain UTF-8 encoding when saving the JSON to a file. A CLI run advances only its linked jobs. Use `--queue` to leave the run to the next running application or server.
 
+Choose **Unreal content folder** to import a loose Unreal asset set as a unit. **Subfolder** selects the folder relative to the library. An empty field selects the library root. The size limit applies to the whole Unreal set, including companion files. Use a separate library or workflow for each independent set.
+
 Use **Defold auto-export folder** to publish ready Defold collections after a package is imported and scanned. Choose a workspace under **Defold project settings** to apply its platform, budget and Bob version. Save the workflow again after changing the workspace settings. The run report shows the export paths and how many assets were skipped. [Defold pipeline](DEFOLD.md#cli-automation-and-mcp).
 
 ### Monitor the processing queue

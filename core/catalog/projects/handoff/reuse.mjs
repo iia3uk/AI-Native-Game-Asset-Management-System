@@ -5,6 +5,7 @@ import { readVerifiedFile } from '../../../files/read-verified.mjs'
 import { IndexConflictError } from '../../../index/index-errors.mjs'
 import { verifyExportDestination } from '../../../packages/export/plan.mjs'
 import { packageHashPattern } from '../../../packages/source.mjs'
+import { generatedResourceLimit } from '../../../engines/defold/limits.mjs'
 import { handoffManifestLimit, handoffManifestName } from './manifest.mjs'
 
 const changed = () => new IndexConflictError('Автоматический экспорт изменился. Проверьте папку назначения.')
@@ -38,7 +39,7 @@ export async function reusableHandoff(destination, plan, manifest, signal) {
   for (const file of files) {
     if (!Number.isSafeInteger(file?.size) || file.size < 0) throw changed()
     generatedBytes += file.size
-    if (generatedBytes > 128 * 1024 ** 2) throw changed()
+    if (generatedBytes > generatedResourceLimit) throw changed()
   }
   for (const file of [...manifest.files, ...files]) {
     signal.throwIfAborted()

@@ -13,6 +13,7 @@ import { thumbnailPlan } from '../thumbnails/thumbnail-input.mjs'
 import { maxPakInput } from '../packages/unreal/pak/limits.mjs'
 import { watchedFormatByExtension, watchedPackageRecipe } from '../packages/watch-formats.mjs'
 import { watchIoStoreSource } from '../packages/unreal/iostore/watch-source.mjs'
+import { recordWatchedUnrealContent, watchUnrealContent } from '../packages/unreal/loose/watch-content.mjs'
 import { watchUnityBinarySource } from '../packages/unity/bundle/watch-source.mjs'
 import { FolderRuns } from '../packages/folder-processing/state.mjs'
 import { PackageStorage } from '../packages/storage/registry.mjs'
@@ -158,7 +159,9 @@ export class AssetIndex {
   watchedLibraries() {
     return this.#db.prepare(`SELECT id, root, (
         SELECT json_group_array(format ORDER BY format) FROM package_watch_libraries WHERE library_id = libraries.id
-      ) || COALESCE(':' || r.revision, '') AS formats FROM libraries
+    ) || COALESCE(':' || r.revision, '') AS formats, EXISTS (
+      SELECT 1 FROM json_each(r.settings, '$.formats') WHERE value = 'unreal-content'
+    ) AS watchUnrealContent FROM libraries
       LEFT JOIN automation_rules r ON r.library_id = libraries.id AND r.enabled = 1 AND json_extract(r.settings, '$.trigger') = 'change'
       WHERE libraries.enabled = 1 AND (watch_enabled = 1 OR r.library_id IS NOT NULL OR EXISTS (
         SELECT 1 FROM package_watch_libraries WHERE library_id = libraries.id
@@ -306,6 +309,7 @@ export class AssetIndex {
       discovered.get(key).packageSource = await watchIoStoreSource(
         library.root, toc, ioStoreFiles, byPath.get(key)?.watched_resources, signal)
     }
+    const unrealContent = await watchUnrealContent(this.#db, library, discovered, this.packageStorage.paths(), signal)
     signal?.throwIfAborted()
     const summary = { assets: discovered.size, added: 0, changed: 0, moved: 0, missing: 0, hashed, reused, skippedHashes }
     // A failed walk leaves the last successful scan intact. Never commit a stale scan from another process.
@@ -320,6 +324,7 @@ export class AssetIndex {
       `).run(now, id, library.generation)
       if (!changes) throw new IndexInputError('Состояние библиотеки изменилось. Повторите сканирование.')
       this.#recordScan(id, now, discovered, previous, byPath, summary)
+      recordWatchedUnrealContent(this.#db, id, unrealContent, summary)
       onCommit?.(summary)
       return summary
     })

@@ -80,7 +80,7 @@ function packageIssue(entry, groups) {
   return null
 }
 
-export async function readUnrealLoose(source, { output, signal, onProgress } = {}) {
+export async function readUnrealLoose(source, { output, signal, onProgress, observedHash } = {}) {
   const entries = primaryTypes.has(source.type) ? await singlePackage(source, signal) :
     await collectUnrealContent(source, signal)
   const groups = groupContent(entries)
@@ -111,7 +111,9 @@ export async function readUnrealLoose(source, { output, signal, onProgress } = {
       }
       await mkdir(dirname(temporary), { recursive: true })
     }
-    const record = available && await readVerifiedFile(root, file, { temporary, signal, changed: unrealSourceChanged })
+    const hash = available && !output && observedHash?.(entry.path, file.info)
+    const record = hash ? { size: entry.size, hash } :
+      available && await readVerifiedFile(root, file, { temporary, signal, changed: unrealSourceChanged })
     if (record) {
       size += record.size
       copied.add(entry.path)

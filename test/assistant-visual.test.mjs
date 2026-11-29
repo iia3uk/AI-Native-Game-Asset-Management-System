@@ -62,7 +62,7 @@ test('v26 saved reports are searchable after migration and scoped in CLI and MCP
   const brief = 'iridescent models'
   const request = { projectId: project.id, brief, useVisualReports: true }
   try {
-    assert.equal(index.integrity().schemaVersion, 27)
+    assert.equal(index.integrity().schemaVersion, 28)
     const initial = await planShortlist(index, request)
     assert.deepEqual(initial.groups[0].assets.map(asset => asset.name).sort(), ['A01.obj', 'Z01.obj'])
     assert.deepEqual((await planShortlist(index, { ...request, brief: 'vermilion models' })).groups[0].assets.map(asset => asset.name).sort(),

@@ -1,5 +1,5 @@
 import { IndexInputError } from '../../index/index-errors.mjs'
-import { watchedPackageFormats } from '../../packages/watch-formats.mjs'
+import { automationPackageFormats } from '../../packages/watch-formats.mjs'
 import { stringField } from '../../index/asset-metadata.mjs'
 import { automationError } from './errors.mjs'
 
@@ -48,8 +48,8 @@ export function automationSettings(input) {
   const { trigger, intervalMinutes, formats, packageFolder, maxPackageMiB, imports, exportFormats, previews, kind, duplicates, assetFilter } =
     { ...defaultAutomation, ...input }
   if (!['change', 'interval'].includes(trigger) || !Number.isSafeInteger(intervalMinutes) ||
-      intervalMinutes < 1 || intervalMinutes > 10080 || !Array.isArray(formats) || formats.length > watchedPackageFormats.length ||
-      formats.some(format => !watchedPackageFormats.includes(format)) || typeof previews !== 'boolean' ||
+      intervalMinutes < 1 || intervalMinutes > 10080 || !Array.isArray(formats) || formats.length > automationPackageFormats.length ||
+      formats.some(format => !automationPackageFormats.includes(format)) || typeof previews !== 'boolean' ||
       !['all', 'model', 'image'].includes(kind) || typeof duplicates !== 'boolean' || typeof imports !== 'boolean' ||
       !['glb', 'fbx,glb'].includes(exportFormats) ||
       (maxPackageMiB !== null && (!Number.isSafeInteger(maxPackageMiB) || maxPackageMiB < 1 || maxPackageMiB > 32768))) {

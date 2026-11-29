@@ -16,10 +16,12 @@ import { testDirectory } from '../server-fixture.mjs'
 const run = promisify(execFile)
 const packaged = resolve(process.env.ASSET_VIEWER_TEST_PACKAGED_DIR || 'release/win-unpacked')
 
-test('The packaged CLI converts an Unreal Content folder with the bundled decoder', { timeout: 30_000 }, async t => {
+test('The packaged workflow converts a grouped Unreal Content folder and stages its Defold objects', { timeout: 80_000 }, async t => {
   const root = await testDirectory(t)
-  const content = join(root, 'Content')
-  await mkdir(content)
+  const incoming = join(root, 'incoming')
+  const content = join(incoming, 'Content')
+  const destination = join(root, 'handoff')
+  await Promise.all([mkdir(content, { recursive: true }), mkdir(destination)])
   const source = [
     { path: 'EditorColor.uasset', content: sourceArtPackage(sourceArtPng(), { earlyTexture: true, compressed: true }) },
     ...cookedTexture({ name: 'CookedColor', format: 'PF_G8', width: 1, height: 1, pixels: Buffer.from([86]), external: true }),
@@ -31,9 +33,22 @@ test('The packaged CLI converts an Unreal Content folder with the bundled decode
   const executable = join(packaged, 'Asset Viewer.exe')
   const cli = join(packaged, 'resources', 'app.asar', 'scripts', 'asset-viewer.mjs')
   const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1', ASSET_VIEWER_DATA_DIR: join(root, 'data'), ASSET_VIEWER_CUE4PARSE: '' }
-  const { stdout } = await run(executable, [cli, 'package-import', content, '--export', 'glb', '--json'],
-    { env, windowsHide: true, timeout: 18_000 })
-  const { job, scan } = JSON.parse(stdout)
+  const query = async (...args) => JSON.parse((await run(executable, [cli, ...args, '--json'],
+    { env, windowsHide: true, timeout: 75_000 })).stdout)
+  const { id } = await query('connect', incoming)
+  const profile = await query('project-save', '--set-json', JSON.stringify({ name: 'Mobile', engine: 'defold', platform: 'Mobile' }))
+  await query('automation-set', id, '--set-json', JSON.stringify({ enabled: false, revision: 0,
+    defoldDestination: destination, defoldProfileProject: profile.id, settings: {
+      formats: ['unreal-content'], packageFolder: 'Content', exportFormats: 'glb', previews: false, duplicates: false,
+    } }))
+  const workflow = await query('automation-run', id)
+  assert.equal(workflow.phase, 'complete', JSON.stringify(workflow.report))
+  assert.deepEqual(workflow.report.defold.issues, [])
+  const { jobs } = await query('automation-jobs', workflow.id)
+  const imports = jobs.filter(job => job.type === 'package-import')
+  assert.deepEqual(imports.map(job => [job.source, job.format]), [['Content', 'unreal-content']])
+  const job = await query('jobs', imports[0].id)
+  const scan = await query('jobs', job.result.scanJobId)
   assert.equal(job.status, 'completed', job.error)
   assert.equal(scan.status, 'completed', scan.error)
   assert.equal(job.result.report.unrealCooked.textures.converted, 1)
@@ -58,5 +73,13 @@ test('The packaged CLI converts an Unreal Content folder with the bundled decode
   assert.equal((await readFile(join(output, texture.path))).subarray(1, 4).toString(), 'PNG')
   const description = JSON.parse(await readFile(join(output, material.path)))
   assert.equal(description.bindings[0].path, texture.path)
+  const [delivery] = workflow.report.defold.projects[0].exports
+  assert.ok(delivery)
+  assert.equal(delivery.compatibility, env.ASSET_VIEWER_DEFOLD_BOB ? 'bob-build-pass' : 'bob-not-run')
+  if (delivery.bob) assert.equal(delivery.bob.platform, 'arm64-android')
+  const handoff = JSON.parse(await readFile(join(delivery.directory, 'asset-viewer-handoff.json'), 'utf8'))
+  assert.equal(handoff.native.texturePreset, 'mobile')
+  const nativeModel = handoff.native.objects.find(object => object.type === 'model')
+  assert.match(await readFile(join(delivery.directory, nativeModel.component), 'utf8'), /texture: ".*\.png"/)
   for (const file of source) assert.deepEqual(await readFile(join(content, file.path)), file.content)
 })

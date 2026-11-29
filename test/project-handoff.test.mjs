@@ -13,6 +13,7 @@ import { encodePngScanlines } from '../core/files/png.mjs'
 import { startServer, testDirectory } from './server-fixture.mjs'
 import { model } from '../examples/defold-demo/media.mjs'
 import { restoreViewerMaterials } from '../core/engines/defold/unreal-materials.mjs'
+import { defoldPackageBatches } from '../core/catalog/projects/handoff/package-batches.mjs'
 import { unityEntries, writeUnityFixture } from './fixtures/unitypackage.mjs'
 
 const cli = fileURLToPath(new URL('../scripts/asset-viewer.mjs', import.meta.url))
@@ -20,6 +21,15 @@ const execute = promisify(execFile)
 const triangle = 'v 0 0 0\nv 1 0 0\nv 0 0 1\nf 1 2 3\n'
 const png = encodePngScanlines(2, 2, Buffer.alloc(14))
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
+
+test('Defold package collections keep model sizes and object counts within each batch', () => {
+  const model = (id, size) => ({ id, kind: 'model', size: size * 1024 ** 2 })
+  const images = Array.from({ length: 101 }, (_, id) => ({ id, kind: 'image', size: 64 * 1024 ** 2 }))
+  assert.deepEqual(defoldPackageBatches([model('A', 64), model('B', 48), model('C', 24)])
+    .map(group => group.map(asset => asset.id)), [['A'], ['B', 'C']])
+  assert.deepEqual(defoldPackageBatches(images).map(group => group.length), [100, 1])
+  assert.deepEqual(defoldPackageBatches([model('large', 120), model('small', 1)]).map(group => group.length), [1, 1])
+})
 
 test('Defold repairs a legacy UE Viewer copy using verified texture paths and original geometry bytes', async t => {
   const root = await testDirectory(t)

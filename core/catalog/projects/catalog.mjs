@@ -88,7 +88,7 @@ export class GameProjectCatalog {
     for (const library of libraryIds) insert.run(id, library)
   }
 
-  fromDefoldPackage(id, libraryId, name, members, collectionSize) {
+  fromDefoldPackage(id, libraryId, name, groups) {
     const validated = projectSettings({ name, engine: 'defold', libraryIds: [libraryId] })
     return transaction(this.#db, () => {
       const prior = this.#db.prepare('SELECT settings FROM game_projects WHERE id = ?').get(projectId(id))
@@ -98,16 +98,16 @@ export class GameProjectCatalog {
       }
       const available = this.#db.prepare(`SELECT 1 FROM assets a JOIN libraries l ON l.id = a.library_id
         WHERE a.id = ? AND a.hash = ? AND a.library_id = ? AND a.missing_since IS NULL AND l.enabled = 1`)
-      if (!members.length || members.some(({ id, hash }) => !available.get(id, hash, libraryId))) {
+      if (!groups.length || groups.some(group => group.some(({ id, hash }) => !available.get(id, hash, libraryId)))) {
         throw new IndexConflictError('Файлы импорта изменились. Пересканируйте библиотеку.')
       }
       const now = timeNow()
       this.#writeProject(id, validated.name, { ...validated.settings, packageJobId: id }, false, [libraryId], now)
       const insert = this.#db.prepare('INSERT INTO game_collection_assets VALUES (?, ?, ?)')
-      for (let offset = 0; offset < members.length; offset += collectionSize) {
-        const name = members.length <= collectionSize ? 'Ассеты пакета' : 'Ассеты пакета ' + (offset / collectionSize + 1)
+      for (const [index, group] of groups.entries()) {
+        const name = groups.length === 1 ? 'Ассеты пакета' : 'Ассеты пакета ' + (index + 1)
         const collection = this.#insertCollection(id, name, now)
-        for (const asset of members.slice(offset, offset + collectionSize).reverse()) insert.run(collection.id, asset.id, now)
+        for (let member = group.length - 1; member >= 0; member--) insert.run(collection.id, group[member].id, now)
       }
       return { project: this.get(id), collections: this.collections(id), reused: false }
     })
