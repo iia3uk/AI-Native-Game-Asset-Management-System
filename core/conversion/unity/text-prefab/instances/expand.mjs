@@ -24,7 +24,10 @@ function cloneBody(row, ids, parent) {
     const father = parent === undefined ? localReference(unityField(body, 'm_Father'), ids) : reference(parent)
     body = replaceField(body, 'm_Father', father, instanceLayout)
   }
-  const list = row.type === '1' ? 'm_Component' : row.type === '4' ? 'm_Children' : null
+  if (row.type === '137') {
+    body = replaceField(body, 'm_RootBone', localReference(unityField(body, 'm_RootBone'), ids), instanceLayout)
+  }
+  const list = { 1: 'm_Component', 4: 'm_Children', 137: 'm_Bones' }[row.type]
   if (!list || unityField(body, list) === '[]') return body
   const prefix = row.type === '1' ? '  - component: ' : '  - '
   return replaceList(body, list, line => {

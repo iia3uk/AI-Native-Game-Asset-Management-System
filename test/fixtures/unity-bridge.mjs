@@ -14,6 +14,10 @@ export async function createNestedPrefabFixture(root, editor) {
   return createTextFixture(root, editor, 'unity-nested-prefab.cs', 'UnityNestedPrefabFixture', 'Nested.unitypackage')
 }
 
+export async function createSkinnedPrefabFixture(root, editor) {
+  return createTextFixture(root, editor, 'unity-skinned-prefab.cs', 'UnitySkinnedPrefabFixture', 'Skinned.unitypackage')
+}
+
 async function createTextFixture(root, editor, source, fixture, output) {
   const project = join(root, 'FixtureProject')
   for (const folder of ['Assets/Editor', 'Packages', 'ProjectSettings']) {

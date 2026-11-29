@@ -19,7 +19,7 @@ const id = value => value.replaceAll('-', '')
 export function defoldLayout(folder, collectionId, entries) {
   const hasModels = entries.some(entry => entry.entry && ['glb', 'gltf'].includes(entry.source.ext))
   return { profile: baseProfile, collection: folder + '/collections/' + id(collectionId) + '.collection',
-    compatibility: 'bob-not-run', ...(hasModels && { modelResourceVersion: 2 }) }
+    compatibility: 'bob-not-run', ...(hasModels && { modelResourceVersion: 3 }) }
 }
 
 function modelText(entry, model, animations, defaultAnimation, resource, usePbr) {
@@ -48,10 +48,10 @@ async function buildObject(entry, stage, base, emit, writeTexture, resource, use
         entry = await restoreViewerMaterials(stage, entry, base + 'material-bound.gltf', emit)
       }
       const meshName = posix.basename(entry.entry, posix.extname(entry.entry))
-      const skinScene = base + 'skin/' + meshName + '.gltf'
-      const model = await readModel(stage, entry, { writeTexture, usePbr, skinScene, emit, signal })
-      const { skinWeights } = model
-      const mesh = skinWeights ? skinScene : entry.entry
+      const preparedScene = base + 'prepared/' + meshName + '.gltf'
+      const model = await readModel(stage, entry, { writeTexture, usePbr, preparedScene, emit, signal })
+      const { skinWeights, animationSamples } = model.prepared ?? {}
+      const mesh = model.prepared ? preparedScene : entry.entry
       // In Bob 1.14 an animationset keeps just the longest clip from each source.
       const animations = model.clipCount === 1 ? await emit('asset.animationset', 'animations { animation: ' +
         resource(mesh) + ' }\n') : model.clipCount > 1 ? mesh : null
@@ -68,6 +68,7 @@ async function buildObject(entry, stage, base, emit, writeTexture, resource, use
         ...(collision && { collision }), ...(shapes && { collisionShapeCount: shapes.length }),
         ...(entry.unrealMaterials?.length && { restoredMaterialSlots: entry.unrealMaterials.length }),
         ...(skinWeights && { skinWeights }),
+        ...(animationSamples && { animationSamples }),
         skinned: model.skinned, clipCount: model.clipCount,
         limitations: model.limitations }
     }

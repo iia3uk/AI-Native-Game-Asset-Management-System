@@ -1,8 +1,8 @@
 import { fileInfo } from '../../../files/asset-files.mjs'
 import { readVerifiedFile } from '../../../files/read-verified.mjs'
-import { unityReference, unityField, unityVector } from '../../../materials/unity/yaml.mjs'
+import { unityCollection, unityReference, unityField, unityVector } from '../../../materials/unity/yaml.mjs'
 
-export const prefabVersion = 4
+export const prefabVersion = 5
 export const prefabMethod = 'unity-text-prefab'
 export const textLimit = 2 * 1024 ** 2
 
@@ -18,6 +18,15 @@ export const localId = value => {
 }
 
 export const vector3 = (body, key) => unityVector(unityField(body, key) ?? '', ['x', 'y', 'z'])
+
+export function unityList(body, key, issue, label = '') {
+  if (unityField(body, key) === '[]') return []
+  const lines = unityCollection(body, key).split(/\r?\n/).filter(line => line.trim())
+  const prefix = '  - ' + label
+  const values = lines.map(line => line.startsWith(prefix) ? line.slice(prefix.length).trim() : '')
+  requirePrefab(values.length > 0 && values.length <= 512 && values.every(Boolean), issue)
+  return values
+}
 
 export function objectDocuments(text, { allowStripped = false } = {}) {
   const boundaries = [...text.matchAll(/^--- !u!(\d{1,4}) &(-?\d{1,20})([ \t][^\r\n]*)?\r?\n/gm)]
@@ -39,4 +48,12 @@ export async function verifiedUnityText(root, entry, signal) {
   const { prefix, hash } = await readVerifiedFile(root, file, { capture: file.info.size, changed, signal })
   if (hash !== entry.hash) throw changed()
   return prefix.toString('utf8').replace(/^\uFEFF/, '')
+}
+
+export async function referencedUnityText(root, sources, reference, ext, issue, signal) {
+  const entry = sources.get(reference?.guid)
+  requirePrefab(entry?.output && entry.fileIDs.includes(reference.fileID) && entry.sourcePath.toLowerCase().endsWith(ext), issue)
+  const text = await verifiedUnityText(root, entry, signal)
+  requirePrefab(text, issue)
+  return text
 }

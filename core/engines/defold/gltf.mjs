@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { dependencyLocation } from '../../analysis/asset-analysis.mjs'
 import { encodePngScanlines } from '../../files/png.mjs'
 import { inspectGltf, readGltfBuffer } from './gltf-document.mjs'
-import { prepareDefoldSkin } from './gltf-skin.mjs'
+import { prepareDefoldModel } from './gltf-preparation.mjs'
 
 const imageLimit = 16 * 1024 ** 2
 const pngMagic = Buffer.from('89504e470d0a1a0a', 'hex')
@@ -38,7 +38,7 @@ const pbrMaps = [
   ['PbrMaterial_emissiveTexture', material => material.emissiveTexture],
 ]
 
-export async function readModel(root, entry, { writeTexture, usePbr, skinScene, emit, signal }) {
+export async function readModel(root, entry, { writeTexture, usePbr, preparedScene, emit, signal }) {
   const handle = await open(join(root, entry.entry), 'r')
   try {
     const { document, binary } = await inspectGltf(handle, entry.source.ext)
@@ -107,9 +107,9 @@ export async function readModel(root, entry, { writeTexture, usePbr, skinScene, 
       materials.push({ name: typeof material.name === 'string' && material.name.length <= 256 &&
         !/[\u0000-\u001f\u007f]/.test(material.name) ? material.name : '', bindings })
     }
-    const skinWeights = skinned && await prepareDefoldSkin(source, skinScene, emit, signal)
-    if (skinWeights?.trimmedVertices) limitations.add('skin-influences-reduced')
-    return { skinned, clipCount, materials, limitations: [...limitations], skinWeights }
+    const prepared = await prepareDefoldModel(source, preparedScene, emit, signal)
+    if (prepared?.skinWeights?.trimmedVertices) limitations.add('skin-influences-reduced')
+    return { skinned, clipCount, materials, limitations: [...limitations], prepared }
   } finally {
     await handle.close()
   }

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
@@ -71,6 +72,17 @@ export function installedEnvironment(root, profile) {
   return env
 }
 
+async function profileDebugPort(profile) {
+  if (!profile) return null
+  const data = await readFile(join(profile, 'electron', 'DevToolsActivePort'), 'utf8').catch(() => '')
+  const [port, socket] = data.trim().split(/\r?\n/)
+  if (!/^\d{1,5}$/.test(port) || Number(port) < 1 || Number(port) > 65535 ||
+      !/^\/devtools\/browser\/[a-f0-9-]+$/i.test(socket ?? '')) return null
+  const response = await fetch('http://127.0.0.1:' + port + '/json/version', { signal: AbortSignal.timeout(2500) })
+    .then(response => response.json()).catch(() => null)
+  return response?.webSocketDebuggerUrl === 'ws://127.0.0.1:' + port + socket ? port : null
+}
+
 export async function withInstalledViewer(executable, root, profile, visit) {
   const child = spawn(executable, ['--remote-debugging-address=127.0.0.1', '--remote-debugging-port=0'], {
     cwd: root, windowsHide: true, env: installedEnvironment(root, profile), stdio: ['ignore', 'pipe', 'pipe'],
@@ -89,7 +101,8 @@ export async function withInstalledViewer(executable, root, profile, visit) {
     const target = await until(async () => {
       if (launchError) throw launchError
       if (child.exitCode !== null) throw new Error('The installed application exited during startup (' + child.exitCode + ').')
-      const port = /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//.exec(logs)?.[1]
+      // The Portable launcher starts Electron in another process without forwarding its output.
+      const port = /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//.exec(logs)?.[1] ?? await profileDebugPort(profile)
       if (!port) return null
       const targets = await fetch('http://127.0.0.1:' + port + '/json/list', { signal: AbortSignal.timeout(2500) })
         .then(response => response.json()).catch(() => [])

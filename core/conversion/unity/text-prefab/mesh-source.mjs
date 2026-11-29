@@ -1,11 +1,8 @@
-import { requirePrefab, verifiedUnityText } from './documents.mjs'
+import { referencedUnityText } from './documents.mjs'
 import { readTextMesh } from './mesh.mjs'
 
-export async function readReferencedTextMesh(root, sources, mesh, signal) {
+export async function readReferencedTextMesh(root, sources, mesh, signal, options) {
   const issue = 'unity-prefab-mesh-reference'
-  const entry = sources.get(mesh?.guid)
-  requirePrefab(entry?.output && entry.fileIDs.includes(mesh.fileID) && /\.asset$/i.test(entry.sourcePath), issue)
-  const text = await verifiedUnityText(root, entry, signal)
-  requirePrefab(text, issue)
-  return readTextMesh(text, mesh.fileID, signal)
+  const text = await referencedUnityText(root, sources, mesh, '.asset', issue, signal)
+  return readTextMesh(text, mesh.fileID, signal, options)
 }

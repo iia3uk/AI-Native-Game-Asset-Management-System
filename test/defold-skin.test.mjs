@@ -13,7 +13,7 @@ test('Defold reduces extra skin weight sets without changing the model buffers o
       const root = await testDirectory(t)
       const source = 'input/Mascot.' + ext
       const files = [source, 'input/Panel.bin', 'input/Checker.png']
-      const generated = 'objects/test/skin/Mascot.gltf'
+      const generated = 'objects/test/prepared/Mascot.gltf'
       const fixture = model(true, { external: ext === 'gltf', extendedSkin: true })
       const original = Buffer.isBuffer(fixture) ? bundleGlbParts(fixture).document : fixture.document
       const originalBytes = Buffer.isBuffer(fixture) ? fixture : Buffer.from(JSON.stringify(original))
@@ -25,11 +25,11 @@ test('Defold reduces extra skin weight sets without changing the model buffers o
       }
       const outputs = new Map()
       const entry = { source: { ext }, entry: source, files }
-      const options = { usePbr: true, skinScene: generated, signal: AbortSignal.timeout(5000),
+      const options = { usePbr: true, preparedScene: generated, signal: AbortSignal.timeout(5000),
         emit: (path, data) => outputs.set(path, data), writeTexture: (ext, bytes) => bytes.toString('hex') }
       const report = await readModel(root, entry, options)
-      const output = JSON.parse(outputs.get('skin/Mascot.gltf'))
-      const weights = outputs.get('skin/skin-weights.bin')
+      const output = JSON.parse(outputs.get('prepared/Mascot.gltf'))
+      const weights = outputs.get('prepared/model-data.bin')
       assert.deepEqual(await readFile(join(root, source)), originalBytes)
       assert.deepEqual(output.animations, original.animations)
       assert.deepEqual(output.nodes, original.nodes)
@@ -42,12 +42,12 @@ test('Defold reduces extra skin weight sets without changing the model buffers o
       }
       const outputView = key => output.bufferViews[output.accessors[attributes[key]].bufferView]
       assert.equal(output.buffers[0].uri, '../../../input/' + (ext === 'glb' ? 'Mascot.glb' : 'Panel.bin'))
-      assert.equal(output.buffers.at(-1).uri, 'skin-weights.bin')
+      assert.equal(output.buffers.at(-1).uri, 'model-data.bin')
       const count = output.accessors[attributes.POSITION].count
       assert.equal(weights.length, count * 24)
-      assert.equal(report.skinWeights.vertices, count)
-      assert.equal(report.skinWeights.trimmedVertices, count)
-      assert.ok(Math.abs(report.skinWeights.maxDiscardedWeight - 2 / 255) < 1e-6)
+      assert.equal(report.prepared.skinWeights.vertices, count)
+      assert.equal(report.prepared.skinWeights.trimmedVertices, count)
+      assert.ok(Math.abs(report.prepared.skinWeights.maxDiscardedWeight - 2 / 255) < 1e-6)
       assert.ok(report.limitations.includes('skin-influences-reduced'))
       assert.equal(report.materials[0].bindings.length, 5)
       const oldView = original.bufferViews[original.accessors[attributes.POSITION].bufferView]

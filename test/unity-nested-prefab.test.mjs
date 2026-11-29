@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { readStaticPrefab } from '../core/conversion/unity/text-prefab/hierarchy.mjs'
+import { readPrefabHierarchy } from '../core/conversion/unity/text-prefab/hierarchy.mjs'
 import { expandPrefab } from '../core/conversion/unity/text-prefab/instances/expand.mjs'
 import { unityTextPrefabEntries } from './fixtures/unity-text-prefab.mjs'
 import { testDirectory } from './server-fixture.mjs'
@@ -49,7 +49,7 @@ test('nested Prefab instances isolate overrides and reject unverified or unsuppo
   const nested = (guid, options) => preamble + instance(51, 20001, 3, guid, options) + instance(52, 20002, -6, childId)
   const decode = async body => {
     const parent = await stage(parentId, body)
-    return readStaticPrefab(await expandPrefab(root, parent, new Map([...local, [parent.id, parent]]),
+    return readPrefabHierarchy(await expandPrefab(root, parent, new Map([...local, [parent.id, parent]]),
       AbortSignal.timeout(5000)))
   }
   const nodes = await decode(nested(childId))

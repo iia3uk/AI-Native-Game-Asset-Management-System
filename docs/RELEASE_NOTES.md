@@ -28,6 +28,7 @@
 - Open Asset Viewer and search its local index from Defold Editor. Review and import individual resources with their linked files directly from the search result.
 - Browse saved Defold collections in the editor. Review ready and skipped assets and import the scoped collection directly from the catalog.
 - Use Russian or English in the main navigation and game projects, including Defold setup, collection actions and export messages.
+- Prepare supported nested static and skinned Unity text Prefabs directly. The Defold handoff keeps verified textures and fixed bone weights, and samples cubic motion from supported legacy clips before the Bob build.
 - Choose an installed Defold version for each project. Export reports show the intended engine build and the Bob build used. A configured builder with a different version or engine SHA-1 stops publication.
 - Save a staging folder in a library workflow to publish Defold collections after each indexed package import. The run reports the export path and can recover a verified collection after a restart.
 - Apply a saved Defold workspace's platform, budgets and engine version to unattended package exports. A retried run uses its original settings. Byte-identical model copies in the same package entry produce a single collection member.

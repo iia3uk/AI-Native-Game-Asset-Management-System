@@ -1,21 +1,17 @@
 import { unityCollection, unityField, unityReference, unityVector, unquote } from '../../../materials/unity/yaml.mjs'
-import { localId, requirePrefab, vector3 } from './documents.mjs'
+import { localId, requirePrefab, unityList, vector3 } from './documents.mjs'
+import { readSkinRenderer } from './skin/renderer.mjs'
+import { readAnimationComponent } from './animation/component.mjs'
 
 const hierarchy = 'unity-prefab-text-layout'
 const unsupported = 'unity-prefab-components-unsupported'
 const types = new Map([['1', 'GameObject'], ['4', 'Transform'], ['23', 'MeshRenderer'], ['33', 'MeshFilter'],
-  ['64', 'MeshCollider'], ['65', 'BoxCollider'], ['135', 'SphereCollider'], ['136', 'CapsuleCollider']])
+  ['64', 'MeshCollider'], ['65', 'BoxCollider'], ['111', 'Animation'], ['135', 'SphereCollider'],
+  ['136', 'CapsuleCollider'], ['137', 'SkinnedMeshRenderer']])
 
-function list(body, key, label = '') {
-  if (unityField(body, key) === '[]') return []
-  const lines = unityCollection(body, key).split(/\r?\n/).filter(line => line.trim())
-  const prefix = '  - ' + label
-  const refs = lines.map(line => line.startsWith(prefix) ? line.slice(prefix.length).trim() : '')
-  requirePrefab(refs.length > 0 && refs.length <= 512 && refs.every(Boolean), hierarchy)
-  return refs
-}
+const list = (body, key, label) => unityList(body, key, hierarchy, label)
 
-export function readStaticPrefab(documents) {
+export function readPrefabHierarchy(documents) {
   const gameObjects = new Map()
   const transforms = new Map()
   for (const [id, { type, body }] of documents) {
@@ -65,13 +61,18 @@ export function readStaticPrefab(documents) {
     transform.active = game.active
     transform.layer = game.layer
     transform.colliders = parts.filter(component => ['64', '65', '135', '136'].includes(component.type))
-    const renderer = only('23')?.body
+    const animation = only('111')?.body
+    if (animation) transform.clips = readAnimationComponent(animation)
+    const staticRenderer = only('23')?.body
+    const skinRenderer = only('137')?.body
     const filter = only('33')?.body
+    requirePrefab(!skinRenderer || !(staticRenderer || filter), unsupported)
+    const renderer = skinRenderer ?? staticRenderer
     if (!renderer) continue
     const enabled = unityField(renderer, 'm_Enabled')
     requirePrefab(['0', '1'].includes(enabled), hierarchy)
     if (enabled === '0') continue
-    const mesh = unityReference(unityField(filter ?? '', 'm_Mesh'))
+    const mesh = unityReference(unityField(skinRenderer ?? filter ?? '', 'm_Mesh'))
     const material = list(renderer, 'm_Materials').map(unityReference)
     const streams = unityField(renderer, 'm_AdditionalVertexStreams')
     const batchRoot = unityField(renderer, 'm_StaticBatchRoot')
@@ -79,7 +80,7 @@ export function readStaticPrefab(documents) {
     requirePrefab((!streams || localId(streams) === '0') &&
       (!batchRoot || localId(batchRoot) === '0') &&
       !/^    (?:firstSubMesh|subMeshCount): [1-9]/m.test(batch), unsupported)
-    transform.render = { mesh, material }
+    transform.render = { mesh, material, ...(skinRenderer && { skin: readSkinRenderer(skinRenderer) }) }
   }
   requirePrefab(claimed.size + gameObjects.size === documents.size, hierarchy)
   const roots = [...transforms.values()].filter(item => item.parent === '0')

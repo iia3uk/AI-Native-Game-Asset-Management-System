@@ -1,11 +1,8 @@
-import { posix } from 'node:path'
-import { dependencyLocation } from '../../analysis/asset-analysis.mjs'
 import { skinAccessorReader, unsupportedSkin } from './gltf-skin-input.mjs'
 
 const bonesPerVertex = 4
 const vertexLimit = 1_000_000
 const attribute = /^(?:JOINTS|WEIGHTS)_([0-9]+)$/
-const compactBuffer = 'skin-weights.bin'
 
 function extendedPrimitives(document) {
   const counts = new Map()
@@ -71,44 +68,12 @@ async function writeInfluences(task, reader, signal) {
   return { joints, weights, trimmedVertices, maxDiscarded }
 }
 
-function rebaseBuffers(document, entry, generated, binary) {
-  const uri = path => posix.relative(posix.dirname(generated), path).split('/').map(encodeURIComponent).join('/')
-  for (const item of [...document.buffers, ...(document.images ?? [])]) {
-    if (item.uri === undefined) continue
-    const link = dependencyLocation(entry.entry, item.uri, { uri: true })
-    if (link.location === 'embedded') continue
-    if (!link.path || !entry.files.includes(link.path)) throw unsupportedSkin()
-    item.uri = uri(link.path)
-  }
-  const first = document.buffers[0]
-  if (first.uri !== undefined) return
-  if (!binary || !Number.isSafeInteger(first.byteLength) || first.byteLength < 0 ||
-      first.byteLength > binary.bytes) throw unsupportedSkin()
-  // A glTF buffer can reference a byte range of the unchanged GLB. Reuse its
-  // BIN data for geometry, embedded images, inverse binds and animation.
-  for (const view of document.bufferViews) {
-    if (view.buffer === 0) {
-      const offset = view.byteOffset ?? 0
-      if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(view.byteLength) ||
-          view.byteLength < 0 || offset + view.byteLength > first.byteLength) throw unsupportedSkin()
-      view.byteOffset = binary.start + offset
-    }
-    const compressed = view.extensions?.EXT_meshopt_compression
-    if (compressed?.buffer === 0) throw unsupportedSkin()
-  }
-  first.uri = uri(entry.entry)
-  first.byteLength = binary.size
-}
-
-export async function prepareDefoldSkin(source, generated, emit, signal) {
-  const { entry, document, binary } = source
+export async function prepareDefoldSkin(source, append, signal) {
+  const { document } = source
   const tasks = extendedPrimitives(document)
   if (!tasks.length) return null
   const reader = skinAccessorReader(source, signal)
   const stats = { vertices: 0, trimmedVertices: 0, maxDiscardedWeight: 0 }
-  const chunks = []
-  const buffer = document.buffers.length
-  let offset = 0
   for (const task of tasks) {
     stats.vertices += task.count
     if (stats.vertices > vertexLimit) throw unsupportedSkin()
@@ -119,15 +84,8 @@ export async function prepareDefoldSkin(source, generated, emit, signal) {
     for (const [key, chunk, componentType] of [
       ['JOINTS_0', data.joints, 5123], ['WEIGHTS_0', data.weights, 5126],
     ]) {
-      const bufferView = document.bufferViews.push({ buffer, byteOffset: offset, byteLength: chunk.length, target: 34962 }) - 1
-      task.attributes[key] = document.accessors.push({ bufferView, componentType, count: task.count, type: 'VEC4' }) - 1
-      chunks.push(chunk)
-      offset += chunk.length
+      task.attributes[key] = append({ bytes: chunk, componentType, count: task.count, type: 'VEC4' }, 34962)
     }
   }
-  rebaseBuffers(document, entry, generated, binary)
-  document.buffers.push({ uri: compactBuffer, byteLength: offset })
-  await emit('skin/' + compactBuffer, Buffer.concat(chunks, offset))
-  await emit('skin/' + posix.basename(generated), JSON.stringify(document) + '\n')
   return stats
 }

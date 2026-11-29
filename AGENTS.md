@@ -36,6 +36,7 @@
 - Apply project library scopes to recommendations, collections and export plans. Intersect them with MCP permissions and keep project write operations local.
 - Prioritize Defold downstream of Asset Core. Keep Unity and Unreal importers independent. Verify Defold releases with Bob and a real engine launch where applicable.
 - Adapt glTF skin influences in Defold resource generation. Keep source models and shared buffers byte-identical. Report vertices that lose influences and verify skeletal motion in the bundled engine.
+- Sample cubic glTF transform curves in Defold resource generation. Keep the authored curves in the source model and verify bone poses during engine playback.
 - Check the running Bob version and engine SHA against the project's configured Defold target before exporting. Standalone paths come from trusted launch configuration. Installed-editor builders require selection through the native desktop dialog. Treat installation history as read-only discovery metadata.
 - Bind authored Defold colliders to verified model and collision records from the same import. Respect the destination project's physics type and report shapes that need review.
 - In cooked Unreal Complex As Simple mode use the triangle data from the owned BodySetup. Keep that geometry independent of render LOD selection and report unsupported cooked layouts.
@@ -45,6 +46,7 @@
 - For converted Unity FBX, apply explicit ModelImporter material remaps only to unambiguous named slots and resolve exact material and texture IDs within the import. Keep other GLB slots and geometry intact. Record the hashes of source images used in the output.
 - In direct text Prefab conversion, resolve typed references within the verified import and keep hierarchy, geometry, materials, collision and publication in separate modules. Use the shared authored PBR builders and report missing maps and unsupported components without publishing an incomplete model.
 - Expand nested text Prefabs and variants from verified GUIDs and serialized object IDs within the import. Apply overrides to isolated instance copies and report unverifiable references and unsupported edits.
+- Bind direct text Prefab skins to local Transform IDs in the renderer's bone order. Resolve legacy clips only through explicit staged references and unambiguous relative paths.
 - Use the MeshCollider's assigned geometry for Prefab collision exports. Resolve its GUID and file ID from verified staged data in direct imports. Keep triangle meshes separate from render models, bound their size and check the Defold version before installing or compiling them.
 - Connect game projects for read-only inspection. Require an approved preview for in-project import and keep installed resources in a fresh folder. Use the engine build identity and renderer capabilities to select the material profile.
 - Keep the optional Defold Editor bridge on the bundled runtime and the same verified handoff installer. Limit its desktop commands to opening the app, read-only catalog access and plan-key imports.

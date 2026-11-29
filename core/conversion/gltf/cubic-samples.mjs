@@ -8,7 +8,7 @@ export function sampleCubicTrack(input, output, limit, signal) {
   const { dimension, bytes } = output
   const count = input.item.count
   const rotation = dimension === 4
-  if (input.dimension !== 1 || ![3, 4].includes(dimension) || count < 2 || output.item.count !== count * 3) return null
+  if (input.dimension !== 1 || ![3, 4].includes(dimension) || count < 1 || output.item.count !== count * 3) return null
   const times = []
   const values = []
   const startRotation = new Quaternion()
@@ -40,7 +40,8 @@ export function sampleCubicTrack(input, output, limit, signal) {
 
   let first = input.bytes.readFloatLE(0)
   let start = vector(0, 1)
-  if (!Number.isFinite(first) || first < 0 || !start.every(Number.isFinite)) return null
+  if (!Number.isFinite(first) || first < 0 || !start.every(Number.isFinite) ||
+      (rotation && Math.abs(Math.hypot(...start) - 1) > 0.005)) return null
   if (!sample(first, start)) return { limited: true }
   for (let key = 1; key < count; key++) {
     signal?.throwIfAborted()
@@ -49,7 +50,8 @@ export function sampleCubicTrack(input, output, limit, signal) {
     const out = vector(key - 1, 2)
     const into = vector(key, 0)
     const duration = last - first
-    if (!Number.isFinite(last) || duration <= 0 || ![...end, ...out, ...into].every(Number.isFinite)) return null
+    if (!Number.isFinite(last) || duration <= 0 || ![...end, ...out, ...into].every(Number.isFinite) ||
+        (rotation && Math.abs(Math.hypot(...end) - 1) > 0.005)) return null
 
     // The glTF tangents are derivatives per second. Quaternion samples need unit length.
     const evaluate = time => {

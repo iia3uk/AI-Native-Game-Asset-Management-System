@@ -76,7 +76,7 @@ export function unityTextPrefabEntries() {
     ...unityEntries(ids.collider, 'Assets/Collider.asset',
       mesh([...triangle, [0, 0, 2, 0, 0, 1, 1, 1]], [0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3])),
     ...unityEntries(ids.prefab, 'Assets/Solid.prefab', staticPrefab),
-    ...unityEntries(ids.unsupported, 'Assets/Rigged.prefab', staticPrefab + doc(137, 18, 'SkinnedMeshRenderer', '')),
+    ...unityEntries(ids.unsupported, 'Assets/Rigged.prefab', staticPrefab + doc(95, 18, 'Animator', '')),
     ...unityEntries(ids.invalid, 'Assets/Missing.prefab', prefab(4300001)),
     ...unityEntries(ids.missingImagePrefab, 'Assets/MissingImage.prefab', prefab(4300000, ids.brokenPaint)),
     ...unityEntries(ids.material, 'Assets/Paint.mat', paint()),

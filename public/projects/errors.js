@@ -34,6 +34,8 @@ const english = {
   'project-handoff-name': 'File names conflict across target platforms.',
   'project-handoff-size': 'The export exceeds its size or file count limit.',
   'defold-skin-layout': 'Defold export could not prepare the extra bone weights from this glTF layout.',
+  'defold-animation-layout': 'Defold export could not prepare the cubic animation curves from this glTF layout.',
+  'defold-model-buffer': 'Defold export could not prepare the glTF resource references.',
   'project-handoff-changed': 'The collection or project changed. Review the export plan again.',
   'defold-project-path': 'Enter the full path to a game.project file.',
   'defold-project-unreadable': 'Could not read the selected game.project.',

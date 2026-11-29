@@ -5,7 +5,7 @@ import { readVerifiedFile } from '../../../files/read-verified.mjs'
 import { encodeGlb } from '../../glb.mjs'
 import { bundleGlbParts } from '../bundle-glb-parts.mjs'
 import { animationAccessor } from './accessor.mjs'
-import { sampleCubicTrack } from './cubic-samples.mjs'
+import { sampleCubicTrack } from '../../gltf/cubic-samples.mjs'
 
 const sampleLimit = 262144
 const invalid = 'unity-bundle-animation-fbx-input'

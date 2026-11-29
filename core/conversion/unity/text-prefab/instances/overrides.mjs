@@ -45,7 +45,7 @@ export function applyPrefabOverride(row, { property, value, object }) {
     if ((type === '1' && property === 'm_Name' && value.trim() && !/[\x00-\x1f]/.test(value)) ||
         (type === '1' && property === 'm_IsActive' && bit.test(value)) ||
         (type === '1' && property === 'm_Layer' && integer.test(value) && Number(value) <= 31) ||
-        (property === 'm_Enabled' && (type === '23' || colliderTypes.has(type)) && bit.test(value)) ||
+        (property === 'm_Enabled' && (['23', '111', '137'].includes(type) || colliderTypes.has(type)) && bit.test(value)) ||
         (property === 'm_IsTrigger' && colliderTypes.has(type) && bit.test(value)) ||
         (property === 'm_Convex' && type === '64' && bit.test(value)) ||
         (property === 'm_CookingOptions' && type === '64' && integer.test(value)) ||
@@ -55,7 +55,7 @@ export function applyPrefabOverride(row, { property, value, object }) {
       return replaceField(body, property, value, instanceOverride)
     }
   }
-  const slot = type === '23' && /^m_Materials\.Array\.data\[(\d{1,3})\]$/.exec(property)
+  const slot = ['23', '137'].includes(type) && /^m_Materials\.Array\.data\[(\d{1,3})\]$/.exec(property)
   if (value === '' && slot) {
     let replaced = false
     const updated = replaceList(body, 'm_Materials', (line, index) => {
@@ -67,7 +67,7 @@ export function applyPrefabOverride(row, { property, value, object }) {
     requirePrefab(replaced, instanceOverride)
     return updated
   }
-  if (value === '' && (type === '33' || type === '64') && property === 'm_Mesh') {
+  if (value === '' && ['33', '64', '137'].includes(type) && property === 'm_Mesh') {
     return replaceField(body, property, object, instanceOverride)
   }
   requirePrefab(false, instanceOverride)

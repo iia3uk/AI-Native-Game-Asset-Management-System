@@ -123,6 +123,26 @@ export const commonIssues = {
     'Формат геометрии требует обработки в Unity',
     'The mesh layout requires Unity processing',
   ],
+  'unity-prefab-skin-layout': [
+    'Формат матриц привязки или весов костей требует обработки в Unity',
+    'The inverse bind or skin weight layout requires Unity processing',
+  ],
+  'unity-prefab-skin-reference': [
+    'Не удалось подтвердить кости и порядок их привязки',
+    'The bones or their binding order could not be verified',
+  ],
+  'unity-prefab-animation-layout': [
+    'Формат клипа требует обработки в Unity',
+    'The clip layout requires Unity processing',
+  ],
+  'unity-prefab-animation-reference': [
+    'Не удалось подтвердить клип или его целевой объект',
+    'The clip or its target object could not be verified',
+  ],
+  'unity-prefab-dynamic-collision': [
+    'Коллизии скелетного или анимированного Prefab требуют отдельной настройки в Defold',
+    'Skinned or animated Prefab colliders require separate setup in Defold',
+  ],
   'unity-prefab-material-unsupported': [
     'Материал или связанная текстура требуют обработки в Unity',
     'A material or its linked texture requires Unity processing',

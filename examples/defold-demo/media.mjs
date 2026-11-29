@@ -40,7 +40,7 @@ export function tone() {
 
 const texel = rgb => encodePngScanlines(1, 1, Buffer.from([0, ...rgb]))
 
-export function model(animated, { external = false, extendedSkin = false } = {}) {
+export function model(animated, { external = false, extendedSkin = false, cubicAnimation = false } = {}) {
   const bufferViews = []
   const accessors = []
   const parts = []
@@ -124,11 +124,15 @@ export function model(animated, { external = false, extendedSkin = false } = {})
       attributes.WEIGHTS_0 = floats(Array.from({ length: count }, () => [1, 0, 0, 0]).flat(), 'VEC4', count)
     }
     document.skins = [{ joints: bones, skeleton: 1, inverseBindMatrices: floats(inverse, 'MAT4', bones.length) }]
+    const nod = [[0, 0, 0, 1], [0, 0, Math.sin(0.25), Math.cos(0.25)], [0, 0, 0, 1]]
+    const still = [0, 0, 0, 0]
+    const values = cubicAnimation ? nod.flatMap(rotation => [...still, ...rotation, ...still]) : nod.flat()
     document.animations = [{
       name: 'Nod',
       samplers: [{
         input: floats([0, 0.5, 1], 'SCALAR', 3, { min: [0], max: [1] }),
-        output: floats([0, 0, 0, 1, 0, 0, Math.sin(0.25), Math.cos(0.25), 0, 0, 0, 1], 'VEC4', 3),
+        output: floats(values, 'VEC4', values.length / 4),
+        ...(cubicAnimation && { interpolation: 'CUBICSPLINE' }),
       }],
       channels: [{ sampler: 0, target: { node: 2, path: 'rotation' } }],
     }]
