@@ -1,8 +1,10 @@
 import { posix } from 'node:path'
+import { dependencyLocation } from '../../analysis/asset-analysis.mjs'
 import { streamingColor } from '../../materials/unreal/streaming-color.mjs'
 import { packageHashPattern } from '../../packages/source.mjs'
 import { catalogArtifactPath, catalogJson } from './documents.mjs'
 import { convertedArtifacts, textureFile } from './texture-products.mjs'
+import { previewStreamingColor } from './preview-color.mjs'
 
 const limit = 1024 ** 2
 const assetId = /^[a-f\d]{32}$/
@@ -22,6 +24,14 @@ function packageMatch(path, asset) {
 function modelMaterialLinks(links, byId, lod) {
   return [...new Set(links.filter(link => link.type === 'unreal-model-material' && link.lod === lod &&
     byId.get(link.target)?.sourcePath === link.path).map(link => byId.get(link.target)))]
+}
+
+function hasNeutralCutout(document, entry, slot, path) {
+  if (!catalogArtifactPath(path) || slot.alphaMode !== 'MASK') return false
+  const texture = document.textures?.[slot.pbrMetallicRoughness?.baseColorTexture?.index]
+  const image = document.images?.[texture?.source]
+  return typeof image?.uri === 'string' &&
+    dependencyLocation(entry, image.uri, { uri: true }).path === path
 }
 
 export async function attachExportMaterials(root, { prefix, manifest }, files, siblingTexture) {
@@ -81,7 +91,12 @@ export async function attachExportMaterials(root, { prefix, manifest }, files, s
     const [base] = explicit
     const color = explicit.size ? (explicit.size === 1 && [...textures.values()].find(item => item.path === base)) :
       streamingColor(description, path => textures.get(path))
-    const result = { related, color: color && color.file }
+    const parents = (links.get(asset.id) ?? []).filter(link => link.type === 'unreal-material-parent' &&
+      link.path === description.parent && packageMatch(link.path, byId.get(link.target)))
+    const parent = parents.length === 1 ? byId.get(parents[0].target) : null
+    const fallback = !explicit.size && previewStreamingColor(description, textures, parent)
+    const result = { related, color: color?.file ?? (fallback && fallback.file),
+      cutout: !color && fallback?.cutout ? description.opacityMask.path : null, foliage: !color && fallback?.foliage }
     materialCache.set(asset.id, result)
     return result
   }
@@ -113,7 +128,10 @@ export async function attachExportMaterials(root, { prefix, manifest }, files, s
         }
         const name = key(slot.name.trim())
         if (named.has(name)) delete bindings[name]
-        else if (material.color) bindings[name] = { url: material.color.url }
+        else if (material.color && (!material.cutout || hasNeutralCutout(sourceDocument, source.path, slot, material.cutout))) {
+          bindings[name] = { url: material.color.url, ...(material.cutout && { recoverCutout: true }),
+            ...(material.foliage && { foliage: material.foliage }) }
+        }
         named.add(name)
       }
       if (related.size) file.relatedTextures = [...related]

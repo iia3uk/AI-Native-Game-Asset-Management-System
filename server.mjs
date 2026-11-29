@@ -7,6 +7,7 @@ import { pipeline } from 'node:stream/promises'
 import { parseArgs } from 'node:util'
 import { browseFolder, scanFolder } from './core/library/local-folders.mjs'
 import { readUnityTexturePreview } from './core/library/unity-texture-preview.mjs'
+import { viewerAnimationPreview } from './core/library/unreal-packages/viewer-animations.mjs'
 import { blenderPreview, closePreviews } from './core/engines/blender/preview.mjs'
 import { checkedPath, fileInfo, readBoundedText } from './core/files/asset-files.mjs'
 import { dataPaths } from './core/config/data-paths.mjs'
@@ -250,6 +251,17 @@ async function handleFolder(request, response, path) {
   if (request.method === 'GET' && route === 'group') {
     const pack = folder.packs.get(fileId)
     if (pack) return json(response, 200, { ...pack.summary, files: pack.files, unityMaterials: folder.unityMaterials })
+  }
+  if (request.method === 'GET' && route === 'actorx' && fileId) {
+    const inputs = folder.actorXInputs.get(fileId)
+    if (inputs) {
+      const cancel = new AbortController()
+      response.once('close', () => cancel.abort())
+      const signal = AbortSignal.any([cancel.signal, AbortSignal.timeout(12_000)])
+      const document = await viewerAnimationPreview(folder.root, folder.fileIds.get(fileId), inputs, signal).catch(() => null)
+      if (!response.destroyed) return json(response, 200, { document })
+      return
+    }
   }
   if (request.method === 'POST' && route === 'blend') {
     const file = folder.fileIds.get(fileId)

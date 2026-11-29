@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { scanFolder } from '../core/library/local-folders.mjs'
+import { previewStreamingColor } from '../core/library/unreal-packages/preview-color.mjs'
+import { branchGraph } from '../core/library/unreal-packages/preview-foliage.mjs'
 import { createClassification } from '../public/catalog/classification.js'
 import { fileReviewKey } from '../public/catalog/viewer-storage.js'
 
@@ -93,4 +95,30 @@ test('legacy UE Viewer material selects Diffuse inside its own package', async t
   assert.deepEqual(model.relatedTextures.map(id => group.files.find(file => file.id === id)?.name), ['T_Flowers_A_D.png', 'T_Flowers_N.png'])
   await put(root, 'Craft/Textures/Alternate/T_Flowers_A_D.png', 'ambiguous PNG placeholder')
   assert.equal((await scan()).files.find(file => file.ext === 'gltf').materialTextures, undefined)
+})
+
+test('neutral foliage cutouts recover only verified color inputs and authored tints', () => {
+  const base = '/Game/T_Branch_1'
+  const mask = '/Game/T_Leaf_1_Alpha_copy'
+  const normal = '/Game/T_Leaf_1_Normal'
+  const vectors = [
+    { name: 'Branch_Color', association: 'GlobalParameter', index: -1, value: [.9, .5, .2, 1] },
+    { name: 'Leaf_Coloor', association: 'GlobalParameter', index: -1, value: [.1, .6, .3, 1] },
+  ]
+  const artifacts = new Map([base, mask, normal].map(path => [path, {
+    file: { path: path + '.png' }, sampling: { srgb: true, compression: 'TC_Default' },
+  }]))
+  const description = {
+    surface: { blend: 'BLEND_Masked', mask: { path: mask } },
+    opacityMask: { sourcePath: mask, texCoord: 0 },
+    effectiveParameters: { vectors },
+    limitations: ['unreal-opacity-mask-neutral-color'],
+    textureStreaming: [base, mask, normal].map(path => ({ path, uvChannel: 0, samplingScale: 1 })),
+  }
+  assert.equal(previewStreamingColor(description, artifacts, null), null)
+  assert.deepEqual(previewStreamingColor(description, artifacts, { hash: branchGraph }), {
+    file: artifacts.get(base).file, cutout: true, foliage: { branch: [.9, .5, .2], leaf: [.1, .6, .3] },
+  })
+  artifacts.delete(base)
+  assert.equal(previewStreamingColor(description, artifacts, { hash: branchGraph }), null)
 })

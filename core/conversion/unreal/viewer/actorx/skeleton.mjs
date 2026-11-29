@@ -1,7 +1,10 @@
 const matchKey = names => JSON.stringify([...names].sort())
 
+export const isViewerGltf = document => typeof document?.asset?.generator === 'string' &&
+  /^UE Viewer \(umodel\) build \d+$/.test(document.asset.generator)
+
 export function viewerSkeleton(document) {
-  if (!/^UE Viewer \(umodel\) build \d+$/.test(document?.asset?.generator) ||
+  if (!isViewerGltf(document) ||
       document.skins?.length !== 1 || !Array.isArray(document.nodes)) return null
   const { joints, skeleton } = document.skins[0]
   if (!Array.isArray(joints) || !joints.length || joints.length > 512 || !joints.includes(skeleton) ||

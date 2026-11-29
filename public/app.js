@@ -12,6 +12,7 @@ import { label, normalize, sizeLabel } from './catalog/format.js'
 import { renderPackList } from './catalog/pack-list.js'
 import { renderFileList } from './catalog/file-list.js'
 import { ensurePreview } from './preview/loaders/prepare.js'
+import { withActorXPreview } from './preview/loaders/actorx.js'
 import { json, post } from './shared/http.js'
 import { mountIndex } from './library/index.js'
 import { mountProcessingQueue } from './processing-queue/index.js'
@@ -288,12 +289,16 @@ function modelStats(result, file) {
   if (result.points) stats.push(viewerQuantity(result.points, 'точка', 'точки', 'точек', 'point', 'points'))
   if (result.lines) stats.push(viewerQuantity(result.lines, 'объект с линиями', 'объекта с линиями', 'объектов с линиями', 'line object', 'line objects'))
   if (result.clips.length) stats.push(viewerQuantity(result.clips.length, 'анимация', 'анимации', 'анимаций', 'animation', 'animations'))
+  if (file.previewPlaceholderMaterial) stats.push(tr('UE Viewer выгрузил геометрию с заглушкой материала. Клипов в файле нет.',
+    'UE Viewer exported geometry with a placeholder material. The file has no clips.'))
   return stats.join(' · ')
 }
 
 async function selectFile(file, { assetId, transitioning = false } = {}) {
   state.packLoad++
   const load = ++state.load
+  state.actorXLoad?.abort()
+  state.actorXLoad = null
   state.file = file
   if (transitioning) viewerRelations.hide()
   else viewerRelations.select(file && state.folder?.indexed ? {
@@ -415,6 +420,12 @@ async function selectFile(file, { assetId, transitioning = false } = {}) {
     stage.setInPlace(ui['animation-in-place'].checked)
     stage.resize()
     status(() => tr('Загружаю модель…', 'Loading model…'))
+    if (preview.actorXPreview) {
+      const controller = state.actorXLoad = new AbortController()
+      preview = await withActorXPreview(preview, state.folder, controller.signal)
+      if (load !== state.load) return
+      state.actorXLoad = null
+    }
     const result = await stage.load(preview, modelResources(state.folder, state.active.files), state.active.unityMaterials)
     if (load !== state.load || !result) return
     if (result.empty) return status(() => tr('В файле нет видимой геометрии. Исходник доступен справа.', 'No visible geometry. The source file is available in the details panel.'))

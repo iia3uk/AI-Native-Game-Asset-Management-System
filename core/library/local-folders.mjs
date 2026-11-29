@@ -39,7 +39,8 @@ export async function scanFolder(path, { canonical = false } = {}) {
     fileIds.set(file.id, file)
   }
 
-  const groups = await groupLocalPackages(root, files)
+  const actorXInputs = new Map()
+  const groups = await groupLocalPackages(root, files, actorXInputs)
   const unityMaterials = await connectUnityMaterials(root, [...files.values()])
   const texturePreviews = await attachUnityTexturePreviews(root, id, files)
   const packs = new Map()
@@ -68,6 +69,6 @@ export async function scanFolder(path, { canonical = false } = {}) {
   const summaries = [...packs.values()].map(item => item.summary).sort((a, b) =>
     Number(Boolean(b.directModels)) - Number(Boolean(a.directModels)) ||
     Number(Boolean(b.models)) - Number(Boolean(a.models)) || a.title.localeCompare(b.title, 'ru', { numeric: true }))
-  return { id, key, root, files, fileIds, packs, unityMaterials, texturePreviews, previews: new Map(),
+  return { id, key, root, files, fileIds, packs, unityMaterials, texturePreviews, actorXInputs, previews: new Map(),
     info: { id, key, root, packs: summaries, files: files.size, resources: [...files.values()] } }
 }

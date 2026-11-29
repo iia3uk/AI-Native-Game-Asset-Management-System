@@ -23,7 +23,7 @@ export function siblingTextureLookup(groups, folders, files) {
   const products = new Map()
   for (const prefix of groups.keys()) {
     const owner = folders.get(prefix)
-    if (!owner) continue
+    if (!owner?.manifest) continue
     for (const asset of owner.manifest.assets) {
       const key = identity(asset)
       if (!key) continue

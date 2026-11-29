@@ -6,7 +6,7 @@ import { ExportArtifacts } from '../core/conversion/artifacts.mjs'
 import { actorXClips } from '../core/conversion/unreal/viewer/actorx/clips.mjs'
 import { publishActorXAnimations } from '../core/conversion/unreal/viewer/actorx/publish.mjs'
 import { cleanupCandidates } from '../core/packages/cleanup/candidates.mjs'
-import { testDirectory } from './server-fixture.mjs'
+import { startServer, testDirectory } from './server-fixture.mjs'
 
 function chunk(name, stride, count) {
   const bytes = Buffer.alloc(32 + stride * count)
@@ -41,19 +41,23 @@ function walkClip() {
   return Buffer.concat([header, names, info, keys, chunk('SCALEKEYS', 16, 0)])
 }
 
-test('checked ActorX binding keeps the original skin, applies translation settings and refuses ambiguous matches', async t => {
-  const root = await testDirectory(t)
-  const output = join(root, 'output')
-  await mkdir(join(output, 'Models', 'rig'), { recursive: true })
-  const source = join(root, 'Content')
-  await mkdir(source)
-  const document = { asset: { generator: 'UE Viewer (umodel) build 1590', version: '2.0' },
+function viewerRig() {
+  return { asset: { generator: 'UE Viewer (umodel) build 1590', version: '2.0' },
     nodes: [{ mesh: 0, skin: 0, children: [1] },
       { name: 'Root', translation: [0, 0, 0], rotation: [0, 0, 0, 1], children: [2] },
       { name: 'Foot', translation: [0, .4, 0], rotation: [0, 0, 0, 1] }],
     skins: [{ skeleton: 1, joints: [1, 2], inverseBindMatrices: 0 }],
     buffers: [{ uri: 'Rig.bin', byteLength: 128 }], bufferViews: [{ buffer: 0, byteLength: 128 }],
     accessors: [{ bufferView: 0, type: 'MAT4', componentType: 5126, count: 2 }] }
+}
+
+test('checked ActorX binding keeps the original skin, applies translation settings and refuses ambiguous matches', async t => {
+  const root = await testDirectory(t)
+  const output = join(root, 'output')
+  await mkdir(join(output, 'Models', 'rig'), { recursive: true })
+  const source = join(root, 'Content')
+  await mkdir(source)
+  const document = viewerRig()
   const artifact = { path: 'Models/rig/Rig.gltf', role: 'skeletal-model', lod: 0, metrics: { bones: 2, animations: 0 },
     converterVersion: '1590', issues: [] }
   await writeFile(join(output, artifact.path), JSON.stringify(document))
@@ -102,4 +106,45 @@ test('checked ActorX binding keeps the original skin, applies translation settin
   assert.equal((await backups()).length, 1)
   clip.exports.pop()
   assert.equal((await backups()).length, 0)
+})
+
+test('local viewer reads compatible ActorX clips from the selected package without rewriting its glTF', async t => {
+  const root = await testDirectory(t)
+  const library = join(root, 'library')
+  const meshes = join(library, 'RigPack/UEViewer/Meshes')
+  const clips = join(library, 'RigPack/UEViewer/Animations')
+  const unrelated = join(library, 'OtherPack/UEViewer/Animations')
+  await Promise.all([meshes, clips, unrelated].map(path => mkdir(path, { recursive: true })))
+  const model = viewerRig()
+  const gltf = JSON.stringify(model)
+  const rigPath = join(meshes, 'Rig.gltf')
+  const config = join(clips, 'Walk.config')
+  const source = walkClip()
+  await Promise.all([
+    writeFile(rigPath, gltf),
+    writeFile(join(meshes, 'Rig.bin'), Buffer.alloc(128)),
+    writeFile(join(clips, 'Walk.psa'), source),
+    writeFile(join(unrelated, 'Walk.psa'), source),
+    writeFile(config, '[AnimSet]\nbAnimRotationOnly=1\n[UseTranslationBoneNames]\nRoot\n'),
+  ])
+  const app = await startServer(root)
+  t.after(() => app.close())
+  const opened = await app.post('/api/folder', { path: library })
+  assert.equal(opened.status, 200)
+  const { id, resources } = await opened.json()
+  const rig = resources.find(file => file.name === 'Rig.gltf')
+  const buffer = resources.find(file => file.name === 'Rig.bin')
+  assert.equal(rig.actorXPreview, true)
+  const route = `/api/folder/${id}/actorx/`
+  assert.equal((await app.request(route + buffer.id)).status, 404)
+  const { document } = await (await app.request(route + rig.id)).json()
+  assert.deepEqual(document.skins, model.skins)
+  assert.deepEqual(document.buffers[0], model.buffers[0])
+  assert.match(document.buffers[1].uri, /^data:application\/octet-stream;base64,/)
+  assert.deepEqual(document.animations.map(clip => clip.name), ['Walk'])
+  assert.equal(document.animations[0].channels.some(({ target }) => target.node === 2 && target.path === 'translation'), false)
+  assert.equal(await readFile(rigPath, 'utf8'), gltf)
+  await writeFile(join(clips, 'Duplicate.psa'), source)
+  const scanned = await (await app.post('/api/folder', { path: library })).json()
+  assert.deepEqual(await (await app.request(`/api/folder/${scanned.id}/actorx/${rig.id}`)).json(), { document: null })
 })

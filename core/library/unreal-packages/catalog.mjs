@@ -23,7 +23,7 @@ function candidate(path) {
   return null
 }
 
-export async function groupLocalPackages(root, files) {
+export async function groupLocalPackages(root, files, actorXInputs) {
   const folders = new Map()
   for (const file of files.values()) {
     const folder = candidate(file.path)
@@ -33,7 +33,13 @@ export async function groupLocalPackages(root, files) {
     if (prefix && !catalogArtifactPath(prefix)) continue
     const manifest = await catalogJson(root, posix.join(prefix, 'manifest.json'), 16 * 1024 ** 2)
     if (!formats.has(manifest?.source?.format) || !packageHashPattern.test(manifest.source.sha256) ||
-        !Array.isArray(manifest.assets) || manifest.assets.length > 10_000) continue
+        !Array.isArray(manifest.assets) || manifest.assets.length > 10_000) {
+      if (!prefix) {
+        const report = await catalogJson(root, 'UEViewer/export-report.json', 1024 ** 2)
+        if (typeof report?.tool === 'string' && /^UE Viewer build \d+$/.test(report.tool)) folders.set('', { prefix: '' })
+      }
+      continue
+    }
     const exportedName = bundlePattern.exec(prefix)?.[1] ||
       (prefix === 'Package' && wrapperPattern.exec(basename(root))?.[1])
     folders.set(prefix, { prefix, manifest, title: exportedName ? exportedName + ' · Экспорт' : null })
@@ -55,9 +61,9 @@ export async function groupLocalPackages(root, files) {
   }
   const siblingTexture = siblingTextureLookup(groups, folders, files)
   for (const [prefix, group] of groups) {
-    await attachViewerMaterials(root, prefix, group.files)
+    await attachViewerMaterials(root, prefix, group.files, actorXInputs)
     const owner = folders.get(prefix)
-    if (owner) await attachExportMaterials(root, owner, group.files, siblingTexture)
+    if (owner?.manifest) await attachExportMaterials(root, owner, group.files, siblingTexture)
   }
   return groups
 }

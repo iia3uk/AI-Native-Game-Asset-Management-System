@@ -5,6 +5,7 @@ import { findColorTexture, materialStem } from './color-selection.js'
 import { hasTextureImage } from './texture-image.js'
 import { missingColorMaps, textureUrl, textureUrls } from './texture-references.js'
 import { unityPreviewMaterial } from './unity-preview.js'
+import { attachViewerMaps, binaryVertexMask, combineCutout } from './unreal-preview.js'
 import { colorSuffix, companionTexture, copyTextureMapping, idSuffix, isSingleChannelSignal, opacitySuffix, resemblesVertexMask, textureName } from './textures.js'
 
 export async function applyExternalTextures(model, file, files, unityMaterials, manager) {
@@ -80,7 +81,8 @@ export async function applyExternalTextures(model, file, files, unityMaterials, 
     const findByName = () => findColorTexture(key, file, images) ??
       (meshName ? findColorTexture(meshName, file, images) : undefined) ??
       (single ? findColorTexture(file.name.slice(0, -(file.ext.length + 1)), file, images) : undefined)
-    if (hasTextureImage(material.map) && !explicit?.remap) {
+    const recoverCutout = explicit?.recoverCutout && hasTextureImage(material.map) && material.alphaTest > 0
+    if (hasTextureImage(material.map) && !explicit?.remap && !recoverCutout) {
       const url = textureUrl(material.map)
       const variants = (file.previewAlbedo || (file.ext === 'fbx' && material.vertexColors)) && findByName()?.variants
       if (isVertexMask(material, uses, url, variants || [])) {
@@ -111,15 +113,25 @@ export async function applyExternalTextures(model, file, files, unityMaterials, 
       const preferred = variants.findIndex(image => textureName(image).replace(colorSuffix, '').toLowerCase() === missing)
       const defaultIndex = Math.max(0, preferred)
       const colorUrl = variants[defaultIndex]?.url ?? binding.url
-      const texture = await loadTexture(colorUrl)
+      let texture = await loadTexture(colorUrl)
+      if (recoverCutout) {
+        const color = texture
+        try { texture = combineCutout(color, material.map, explicit.foliage) } finally { color.dispose() }
+        if (!texture) return
+        textureUrls.set(texture, colorUrl)
+      }
       texture.colorSpace = THREE.SRGBColorSpace
       if (file.previewFormat === 'glb' || ['glb', 'gltf', 'vrm'].includes(file.ext)) texture.flipY = false
-      texture.wrapS = texture.wrapT = THREE.RepeatWrapping
+      if (!recoverCutout) texture.wrapS = texture.wrapT = THREE.RepeatWrapping
       if (binding.scale?.every(Number.isFinite)) texture.repeat.fromArray(binding.scale)
       if (binding.offset?.every(Number.isFinite)) texture.offset.fromArray(binding.offset)
       if (material.map) replacedTextures.add(material.map)
       material.map = texture
       material.color?.setHex(0xffffff)
+      if (binding.viewerMaterial) {
+        if ([...uses].every(mesh => binaryVertexMask(mesh.geometry.getAttribute('color')))) material.vertexColors = false
+        await attachViewerMaps(material, binding, texture, loadTexture)
+      }
       // Unity shaders can use vertex colors as masks. This fallback applies a flat color texture.
       if ((unityBinding && file.ext === 'fbx') || isVertexMask(material, uses, colorUrl, variants)) material.vertexColors = false
       if (binding.alphaUrl && !hasTextureImage(material.alphaMap)) {

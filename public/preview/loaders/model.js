@@ -20,7 +20,9 @@ export async function loadModel(type, file, { manager, findResource, renderer })
     const ktx2 = new KTX2Loader(manager).setTranscoderPath('/vendor/three/examples/jsm/libs/basis/').detectSupport(renderer)
     const loader = new GLTFLoader(manager).setDRACOLoader(draco).setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(ktx2)
     try {
-      const loaded = await loader.loadAsync(file.preview)
+      const linked = file.actorXDocument && await loader.parseAsync(
+        file.actorXDocument, file.url.slice(0, file.url.lastIndexOf('/') + 1)).catch(() => null)
+      const loaded = linked || await loader.loadAsync(file.preview)
       model = loaded.scene
       animations = loaded.animations
     } finally {
