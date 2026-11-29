@@ -32,10 +32,16 @@ export async function verifyInstalledDefoldExtension(executable, root, profile, 
   assert.equal(group.asset.id, assetId)
   assert.deepEqual(await call('open'), { opened: true })
   assert.equal((await request('scan', root)).ok, false)
-  const direct = { asset: assetId, project, editorVersion: '1.14.0' }
+  const manifests = await Promise.all(deliveries.map(async delivery =>
+    JSON.parse(await readFile(join(delivery.directory, 'asset-viewer-handoff.json'), 'utf8'))))
+  const model = manifests.flatMap(manifest => manifest.entries)
+    .find(entry => entry.entry && entry.source.ext === 'glb')
+  assert.ok(model, 'The UnityFS fixture should supply an indexed GLB derivative.')
+  const direct = { asset: model.source.id, project, editorVersion: '1.14.0' }
   const initial = await readdir(game)
+  assert.equal((await request('import-asset', { ...direct, asset: assetId })).ok, false)
   const indexedPlan = await call('import-asset', direct)
-  assert.equal(indexedPlan.assets[0].id, assetId)
+  assert.equal(indexedPlan.assets[0].id, model.source.id)
   assert.equal(indexedPlan.compatibility, 'bob-not-run')
   assert.deepEqual(await readdir(game), initial)
   assert.equal((await request('import-asset', { ...direct, key: 'b'.repeat(64) })).ok, false)
