@@ -20,12 +20,13 @@
 - Save engine and platform budgets in game projects, shortlist local matches and plan exports from named collections.
 - Use **Asset Assistant** to match several game tasks offline, see the reasons and gaps, and save selected results to a project collection.
 - Prepare a native Defold collection from a completed Unity or Unreal package, check it with the selected Bob build and import a game object or collection from the optional editor extension. [Defold workflow](DEFOLD.md).
-- Open Asset Viewer, search its local index and import approved resources from Defold Editor using the installed Windows application and its bundled runtime.
+- Open Asset Viewer and search its local index from Defold Editor. Review and import individual resources with their linked files directly from the search result.
 - Use Russian or English in the main navigation and game projects, including Defold setup, collection actions and export messages.
 - Choose an installed Defold version for each project. Export reports show the intended engine build and the Bob build used. A configured builder with a different version or engine SHA-1 stops publication.
 - Save a staging folder in a library workflow to publish Defold collections after each indexed package import. The run reports the export path and can recover a verified collection after a restart.
 - Transfer verified Unreal box, sphere, capsule and convex colliders to their static game objects in 3D Defold handoffs. The project preview and automation report include collision coverage.
 - Transfer box, sphere and capsule colliders from supported binary Unity imports. The export marks meshes that different GameObjects use with conflicting shapes.
+- Use a verified lower LOD for a static Unreal mesh when the imported model exceeds the Defold project's triangle budget. The plan records the selected model and triangle counts.
 - Configure AI providers, check the SQLite index, back it up and discover local editors and decoders from **Settings**.
 - Use **Overview** to open a connected library, inspect a recent job or follow an automation run from one screen.
 

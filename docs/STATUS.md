@@ -41,9 +41,10 @@ The current development version is `0.1.0`. Product and Beta development starts 
 
 ## Defold pipeline
 
-- The optional editor bridge can prepare a game object directly from an indexed search result. The preview lists the destination and file count, binds project settings and indexed dependencies, and installs in a new resource folder after confirmation. The demo's CLI run verified linked glTF media, project settings changes invalidating confirmation and direct import with the matching Bob build.
+- The optional editor bridge prepares a game object directly from an indexed search result. The preview binds project settings and linked files. In Defold Editor 1.14.0, the packaged runtime installed a sprite and atlas after confirmation, and Bob built the generated collection. The test's game.project digest stayed identical. The CLI demo also verified direct glTF import with an external texture and buffer, stale confirmation rejection and builds with Bob 1.14.0 and 1.14.1.
 
 - Defold exports can pick a lower LOD when a static Unreal model exceeds the triangle limit. The handoff keeps the same collection member, carries the chosen derivative's texture and collision bindings, and reports the LOD and budget change. The cooked mesh regression verified selection, manual LOD membership, stale file rejection and restored full detail when the budget allows it. Bob 1.14.1 compiled the reduced model for HTML5.
+- The Windows Setup lifecycle verified direct import of a UnityFS model derivative and kept the catalog through reinstall. The Portable interface published a native collection from a Unity package in a fresh profile.
 
 - Defold editor discovery reads local version and engine SHA metadata. Connecting a `game.project` lists its native resources and project physics settings without changing the project.
 - Project settings save the intended Defold version and optional engine SHA-1. Per-version Bob configuration supplies the builders, and a mismatch stops publication. Windows demo runs with 1.14.0 and 1.14.1 each selected the pinned build with the other version configured as default, rejected a different SHA-1, compiled the editor-imported resources and ran the bundled game. The 1.14.1 pin also compiled Android and HTML5 exports with their Basis Universal presets.
