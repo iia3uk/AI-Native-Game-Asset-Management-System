@@ -19,7 +19,7 @@ const id = value => value.replaceAll('-', '')
 export function defoldLayout(folder, collectionId, entries) {
   const hasModels = entries.some(entry => entry.entry && ['glb', 'gltf'].includes(entry.source.ext))
   return { profile: baseProfile, collection: folder + '/collections/' + id(collectionId) + '.collection',
-    compatibility: 'bob-not-run', ...(hasModels && { modelResourceVersion: 4 }) }
+    compatibility: 'bob-not-run', ...(hasModels && { modelResourceVersion: 5 }) }
 }
 
 function modelText(entry, model, animations, defaultAnimation, resource, usePbr) {
@@ -50,7 +50,7 @@ async function buildObject(entry, stage, base, emit, writeTexture, resource, use
       const meshName = posix.basename(entry.entry, posix.extname(entry.entry))
       const preparedScene = base + 'prepared/' + meshName + '.gltf'
       const model = await readModel(stage, entry, { writeTexture, usePbr, preparedScene, emit, signal })
-      const { skinWeights, animationSamples, tangentVectors } = model.prepared ?? {}
+      const { skinWeights, animationSamples, tangentVectors, normalAccessors, positionBounds } = model.prepared ?? {}
       const mesh = model.prepared ? preparedScene : entry.entry
       // In Bob 1.14 an animationset keeps just the longest clip from each source.
       const animations = model.clipCount === 1 ? await emit('asset.animationset', 'animations { animation: ' +
@@ -70,6 +70,8 @@ async function buildObject(entry, stage, base, emit, writeTexture, resource, use
         ...(skinWeights && { skinWeights }),
         ...(animationSamples && { animationSamples }),
         ...(tangentVectors && { tangentVectors }),
+        ...(normalAccessors && { normalAccessors }),
+        ...(positionBounds && { positionBounds }),
         skinned: model.skinned, clipCount: model.clipCount,
         limitations: model.limitations }
     }

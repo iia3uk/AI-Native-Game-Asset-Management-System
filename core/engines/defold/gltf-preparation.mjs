@@ -3,7 +3,8 @@ import { dependencyLocation } from '../../analysis/asset-analysis.mjs'
 import { IndexInputError } from '../../index/index-errors.mjs'
 import { prepareDefoldSkin } from './gltf-skin.mjs'
 import { prepareDefoldAnimation } from './gltf-animation.mjs'
-import { prepareDefoldTangents } from './gltf-tangents.mjs'
+import { prepareDefoldVectors } from './gltf-vectors.mjs'
+import { prepareDefoldPositionBounds } from './gltf-bounds.mjs'
 
 const dataName = 'model-data.bin'
 const unsupported = () => new IndexInputError(
@@ -50,11 +51,15 @@ export async function prepareDefoldModel(source, generated, emit, signal) {
   }
   const skinWeights = document.skins?.length ? await prepareDefoldSkin(source, append, signal) : null
   const animationSamples = await prepareDefoldAnimation(source, append, signal)
-  const tangentVectors = await prepareDefoldTangents(source, append, signal)
-  if (!offset) return null
+  const { tangentVectors, normalAccessors } = await prepareDefoldVectors(source, append, signal)
+  const positionBounds = await prepareDefoldPositionBounds(source, signal)
+  if (!offset && !positionBounds) return null
   rebaseBuffers(document, entry, generated, binary)
-  document.buffers.push({ uri: dataName, byteLength: offset })
-  await emit('prepared/' + dataName, Buffer.concat(chunks, offset))
+  if (offset) {
+    document.buffers.push({ uri: dataName, byteLength: offset })
+    await emit('prepared/' + dataName, Buffer.concat(chunks, offset))
+  }
   await emit('prepared/' + posix.basename(generated), JSON.stringify(document) + '\n')
-  return { skinWeights, animationSamples, tangentVectors }
+  return { skinWeights, animationSamples, tangentVectors,
+    ...(normalAccessors && { normalAccessors }), ...(positionBounds && { positionBounds }) }
 }

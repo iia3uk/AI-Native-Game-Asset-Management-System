@@ -54,6 +54,8 @@ The current development version is `0.1.3`.
 
 ## Defold pipeline
 
+- The Defold handoff recalculates declared bounds from stored positions and repairs invalid normals using the original geometry. Bob 1.14.1 compiled the previously rejected Stylized Egypt batch after the fixes. Test fixtures cover rounded bounds, zero normals, valid samples and unchanged source buffers.
+
 - The real Fab Stylized Forest Environment export initially failed Bob validation on non-unit tangents. The handoff repaired the affected vertices and compiled nine collections containing 82 model resources. A fixture verifies that valid tangents and the original buffers retain their bytes.
 
 - The isolated Unreal Editor 5.8.4 bridge resolved the native Interchange and navigation references in the Fab Stylized Rocks pack. It kept the Blender workspace until GLB publication completed and recovered eight meshes. Native material functions can satisfy dependencies in the bridge. Package paths with hyphens retain their original mount names.

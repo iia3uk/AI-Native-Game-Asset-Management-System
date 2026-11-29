@@ -55,7 +55,7 @@ function legacyAccessors(root, entry, document) {
   }
 }
 
-function restoreBounds(accessor, positions) {
+export function positionBounds(positions) {
   const min = [Infinity, Infinity, Infinity]
   const max = [-Infinity, -Infinity, -Infinity]
   for (let i = 0; i < positions.length; i++) {
@@ -63,10 +63,10 @@ function restoreBounds(accessor, positions) {
     min[axis] = Math.min(min[axis], positions[i])
     max[axis] = Math.max(max[axis], positions[i])
   }
-  Object.assign(accessor, { min, max })
+  return { min, max }
 }
 
-function unitVector(data, i) {
+export function unitVector(data, i) {
   return Math.abs(Math.hypot(data[i], data[i + 1], data[i + 2]) - 1) <= 0.0001
 }
 
@@ -86,8 +86,9 @@ export async function geometryFor(read, primitive, positions) {
   return geometry
 }
 
-function repairedNormals(geometry, original) {
-  if (!original || original.every((_, index) => index % 3 !== 0 || unitVector(original, index))) return null
+export function repairedNormals(geometry, original) {
+  if (!original || original.length !== geometry.getAttribute('position').array.length ||
+      original.every((_, index) => index % 3 !== 0 || unitVector(original, index))) return null
   const result = original.slice()
   geometry.computeVertexNormals()
   const fallback = geometry.getAttribute('normal').array
@@ -95,7 +96,7 @@ function repairedNormals(geometry, original) {
   for (let i = 0; i < result.length; i += 3) {
     if (unitVector(result, i)) continue
     vector.fromArray(result, i)
-    if (!vector.lengthSq()) vector.fromArray(fallback, i)
+    if (!vector.lengthSq() || !Number.isFinite(vector.lengthSq())) vector.fromArray(fallback, i)
     if (!vector.lengthSq()) vector.set(0, 1, 0)
     vector.normalize().toArray(result, i)
   }
@@ -141,7 +142,7 @@ export async function restoreLegacyGeometry(root, entry, document) {
       if (!positions) continue
       remaining -= positions.length
       if (remaining < 0) break repair
-      restoreBounds(document.accessors[attributes.POSITION], positions)
+      Object.assign(document.accessors[attributes.POSITION], positionBounds(positions))
       const geometry = await geometryFor(read, primitive, positions)
       if (!geometry) continue
       try {
