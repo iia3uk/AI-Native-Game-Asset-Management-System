@@ -9,6 +9,7 @@ export function reportLines(report, locale, number) {
   const exports = report.defold?.projects.flatMap(project => project.exports) ?? []
   const collisionShapes = exports.reduce((sum, item) => sum + (item.collisionShapes ?? 0), 0)
   const collisionWarnings = exports.reduce((sum, item) => sum + (item.collisionWarnings ?? 0), 0)
+  const lowerLods = exports.reduce((sum, item) => sum + (item.lowerLods ?? 0), 0)
   return [
     labels.sourceFiles(number(report.scan.assets)),
     ...(report.scan.packageSourcesChanged ? [labels.changedPackages(number(report.scan.packageSourcesChanged))] : []),
@@ -22,6 +23,7 @@ export function reportLines(report, locale, number) {
       labels.defoldOutputs(number(exports.length)),
       ...(collisionShapes ? [labels.defoldCollisionShapes(number(collisionShapes))] : []),
       ...(collisionWarnings ? [labels.defoldCollisionWarnings(number(collisionWarnings))] : []),
+      ...(lowerLods ? [labels.defoldLowerLods(number(lowerLods))] : []),
       ...exports.slice(0, 12).map(item => [item.directory,
         item.target && labels.defoldTarget(item.target.version),
         item.compatibility === 'bob-build-pass' && item.bob &&

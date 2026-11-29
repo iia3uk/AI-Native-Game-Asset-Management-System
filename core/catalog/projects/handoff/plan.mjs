@@ -17,6 +17,7 @@ import { assertBobTarget } from '../../../engines/defold/build-target.mjs'
 import { defoldPlatform } from '../../../engines/defold/platforms.mjs'
 import { viewerMaterialPlan } from '../../../engines/defold/unreal-materials.mjs'
 import { defoldCollisionLookup, packageUses3d } from './collisions.mjs'
+import { defoldLodLookup } from './lods.mjs'
 
 const fileLimit = 2000
 const byteLimit = 8 * 1024 ** 3
@@ -45,12 +46,17 @@ async function indexedFiles(index, asset, paths, folder, signal) {
   return { files }
 }
 
-async function planAsset(index, entry, profile, project, limits, signal, physics, libraryIds, authoredCollision) {
+function inspectEntry(index, entry, libraryIds) {
   if (!entry.available || !entry.hash) return { issue: 'unavailable' }
-  const { asset, analysis } = index.inspect(entry.id, { libraryIds }) ?? {}
+  const details = index.inspect(entry.id, { libraryIds })
+  const asset = details?.asset
   if (!asset || asset.missingSince || asset.libraryId !== entry.libraryId || !samePath(asset, entry)) {
     return { issue: 'rescan-required' }
   }
+  return details
+}
+
+async function planAsset(index, { asset, analysis }, profile, project, limits, signal, physics, authoredCollision, tags) {
   const { ext } = asset
   const formats = asset.kind === 'model' ? profile.models : asset.kind === 'image' ? profile.images : profile.audio
   if (!formats.includes(ext)) return { issue: 'convert-format', formats }
@@ -94,7 +100,7 @@ async function planAsset(index, entry, profile, project, limits, signal, physics
   if ((ext === 'wav' && !await isWaveArtifact(first.file)) ||
       (ext === 'fbx' && !await modelArtifact(asset.root, asset.path, ext, signal))) return { issue: 'unrecognized-media' }
   const notice = ext === 'fbx' ? 'fbx-materials' : profile.audio.includes(ext) ? 'audio-codec' : undefined
-  let defold = physics && defoldComponentOptions(asset, analysis, physics)
+  let defold = physics && defoldComponentOptions(tags ? { ...asset, tags } : asset, analysis, physics)
   if (physics && asset.kind === 'model' && !defold?.box && !analysis.metrics.skins && !analysis.metrics.animations) {
     const authored = await authoredCollision(asset, physics)
     if (authored) defold = { ...defold, ...(authored.shapes?.length && {
@@ -105,6 +111,26 @@ async function planAsset(index, entry, profile, project, limits, signal, physics
   const unrealMaterials = restored.map(item => ({ ...item, baseColor: prefix + item.baseColor,
     ...(item.normal && { normal: prefix + item.normal }) }))
   return { ...result, ...(notice && { notice }), ...(defold && { defold }), ...(restored.length && { unrealMaterials }) }
+}
+
+async function useBudgetLod(index, original, options, lookup, reserved, plan) {
+  const { asset, analysis } = original
+  const { triangles, skins, animations, hasUV, textures } = analysis.metrics
+  if (asset.kind !== 'model' || skins !== 0 || animations !== 0 || !(triangles > options.maxTriangles)) return null
+  for (const candidate of await lookup(asset)) {
+    if (reserved.has(candidate.asset.id)) continue
+    const replacement = inspectEntry(index, candidate.asset, [asset.libraryId])
+    if (replacement.issue) continue
+    const metrics = replacement.analysis.metrics
+    if (metrics.skins !== 0 || metrics.animations !== 0 || !(metrics.triangles < triangles) ||
+        (hasUV && !metrics.hasUV) || (textures > 0 && !(metrics.textures > 0))) continue
+    const result = await plan(replacement, asset.tags)
+    if (!result.files) continue
+    reserved.add(candidate.asset.id)
+    return { ...result, optimization: { fromLod: candidate.from, toLod: candidate.to,
+      path: candidate.asset.path, fromTriangles: triangles, triangles: metrics.triangles } }
+  }
+  return null
 }
 
 export async function prepareProjectHandoff(index, projectId, collectionId, destinationPath, protectedRoots, signal, {
@@ -132,8 +158,12 @@ export async function prepareProjectHandoff(index, projectId, collectionId, dest
   const physics = project.engine === 'defold' ? (project.defoldProject ?
     (await readDefoldProject(project.defoldProject, { scanResources: false, signal })).physics : use3d ? '3D' : '2D') : null
   const authoredCollision = physics && defoldCollisionLookup(index, importDirectory, packageJob, signal)
+  const lods = physics && defoldLodLookup(index, importDirectory, packageJob, signal)
   const texturePreset = physics && defoldPlatform(project.platform)
   const limits = projectBudget(project)
+  const reserved = new Set(assets.map(asset => asset.id))
+  const planMedia = (details, tags) =>
+    planAsset(index, details, profile, project, limits, signal, physics, authoredCollision, tags)
   const files = new Map()
   const spellings = new Map()
   const entries = []
@@ -142,8 +172,12 @@ export async function prepareProjectHandoff(index, projectId, collectionId, dest
     signal.throwIfAborted()
     const { id, libraryId, name, path, ext } = asset
     const source = { id, libraryId, name, path, ext }
-    const { files: input, ...details } = await planAsset(index, asset, profile, project, limits, signal, physics, scope,
-      authoredCollision)
+    const inspected = inspectEntry(index, asset, scope)
+    let result = inspected.issue ? inspected : await planMedia(inspected)
+    if (lods && result.issue === 'budget-fail') {
+      result = await useBudgetLod(index, inspected, limits, lods, reserved, planMedia) ?? result
+    }
+    const { files: input, ...details } = result
     if (!input) {
       entries.push({ source, ...details })
       continue

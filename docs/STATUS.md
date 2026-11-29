@@ -41,6 +41,8 @@ The current development version is `0.1.0`. Product and Beta development starts 
 
 ## Defold pipeline
 
+- Defold exports can pick a lower LOD when a static Unreal model exceeds the triangle limit. The handoff keeps the same collection member, carries the chosen derivative's texture and collision bindings, and reports the LOD and budget change. The cooked mesh regression verified selection, manual LOD membership, stale file rejection and restored full detail when the budget allows it. Bob 1.14.1 compiled the reduced model for HTML5.
+
 - Defold editor discovery reads local version and engine SHA metadata. Connecting a `game.project` lists its native resources and project physics settings without changing the project.
 - Project settings save the intended Defold version and optional engine SHA-1. Per-version Bob configuration supplies the builders, and a mismatch stops publication. Windows demo runs with 1.14.0 and 1.14.1 each selected the pinned build with the other version configured as default, rejected a different SHA-1, compiled the editor-imported resources and ran the bundled game. The 1.14.1 pin also compiled Android and HTML5 exports with their Basis Universal presets.
 - The optional Defold extension uses the installed Windows app for offline search, metadata and confirmed native imports. Its file is accessible from **Settings → Engine manager**. In Defold Editor 1.14.0, the extension listed indexed resources and imported a four-asset collection after confirmation. Bob compiled the imported collection, and the test project's configuration hash stayed identical.

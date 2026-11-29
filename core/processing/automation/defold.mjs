@@ -54,10 +54,12 @@ export async function prepareDefoldExports(index, runId, {
         const collisionShapes = result.entries.reduce((sum, { defold }) =>
           sum + (defold?.shapes?.length ?? (defold?.box ? 1 : 0)), 0)
         const collisionWarnings = result.entries.filter(entry => entry.defold?.collisionIssues?.length).length
+        const lowerLods = result.entries.filter(entry => entry.optimization).length
         item.exports.push({ directory: result.directory, collection: result.native.collection,
           objects: result.native.objects.length, skipped: result.skipped, compatibility: result.native.compatibility,
           target: result.native.target, bob: result.native.bob,
           ...(collisionShapes && { collisionShapes }), ...(collisionWarnings && { collisionWarnings }),
+          ...(lowerLods && { lowerLods }),
           ...(target && { reused: Boolean(result.reused) }) })
       }
     } catch (error) {

@@ -35,7 +35,11 @@ export function mountProjectHandoff(panel, { json, post, run, chooseFolder }) {
       title.textContent = entry.source.name
       const object = outcome?.native?.objects.find(item => item.sourceId === entry.source.id)
       const collisionShapes = object?.collisionShapeCount ?? entry.defold?.shapes?.length ?? (entry.defold?.box ? 1 : 0)
+      const optimization = entry.optimization
+      const lod = optimization && text.optimization(number.format(optimization.fromLod), number.format(optimization.toLod),
+        number.format(optimization.fromTriangles), number.format(optimization.triangles))
       line.textContent = [object?.prototype ?? entry.entry, text.issue[entry.issue || entry.notice], entry.path,
+        lod, optimization?.path,
         object?.restoredMaterialSlots && text.restoredMaterials(object.restoredMaterialSlots),
         collisionShapes && text.collisionShapes(number.format(collisionShapes)),
         text.defoldIssue[entry.defold?.tileIssue ?? entry.defold?.boxIssue],

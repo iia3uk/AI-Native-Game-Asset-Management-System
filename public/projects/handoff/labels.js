@@ -10,6 +10,7 @@ export const handoffLabels = {
     done: (files, folder) => 'Скопировано файлов ' + files + ' · ' + folder,
     objects: count => 'объектов ' + count,
     collisionShapes: count => 'Форм коллизии ' + count,
+    optimization: (from, to, before, after) => 'LOD ' + from + ' → ' + to + ' · треугольников ' + before + ' → ' + after,
     target: value => 'Цель Defold ' + build(value),
     compatibility: {
       'bob-not-run': () => 'сборка Bob для этой коллекции ещё не запускалась',
@@ -52,6 +53,7 @@ export const handoffLabels = {
     done: (files, folder) => files + (files === '1' ? ' file copied · ' : ' files copied · ') + folder,
     objects: count => count + (count === '1' ? ' object' : ' objects'),
     collisionShapes: count => count + ' collision shapes',
+    optimization: (from, to, before, after) => 'LOD ' + from + ' → ' + to + ' · triangles ' + before + ' → ' + after,
     target: value => 'Defold target ' + build(value),
     compatibility: {
       'bob-not-run': () => 'Bob has yet to build this collection',

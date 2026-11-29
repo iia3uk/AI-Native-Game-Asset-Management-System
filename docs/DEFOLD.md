@@ -29,7 +29,9 @@ In **Проект Defold**, choose an installed editor to save its version and e
 
 The platform field recognizes `Desktop`, `Mobile`, `Android`, `iOS` and `HTML5`. Presets supply default limits of 100,000 triangles and 4096 px for Desktop, or 20,000 triangles and 2048 px for Mobile and HTML5. Project-specific limits take precedence. The local assistant uses those budgets and prioritizes directly exportable formats among equally relevant matches.
 
-Named platforms generate an `asset-viewer.texture_profiles` resource for the exported files. Mobile and HTML5 apply Basis Universal to generated atlases and tile sources. Model maps use RGBA. Bob applies the profile in its isolated validation build. A destination project can merge the generated path settings and profiles into its existing profile, or select the generated profile in Graphics settings. Geometry simplification is outside this flow. [Texture profiles](https://defold.com/manuals/texture-profiles/).
+Named platforms generate an `asset-viewer.texture_profiles` resource for the exported files. Mobile and HTML5 apply Basis Universal to generated atlases and tile sources. Model maps use RGBA. Bob applies the profile in its isolated validation build. A destination project can merge the generated path settings and profiles into its existing profile, or select the generated profile in Graphics settings. [Texture profiles](https://defold.com/manuals/texture-profiles/).
+
+When a static Unreal model exceeds the triangle budget, the handoff checks the lower LODs recorded for the same imported mesh. It chooses the first matching-format derivative that passes the project checks and retains UVs and textures where present in the original. Explicitly selected collection members keep their own entries. The plan and manifest record the substituted file and both triangle counts. The export retains the collection member ID and applies verified material and collision bindings for the chosen LOD. Automatic mesh simplification, Unity LODGroup conversion and LOD substitution for skinned or animated models are outside this flow.
 
 ## Verify with Bob
 

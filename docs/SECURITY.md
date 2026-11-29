@@ -10,6 +10,8 @@ Automated Defold export requires an explicitly saved local staging destination. 
 
 Defold reads authored Unreal shapes only from the recorded import that produced the exact model. It verifies the bounded shape document against the package artifact hash and rejects stale publication keys when the shape evidence changes. Editor import validates the embedded shapes and the destination's physics mode.
 
+Defold's lower-LOD selection stays in the scoped library and the same recorded Unreal mesh. The planner matches paths, sizes and SHA-256 records against the index, and publication verifies the selected files by hash. A stale or ambiguous candidate cannot replace a collection member.
+
 Unity collision descriptions apply the same hash and ownership checks. The worker resolves class-checked references, caps each mesh at 64 shapes and accepts up to 4,096 shapes in a worker response. Collider dimensions and capsule direction are validated again before writing source metadata and before Defold generation.
 
 The self-contained decoder builds pin .NET 10.0.15. The package hook rejects outdated runtime metadata in either Windows worker. This includes the fix for the .NET Brotli vulnerability CVE-2026-111497. [Microsoft advisory](https://github.com/dotnet/runtime/security/advisories/GHSA-p3jp-9v83-76w9).
