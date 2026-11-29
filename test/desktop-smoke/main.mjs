@@ -215,6 +215,7 @@ void launchSmoke().then(async ({ window, origin }) => {
   await webContents.executeJavaScript("document.querySelector('#package-engines').click()")
   await waitFor("document.querySelector('#package-engine-list').textContent.includes('Unreal Editor') && !document.querySelector('#package-engines').disabled")
   assert.equal(await webContents.executeJavaScript("document.querySelector('#package-editor-version-control').hidden"), true)
+  assert.equal(await webContents.executeJavaScript("document.querySelector('#package-export-glb').checked"), true)
   await webContents.executeJavaScript(`
     {
       const mode = document.querySelector('#package-engine-mode')
@@ -222,7 +223,6 @@ void launchSmoke().then(async ({ window, origin }) => {
       mode.dispatchEvent(new Event('change'))
       document.querySelector('#package-editor-version').value = '6000.999.1f1'
     }
-    document.querySelector('#package-export-glb').click()
     document.querySelector('#package-plans button').click()
   `)
   assert.equal(await webContents.executeJavaScript("document.querySelector('#package-editor-version-control').hidden"), false)

@@ -34,6 +34,7 @@ export async function verifyPackageFolder(webContents, waitFor, root) {
   await webContents.executeJavaScript("document.querySelector('#package-folder-inspect').click()")
   await waitFor("document.querySelector('#package-plans summary')?.textContent.includes('nested/folder-16.data')")
   assert.equal(await webContents.executeJavaScript("document.querySelectorAll('#package-plans li.index-analysis').length"), 1)
+  const glbWasChecked = await webContents.executeJavaScript("document.querySelector('#package-export-glb').checked")
   await webContents.executeJavaScript(`{
     const mode = document.querySelector('#package-engine-mode')
     mode.value = 'engineless'
@@ -43,5 +44,6 @@ export async function verifyPackageFolder(webContents, waitFor, root) {
   }`)
   await waitFor(`Array.from(document.querySelectorAll('#package-jobs > li > p'))
     .some(row => row.textContent.includes('folder-16.data') && row.textContent.includes('Indexed'))`)
+  await webContents.executeJavaScript("document.querySelector('#package-export-glb').checked = " + glbWasChecked)
   await setLanguage(webContents, 'ru')
 }
