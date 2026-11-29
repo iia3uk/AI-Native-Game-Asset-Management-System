@@ -47,6 +47,18 @@ export const commonIssues = {
     'Не удалось разобрать описание материала Unity',
     'Could not read the Unity material description',
   ],
+  'unity-model-remap-limit': [
+    'Достигнут лимит размера модели или переназначений материалов FBX',
+    'The FBX exceeds the model size or material remap limit',
+  ],
+  'unity-model-remap-slot-unavailable': [
+    'Слот переназначенного материала FBX отсутствует или неоднозначен',
+    'The remapped FBX material slot is missing or ambiguous',
+  ],
+  'unity-model-remap-material-unavailable': [
+    'Назначенный в Unity материал отсутствует или требует дополнительной обработки',
+    'The material assigned in Unity is missing or requires further processing',
+  ],
   'unity-material-output-limit': [
     'Достигнут лимит описаний материалов',
     'Material description limit reached',

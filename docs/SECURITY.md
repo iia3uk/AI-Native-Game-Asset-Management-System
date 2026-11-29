@@ -22,6 +22,8 @@ The optional Unity Editor bridge reads text Prefab colliders in the existing iso
 
 The direct text Prefab recipe resolves Mesh, material and texture references against the staged import. It verifies hashes before reading source bytes, bounds document, node and output sizes, and accepts only a defined set of components and geometry layouts. MeshCollider resolves its own typed mesh reference and counts vertices and indices against per-Prefab and per-package limits. It treats Unity scripts and nested Prefabs as unsupported input. An incomplete conversion or collision transfer remains visible in the import report.
 
+The FBX material stage uses explicit ModelImporter records and accepts an exact slot only when the source and converted slot are unambiguous. It reads bounded material metadata, verifies source PNG hashes and validates their structure before embedding or deriving maps. The stage applies the existing per-model limits and the package's shared image budget. Missing and conflicting assignments are recorded in the import report.
+
 Automatic use of the Unity Editor requires a locally saved .unitypackage workflow and an exact installed Unity 6 version. The editor field accepts version strings. Executable locations come from the existing engine discovery. The workflow keeps its saved version when loading or exporting a portable preset. If that version or Blender is unavailable, the job reports the error and keeps its original recipe for retry.
 
 The self-contained decoder builds pin .NET 10.0.15. The package hook rejects outdated runtime metadata in either Windows worker. This includes the fix for the .NET Brotli vulnerability CVE-2026-111497. [Microsoft advisory](https://github.com/dotnet/runtime/security/advisories/GHSA-p3jp-9v83-76w9).

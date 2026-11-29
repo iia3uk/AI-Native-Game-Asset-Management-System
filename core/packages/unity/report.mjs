@@ -4,6 +4,7 @@ import { readBoundedText } from '../../files/asset-files.mjs'
 import { unityDataFormats as unityData } from '../../files/formats.mjs'
 import { parseUnityMaterial, unityReference } from '../../materials/unity/yaml.mjs'
 import { unityTextureImporter } from '../../materials/unity/texture-importer.mjs'
+import { unityModelRemaps } from '../../materials/unity/model-remaps.mjs'
 import { writeMaterialOutputs } from './material-outputs.mjs'
 import { invalid, unityPackageVersion } from './policy.mjs'
 
@@ -22,6 +23,7 @@ export async function packageDocuments(packageInfo, output, signal, limits, onPr
   const byId = new Map()
   const materialSources = new Map()
   const textureImporters = new Map()
+  const modelRemaps = new Map()
   let textBudget = limits.dependencyBytes
   let remainingReferences = limits.dependencies
   for (const asset of packageInfo.assets) {
@@ -86,6 +88,10 @@ export async function packageDocuments(packageInfo, output, signal, limits, onPr
       const importer = unityTextureImporter(metadataText)
       if (importer) textureImporters.set(entry.id, importer)
     }
+    if (entry.kind === 'model' && /\.fbx$/i.test(asset.sourcePath) && metadataText) {
+      const remaps = unityModelRemaps(metadataText)
+      if (remaps) modelRemaps.set(entry.id, remaps)
+    }
     byId.set(entry.id, entry)
     descriptions.push(entry)
   }
@@ -115,7 +121,7 @@ export async function packageDocuments(packageInfo, output, signal, limits, onPr
     delete entry.references
   }
   signal?.throwIfAborted()
-  const exports = await createExports?.(descriptions, { materialSources, textureImporters })
+  const exports = await createExports?.(descriptions, { materialSources, textureImporters, modelRemaps })
   const materials = await writeMaterialOutputs(output, byId, materialSources, textureImporters, limits.dependencyBytes, signal)
   const source = { format: packageInfo.format, sha256: packageInfo.hash, size: packageInfo.size,
     ...(packageInfo.packages && { packages: packageInfo.packages }) }

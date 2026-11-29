@@ -5,7 +5,7 @@ import { bundleTarget } from './bundle-material.mjs'
 const transformName = 'KHR_texture_transform'
 const strengthName = 'KHR_materials_emissive_strength'
 export const specularName = 'KHR_materials_specular'
-export const packedNormal = new Set(['dxt5', 'bc5'])
+export const packedNormal = new Set(['dxt5', 'bc5', 'rgb-normal'])
 export const decodedAlpha = new Set(['rgba32', 'dxt5', 'bc7'])
 export const linearColor = value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
 
@@ -19,7 +19,7 @@ export function emissiveFactor(preview, rgb, extensions) {
   preview.emissiveFactor = color.map(value => value / strength)
 }
 
-export function bundleTextureBindings(source, primitive, { output, objects, images, extensions, signal }, issues, channels) {
+export function bundleTextureBindings(source, primitive, { output, objects, readTexture, images, extensions, signal }, issues, channels) {
   const slots = new Map(source.material.textures.map(slot => [slot.property, slot]))
   async function load(property, colorSpace, formats, pixels, required = false, uv = 0, pixelLimit = Infinity) {
     const slot = slots.get(property)
@@ -31,7 +31,7 @@ export function bundleTextureBindings(source, primitive, { output, objects, imag
       issues.add('mesh-uv-missing')
       return null
     }
-    const texture = bundleTarget(objects, source.member, slot.texture, 28)
+    const texture = readTexture ? await readTexture(slot.texture) : bundleTarget(objects, source.member, slot.texture, 28)
     if (!texture) {
       issues.add('texture-reference-missing')
       return null
@@ -45,8 +45,8 @@ export function bundleTextureBindings(source, primitive, { output, objects, imag
       issues.add('texture-budget')
       return null
     }
-    const bytes = await bundleImage(output, texture, signal)
-    const image = pixels && bytes ? readPngRgb(bytes, signal) : null
+    const bytes = texture.bytes ?? await bundleImage(output, texture, signal)
+    const image = pixels && bytes ? (texture.readPixels ?? readPngRgb)(bytes, signal) : null
     if (!bytes || (pixels && (image?.width !== texture.width || image?.height !== texture.height || image?.channels !== 4))) {
       issues.add('texture-image-unavailable')
       return null

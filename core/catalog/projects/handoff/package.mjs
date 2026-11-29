@@ -9,6 +9,7 @@ import { handoffProfile } from './profile.mjs'
 import { defoldPackageBatches } from './package-batches.mjs'
 import { linkedUnrealModel } from './unreal-linked.mjs'
 import { prefabMethod } from '../../../conversion/unity/text-prefab/documents.mjs'
+import { modelRemapMethod } from '../../../conversion/unity/materials/model-remap/publish.mjs'
 
 const { models, images, audio } = handoffProfile('defold')
 const formats = new Set([...models, ...images, ...audio])
@@ -62,8 +63,9 @@ export async function prepareDefoldPackage(index, id, importDirectory, signal) {
       const prefab = ['unity-editor+blender', prefabMethod].includes(file.method) && file.format === 'glb' &&
         typeof asset.sourcePath === 'string' && extension(asset.sourcePath) === 'prefab' && asset.id
       const role = prefab && (file.role === 'prefab' && file.unityGUID !== asset.id ? undefined : file.role)
+      const remapped = file.format === 'glb' && file.method === modelRemapMethod && extension(asset.sourcePath ?? '') === 'fbx'
       candidates.set(key, { path, sha256: file.sha256, prefab, role,
-        ...(role === 'prefab' && { embeddedTextures: file.embeddedSourceTextures }) })
+        ...((role === 'prefab' || remapped) && { embeddedTextures: file.embeddedSourceTextures }) })
       if (candidates.size > maxCandidates) throw new IndexInputError('Выберите часть библиотеки для экспорта Defold.')
     }
   }
@@ -79,9 +81,9 @@ export async function prepareDefoldPackage(index, id, importDirectory, signal) {
       members.push(row)
       if (row.kind === 'model') {
         const { analysis } = index.inspect(row.id, { libraryIds: [library.id] }) ?? {}
-        if (candidate.role === 'prefab' && analysis?.dependenciesComplete && analysis.metrics.triangles > 0 &&
+        if (analysis?.dependenciesComplete && analysis.metrics.triangles > 0 &&
             analysis.dependencies.every(link => link.status === 'embedded' || link.status === 'available')) {
-          completePrefabs.add(candidate.prefab)
+          if (candidate.role === 'prefab') completePrefabs.add(candidate.prefab)
           if (analysis.dependencies.some(link => link.role === 'image' && link.status === 'embedded') &&
               Array.isArray(candidate.embeddedTextures) && candidate.embeddedTextures.length <= 128) {
             for (const image of candidate.embeddedTextures) {

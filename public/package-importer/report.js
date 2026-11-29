@@ -1,6 +1,6 @@
 import { describeIssue } from './issues/index.js'
 import { tr, importerLabel, showImporterText } from './language.js'
-import { unityMaterialDetails } from './unity-materials.js'
+import { unityMaterialDetails, unityMaterialMaps } from './unity-materials.js'
 import { recoveryLabel } from './recovery.js'
 
 const artifactStatus = {
@@ -122,6 +122,8 @@ export function appendManifest({ details, record, json, element, button, assetSt
             results.append(element('li', () => [
               item.format.toUpperCase(), role() && label(), importerLabel(artifactStatus, item.status) ?? item.status, item.path,
               item.width && item.height && `${item.width} × ${item.height}`,
+              item.materialBindings?.slots && tr('Привязок материалов Unity ', 'Unity material bindings ') + item.materialBindings.slots,
+              item.materialBindings && unityMaterialMaps(item.materialBindings.channels),
               item.bones && tr(`Костей ${item.bones}`, `Bones: ${item.bones}`),
               item.method === 'unreal-editor-animation' && tr(`Кадров ${item.frames}`, `Frames: ${item.frames}`),
               Number.isInteger(item.mip) && tr(`Мип ${item.mip}`, `Mip ${item.mip}`),

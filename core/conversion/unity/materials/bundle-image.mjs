@@ -34,12 +34,12 @@ function samplerSettings(sampling) {
   }
 }
 
-export function bundleImages(document, data, budget) {
+export function bundleImages(document, data, budget, { append = false } = {}) {
   const images = new Map()
   const samplers = new Map()
-  const gltfImages = []
-  const gltfTextures = []
-  const gltfSamplers = []
+  const gltfImages = append ? [...(document.images ?? [])] : []
+  const gltfTextures = append ? [...(document.textures ?? [])] : []
+  const gltfSamplers = append ? [...(document.samplers ?? [])] : []
   const buffers = [data]
   let binarySize = data.length
   let mapsBytes = 0
@@ -83,9 +83,8 @@ export function bundleImages(document, data, budget) {
       const padding = (4 - png.length % 4) % 4
       const bufferView = document.bufferViews.length
       document.bufferViews.push({ buffer: 0, byteOffset: binarySize, byteLength: png.length })
-      const index = gltfImages.length
-      gltfImages.push({ name, bufferView, mimeType: 'image/png' })
-      gltfTextures.push({ source: index, ...(samplerKey && { sampler: samplers.get(samplerKey) }) })
+      const source = gltfImages.push({ name, bufferView, mimeType: 'image/png' }) - 1
+      const index = gltfTextures.push({ source, ...(samplerKey && { sampler: samplers.get(samplerKey) }) }) - 1
       buffers.push(png, Buffer.alloc(padding))
       binarySize += png.length + padding
       mapsBytes += png.length

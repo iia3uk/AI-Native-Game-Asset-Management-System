@@ -46,11 +46,17 @@ const issues = {
   'texture-anisotropy': ['Анизотропная фильтрация текстуры не перенесена', 'Texture anisotropy was not transferred'],
 }
 
+export const unityMaterialIssue = issue => importerLabel(issues, issue)
+
+export function unityMaterialMaps(values) {
+  const maps = Array.isArray(values) ? values.filter(channel => Object.hasOwn(channels, channel)) : []
+  return maps.length ? tr('Карты GLB · ', 'GLB maps · ') + maps.map(channel => importerLabel(channels, channel)).join(', ') : ''
+}
+
 export function unityMaterialDetails(asset) {
-  const maps = (asset.materialChannels ?? []).filter(channel => Object.hasOwn(channels, channel))
   const notes = (asset.materialIssues ?? []).filter(issue => Object.hasOwn(issues, issue))
   return [
-    maps.length && (() => tr('Карты GLB · ', 'GLB maps · ') + maps.map(channel => importerLabel(channels, channel)).join(', ')),
-    notes.length && (() => notes.map(issue => importerLabel(issues, issue)).join(' · ')),
+    unityMaterialMaps(asset.materialChannels) && (() => unityMaterialMaps(asset.materialChannels)),
+    notes.length && (() => notes.map(unityMaterialIssue).join(' · ')),
   ].filter(Boolean)
 }

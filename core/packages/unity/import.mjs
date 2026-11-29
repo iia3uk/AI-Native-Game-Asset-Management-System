@@ -17,6 +17,7 @@ import { packageExportVersion } from '../../conversion/formats.mjs'
 import { exportRecipe, verifyExports } from '../../conversion/cache.mjs'
 import { exportPackage } from '../../conversion/batch.mjs'
 import { prefabMethod, prefabVersion } from '../../conversion/unity/text-prefab/documents.mjs'
+import { modelRemapMethod, modelRemapVersion } from '../../conversion/unity/materials/model-remap/publish.mjs'
 import { locateUnityBridge, prepareUnityExports, removeUnityProject } from '../../engines/unity/bridge/run.mjs'
 
 const packageDirectory = 'unitypackage-v' + unityPackageVersion
@@ -73,7 +74,8 @@ export async function stageUnityPackage(directory, source, hash, {
   const textPrefabs = mode === 'engineless' && formats.includes('glb')
   const engine = editor ? [mode, editorVersion, editor.identity ?? editor.issue, ...(requireExactUnityEditor ? ['watch-exact'] : [])] :
     textPrefabs ? [prefabMethod, prefabVersion] : null
-  const key = formats.length ? hash + '-' + exportRecipe(formats, blender, engine) : hash
+  const recipe = blender && formats.includes('glb') ? [modelRemapMethod, modelRemapVersion, engine] : engine
+  const key = formats.length ? hash + '-' + exportRecipe(formats, blender, recipe) : hash
   const recipeDirectory = formats.length ? packageDirectory + '-export-v' + packageExportVersion : packageDirectory
   const root = await packageWorkspaceRoot(directory, recipeDirectory, { sourceRoot: source.directory ? source.root : undefined })
   const cached = await reuse(root, key, hash, formats, signal, limits, source.directory)

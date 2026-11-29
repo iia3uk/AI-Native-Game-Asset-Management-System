@@ -6,6 +6,7 @@ import { packageExportVersion } from './formats.mjs'
 import { artifactPath, exportFolders, ExportArtifacts, modelArtifact } from './artifacts.mjs'
 import { publishUnityArtifacts } from './unity-artifacts.mjs'
 import { publishTextPrefab } from './unity/text-prefab/publish.mjs'
+import { modelRemapMethod, restoreUnityModelRemaps } from './unity/materials/model-remap/publish.mjs'
 
 const convertible = new Set(['fbx', 'glb', 'gltf', 'obj'])
 const packageConversionBudget = 480_000
@@ -15,7 +16,8 @@ const limitations = ['unity-objects-not-decoded', 'material-graphs-not-converted
 export async function exportPackage({ output, scratch, entries, formats, blender, bridge, textPrefabs, signal, onProgress, authoredMaterials }) {
   const source = join(output, 'Source')
   const store = new ExportArtifacts(output, signal)
-  const sources = (bridge || textPrefabs) && { ...authoredMaterials, byGuid: new Map(entries.map(entry => [entry.id, entry])) }
+  const sources = (bridge || textPrefabs || authoredMaterials?.modelRemaps?.size) &&
+    { ...authoredMaterials, byGuid: new Map(entries.map(entry => [entry.id, entry])) }
   const deadline = AbortSignal.timeout(packageConversionBudget)
   const batchSignal = signal ? AbortSignal.any([signal, deadline]) : deadline
   const nativeSignal = signal ?? new AbortController().signal
@@ -25,12 +27,14 @@ export async function exportPackage({ output, scratch, entries, formats, blender
   let prefabCollisionShapes = 0
   const nativePrefabs = { converted: 0, requiresEngine: 0, collisionShapes: 0 }
   const meshBudget = { remaining: 262_144 }
+  const mapsBudget = { remaining: 128 * 1024 ** 2, remainingPixels: 64 * 1024 ** 2 }
   for (const [index, entry] of entries.entries()) {
     signal?.throwIfAborted()
     entry.exports = []
     if (entry.output) {
       if (entry.kind === 'model') {
-        const artifacts = await exportModel({ entry, formats, source, scratch, store, blender, signal, batchSignal, deadline })
+        const artifacts = await exportModel({ entry, formats, source, scratch, store, blender, signal, batchSignal, deadline,
+          sources, mapsBudget })
         entry.exports.push(...artifacts)
       } else if (artifactPath(entry, 'original')) {
         const file = await fileInfo(output, entry.output)
@@ -76,7 +80,7 @@ export async function exportPackage({ output, scratch, entries, formats, blender
     limitations: bridge ? limitations.slice(1) : limitations }
 }
 
-async function exportModel({ entry, formats, source, scratch, store, blender, signal, batchSignal, deadline }) {
+async function exportModel({ entry, formats, source, scratch, store, blender, signal, batchSignal, deadline, sources, mapsBudget }) {
   const ext = extname(entry.sourcePath).slice(1).toLowerCase()
   const pending = new Set(formats)
   const results = []
@@ -111,16 +115,35 @@ async function exportModel({ entry, formats, source, scratch, store, blender, si
     }
     for (const format of pending) {
       const issue = conversion.error ?? conversion.outputs?.[format]
-      const file = issue === 'written' ? await modelArtifact(workspace, 'model.' + format, format, signal) : null
+      let file = issue === 'written' ? await modelArtifact(workspace, 'model.' + format, format, signal) : null
       if (!file) {
         results.push({ format, status: issue === 'missing-model-dependency' ? 'missing-dependencies' : 'failed',
           issue: issue && issue !== 'written' ? issue : 'invalid-converter-output' })
         continue
       }
-      results.push(await store.save(artifactPath(entry, format), file, {
-        format, status: 'converted', method: 'blender', converterVersion: conversion.version,
-        sourceScene: conversion.metrics, issues: conversion.issues,
-      }))
+      const details = { format, status: 'converted', method: 'blender', converterVersion: conversion.version,
+        sourceScene: conversion.metrics, issues: conversion.issues }
+      const remaps = format === 'glb' && sources?.modelRemaps?.get(entry.id)
+      if (remaps) {
+        let restored
+        try {
+          restored = await restoreUnityModelRemaps(file, remaps, sources, store.root, mapsBudget, batchSignal)
+        } catch (error) {
+          signal?.throwIfAborted()
+          if (!deadline.aborted) throw error
+          results.push({ ...details, status: 'failed', issue: 'batch-time-limit' })
+          continue
+        }
+        details.materialBindings = restored.bindings
+        details.issues = [...new Set([...(conversion.issues ?? []), ...restored.issues])]
+        if (restored.bindings.slots) {
+          details.method = modelRemapMethod
+          if (restored.sources.length) details.embeddedSourceTextures = restored.sources
+          file = await modelArtifact(workspace, 'model.glb', 'glb', signal)
+        }
+      }
+      results.push(file ? await store.save(artifactPath(entry, format), file, details) :
+        { ...details, status: 'failed', issue: 'invalid-converter-output' })
     }
     return results
   } finally {
