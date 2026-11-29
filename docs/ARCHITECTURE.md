@@ -12,7 +12,7 @@ The automation rule can capture export settings from an active Defold workspace.
 
 - `public/catalog/` owns folder sessions, saved categories, and the pack and file list views.
 - `public/library/` owns the indexed library interface, quality profiles and cached thumbnails. The importer is in `public/package-importer/`.
-- `public/preview/loaders/` loads models, decodes images and resolves preview resources. `public/preview/materials/` binds textures and normalizes preview materials. `public/preview/scene/` handles scene parts, root motion and resource disposal. The stage coordinates these components and renders the result.
+- `public/preview/loaders/` loads models, decodes images and resolves preview resources. `public/preview/materials/` binds textures and normalizes preview materials. `public/preview/scene/` handles parts, root motion, camera framing and resource disposal. Camera fitting samples active draw ranges and uses the authored material side and world winding. The stage applies the chosen camera direction before rendering.
 - `core/library/local-folders.mjs` groups assets discovered in a user-selected folder. `core/materials/unity/` resolves Unity material, prefab and texture metadata for that library. The backend and browser share the pure collision naming rules in `public/shared/`.
 
 The catalog's Audio tab lists playable WAV and Ogg files in the active pack. Audio-only packs select the first playable file ahead of support files. The audio preview uses the same scoped local byte-range route as indexed audio and releases the media source when selection changes. Its Repeat checkbox uses the native media loop and keeps the setting across clip selections in the current viewer session.

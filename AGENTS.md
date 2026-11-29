@@ -4,6 +4,7 @@
 - Use `npm ci` and `npm test`. Add synthetic regression fixtures for changes to indexing, user data, or file-access boundaries.
 - Keep the standard automation test runnable on a fresh checkout. Run the eligible Pak case in the independent decoder gate with a built worker.
 - Preserve the original 3D viewer, Fab layout, selections and existing browser settings across compatible changes.
+- When fitting the 3D camera, respect authored material sides and the active model parts. Bound face sampling and verify visible geometry with an actual render.
 - Keep file discovery, indexing and processing independent of the browser and desktop shell. Use the same core from each interface.
 - Organize core code by responsibility. Keep archive handling, engine-specific adapters, conversion, index and UI components in their own directories as they are added.
 - Treat the selected library root as a read-only asset boundary. Use application directories for generated data.

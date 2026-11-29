@@ -27,6 +27,7 @@ import { verifyPackageCleanup } from './package-cleanup.mjs'
 import { verifyPackageFolder } from './package-folder.mjs'
 import { verifyPackageWatch } from './package-watch.mjs'
 import { verifySkinning } from './skinning.mjs'
+import { verifyPreviewFraming } from './framing.mjs'
 import { verifyStartupWithoutInterface } from './startup.mjs'
 import { verifyUnityAudio } from './unity-audio.mjs'
 import { verifyUnityBundle } from './unity-bundle.mjs'
@@ -100,6 +101,7 @@ void launchSmoke().then(async ({ window, origin }) => {
   await verifyEmptyOverview(webContents, waitFor)
   await verifyEmptyAssistant(webContents, waitFor)
   await verifySkinning(webContents)
+  await verifyPreviewFraming(webContents, join(process.env.ASSET_VIEWER_DATA_DIR, 'framing-fixture'))
   await webContents.executeJavaScript(`
     document.querySelector('#overview-mode').click()
     document.querySelector('#overview-dialog [data-go=demo]').click()

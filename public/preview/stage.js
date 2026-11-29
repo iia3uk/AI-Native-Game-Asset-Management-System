@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { TGALoader } from 'three/addons/loaders/TGALoader.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { geometryBounds, PreviewParts } from './scene/parts.js'
+import { frameDirection } from './scene/framing.js'
 import { disposeModel } from './scene/dispose.js'
 import { animatedTranslationRoot } from './scene/animation-motion.js'
 import { resolveResources } from './loaders/resources.js'
@@ -369,7 +370,10 @@ export class ModelStage {
     const sphere = this.bounds.getBoundingSphere(new THREE.Sphere())
     const radius = Math.max(sphere.radius, .002)
     const distance = frameDistance(radius, this.camera.fov, this.camera.aspect)
-    this.camera.position.copy(sphere.center).addScaledVector(new THREE.Vector3(1.15, .68, 1.45).normalize(), distance)
+    const selection = this.parts?.selection
+    const parts = selection ? [selection.part] : this.parts?.meshes ?? []
+    const direction = frameDirection(parts, this.camera.layers, sphere.center, distance)
+    this.camera.position.copy(sphere.center).addScaledVector(direction, distance)
     this.updateFramingLimits(radius, distance)
     this.camera.updateProjectionMatrix()
     this.controls.target.copy(sphere.center)

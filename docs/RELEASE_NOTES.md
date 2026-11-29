@@ -2,6 +2,8 @@
 
 ## Catalog and search
 
+- Opening a model or fitting a part now shows the front of a one-sided mesh when the standard camera angle would show it edge-on or from behind.
+
 - Connect local asset folders and browse generated models, textures, materials, animations and audio in the indexed catalog. Automatic classification adds bilingual descriptions and tags.
 - Use ranked offline search, numeric triangle limits and optional OpenAI-compatible embeddings. Find byte-identical files, matching geometry and visually similar previews.
 - Select files across catalog pages, edit their tags, category and review together, or send the whole selection to a project collection.
