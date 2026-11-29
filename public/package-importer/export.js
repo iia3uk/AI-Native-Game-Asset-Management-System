@@ -1,11 +1,13 @@
+import { importerError } from './errors.js'
+import { tr, importerLocale, showImporterText } from './language.js'
 import { sizeLabel } from '../catalog/format.js'
 
 export function mountPackageExport({ record, json, post, chooseFolder, element, button }) {
   const panel = element('details')
   panel.className = 'package-export'
-  const summary = element('summary', 'Экспортировать в папку')
-  const selection = element('p', 'Весь пакет')
-  const label = element('label', 'Папка назначения')
+  const summary = element('summary', () => tr('Экспортировать в папку', 'Export to folder'))
+  const selection = element('p', () => tr('Весь пакет', 'Entire package'))
+  const label = element('label', () => tr('Папка назначения', 'Destination folder'))
   const input = element('input')
   input.type = 'text'
   input.className = 'control'
@@ -14,21 +16,21 @@ export function mountPackageExport({ record, json, post, chooseFolder, element, 
   label.append(input)
   const controls = element('div')
   controls.className = 'index-toolbar'
-  const whole = button('Выбрать весь пакет', () => select(undefined, 'Весь пакет'))
+  const whole = button(() => tr('Выбрать весь пакет', 'Select entire package'), () => select(undefined, () => tr('Весь пакет', 'Entire package')))
   whole.hidden = true
-  const inspect = button('Составить план', () => void run(true))
-  const save = button('Экспортировать', () => void run(false))
+  const inspect = button(() => tr('Составить план', 'Review export'), () => void run(true))
+  const save = button(() => tr('Экспортировать', 'Export'), () => void run(false))
   save.hidden = true
   const status = element('p')
   status.setAttribute('role', 'status')
   const listing = element('details')
   listing.hidden = true
   const files = element('ul')
-  listing.append(element('summary', 'Файлы в плане'), files)
+  listing.append(element('summary', () => tr('Файлы в плане', 'Files in plan')), files)
   let asset
   let plan
   let busy = false
-  const pick = chooseFolder && button('Выбрать папку', async () => {
+  const pick = chooseFolder && button(() => tr('Выбрать папку', 'Choose folder'), async () => {
     if (busy) return
     pick.disabled = true
     try {
@@ -38,7 +40,7 @@ export function mountPackageExport({ record, json, post, chooseFolder, element, 
         resetPlan()
       }
     } catch (error) {
-      status.textContent = error.message
+      showImporterText(status, () => importerError(error))
     } finally {
       pick.disabled = busy
     }
@@ -51,13 +53,13 @@ export function mountPackageExport({ record, json, post, chooseFolder, element, 
     plan = undefined
     save.hidden = listing.hidden = true
     files.replaceChildren()
-    status.textContent = ''
+    showImporterText(status, '')
   }
 
   function select(ordinal, title) {
     if (busy) return
     asset = ordinal
-    selection.textContent = title
+    showImporterText(selection, title)
     whole.hidden = ordinal === undefined
     panel.open = true
     resetPlan()
@@ -66,32 +68,32 @@ export function mountPackageExport({ record, json, post, chooseFolder, element, 
   async function run(preview) {
     if (busy || !preview && !plan) return
     if (!input.value.trim()) {
-      status.textContent = 'Укажите папку назначения.'
+      showImporterText(status, () => tr('Укажите папку назначения.', 'Enter a destination folder.'))
       input.focus()
       return
     }
     busy = input.disabled = inspect.disabled = save.disabled = whole.disabled = true
     if (pick) pick.disabled = true
     if (preview) resetPlan()
-    status.textContent = preview ? 'Проверка файлов…' : 'Копирование файлов…'
+    showImporterText(status, () => preview ? tr('Проверка файлов…', 'Checking files…') : tr('Копирование файлов…', 'Copying files…'))
     const route = '/api/index/jobs/' + record.id + (preview ? '/export-plan' : '/export')
     try {
       const result = await json(route, post({ destination: input.value.trim(), asset, key: plan?.key }))
       if (preview) {
         plan = result
-        status.textContent = 'Файлов: ' + plan.files + ' · ' + sizeLabel(plan.bytes) + ' · ' + plan.destination +
-          (plan.unresolved ? ' · Неразрешённых зависимостей: ' + plan.unresolved : '') +
-          (['partial', 'unavailable'].includes(plan.dependencyStatus) ? ' · Сведения о зависимостях ограничены' : '')
+        showImporterText(status, () => tr('Файлов: ', 'Files: ') + plan.files + ' · ' + sizeLabel(plan.bytes, importerLocale()) + ' · ' + plan.destination +
+          (plan.unresolved ? tr(' · Неразрешённых зависимостей: ', ' · Unresolved dependencies: ') + plan.unresolved : '') +
+          (['partial', 'unavailable'].includes(plan.dependencyStatus) ? tr(' · Сведения о зависимостях ограничены', ' · Dependency information is limited') : ''))
         files.replaceChildren(...plan.paths.map(path => element('li', path)))
-        if (plan.paths.length < plan.files) files.append(element('li', 'Всего файлов: ' + plan.files))
+        if (plan.paths.length < plan.files) files.append(element('li', () => tr('Всего файлов: ', 'Total files: ') + plan.files))
         save.hidden = listing.hidden = false
       } else {
         resetPlan()
-        status.textContent = 'Экспорт завершён · ' + result.directory
+        showImporterText(status, () => tr('Экспорт завершён · ', 'Export complete · ') + result.directory)
       }
     } catch (error) {
       resetPlan()
-      status.textContent = error.message
+      showImporterText(status, () => importerError(error))
     } finally {
       busy = input.disabled = inspect.disabled = save.disabled = whole.disabled = false
       if (pick) pick.disabled = false

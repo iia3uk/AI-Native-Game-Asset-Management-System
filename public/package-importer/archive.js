@@ -1,3 +1,4 @@
+import { tr, importerLocale, showImporterText } from './language.js'
 import { sizeLabel } from '../catalog/format.js'
 import { isUnityBinary, isUnrealArchive } from './formats.js'
 
@@ -10,33 +11,33 @@ export function packageArchiveControls({ bridge, record, element, button }) {
   const status = element('p')
   status.setAttribute('role', 'status')
   status.className = 'notice'
-  const save = button('Сохранить архив…', () => void run('save'))
-  const verify = button('Проверить архив…', () => void run('verify'))
-  const protection = element('p', 'Исходный контейнер защищён от очистки. Проверка сверяет файлы архива с отпечатком импорта.')
+  const save = button(() => tr('Сохранить архив…', 'Save archive…'), () => void run('save'))
+  const verify = button(() => tr('Проверить архив…', 'Verify archive…'), () => void run('verify'))
+  const protection = element('p', () => tr('Исходный контейнер защищён от очистки. Проверка сверяет файлы архива с отпечатком импорта.', 'The source container is protected from cleanup. Verification checks the archived files against the import fingerprint.'))
   protection.className = 'notice'
   toolbar.append(save, verify)
-  panel.append(element('summary', 'Архив исходников'), protection, toolbar, status)
+  panel.append(element('summary', () => tr('Архив исходников', 'Source archive')), protection, toolbar, status)
   return panel
 
   async function run(action) {
     save.disabled = verify.disabled = true
-    status.textContent = action === 'save' ? 'Выбор папки и сохранение архива…' : 'Выбор папки и проверка архива…'
+    showImporterText(status, () => action === 'save' ? tr('Выбор папки и сохранение архива…', 'Choosing a folder and saving the archive…') : tr('Выбор папки и проверка архива…', 'Choosing a folder and verifying the archive…'))
     try {
       const result = await bridge.archiveSource(record.id, action)
       switch (result.status) {
         case 'saved':
         case 'verified':
-          status.textContent = (result.status === 'saved' ? 'Архив сохранён и проверен' : 'Целостность архива подтверждена') +
-            ' · Файлов ' + result.files + ' · ' + sizeLabel(result.bytes) +
-            (result.missing?.length ? ' · Зависимости вне архива: ' + result.missing.join(', ') : '') +
-            ' · ' + result.directory
+          showImporterText(status, () => (result.status === 'saved' ? tr('Архив сохранён и проверен', 'Archive saved and verified') : tr('Целостность архива подтверждена', 'Archive integrity verified')) +
+            tr(' · Файлов ', ' · Files: ') + result.files + ' · ' + sizeLabel(result.bytes, importerLocale()) +
+            (result.missing?.length ? tr(' · Зависимости вне архива: ', ' · Dependencies outside the archive: ') + result.missing.join(', ') : '') +
+            ' · ' + result.directory)
           break
-        case 'cancelled': status.textContent = ''; break
-        case 'busy': status.textContent = 'Уже выполняется проверка архива.'; break
-        default: status.textContent = result.message || 'Операция с исходным архивом не выполнена.'
+        case 'cancelled': showImporterText(status, ''); break
+        case 'busy': showImporterText(status, () => tr('Уже выполняется проверка архива.', 'An archive verification is already running.')); break
+        default: showImporterText(status, () => result.message || tr('Операция с исходным архивом не выполнена.', 'The source archive operation failed.'))
       }
     } catch (error) {
-      status.textContent = error.message
+      showImporterText(status, error.message)
     } finally { save.disabled = verify.disabled = false }
   }
 }

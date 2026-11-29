@@ -11,8 +11,9 @@ export function label(tag, className, text) {
   if (text !== undefined) element.textContent = text
   return element
 }
-export const sizeLabel = size => {
-  if (size >= 1024 ** 3) return (size / 1024 ** 3).toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + ' ГиБ'
-  if (size >= 1024 ** 2) return (size / 1024 ** 2).toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + ' МиБ'
-  return counts(Math.ceil(size / 1024)) + ' КиБ'
+export const sizeLabel = (size, locale = 'ru') => {
+  const [gib, mib, kib] = locale === 'en' ? ['GiB', 'MiB', 'KiB'] : ['ГиБ', 'МиБ', 'КиБ']
+  if (size >= 1024 ** 3) return (size / 1024 ** 3).toLocaleString(locale, { maximumFractionDigits: 2 }) + ' ' + gib
+  if (size >= 1024 ** 2) return (size / 1024 ** 2).toLocaleString(locale, { maximumFractionDigits: 1 }) + ' ' + mib
+  return Math.ceil(size / 1024).toLocaleString(locale) + ' ' + kib
 }

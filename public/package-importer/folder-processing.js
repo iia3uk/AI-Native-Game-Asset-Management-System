@@ -1,19 +1,20 @@
+import { tr, showImporterText } from './language.js'
 import { cleanupMessage } from './cleanup.js'
 
 const route = '/api/index/folder-run'
 const isActive = run => ['running', 'cleanup', 'reviewing'].includes(run?.phase)
 
 function statusMessage(run) {
-  if (run.phase === 'cancelled') return 'Обработка папки отменена. Исходники оставлены.'
+  if (run.phase === 'cancelled') return tr('Обработка папки отменена. Исходники оставлены.', 'Folder processing cancelled. Sources kept.')
   if (run.phase === 'failed') return run.error
   if (run.phase === 'done') return cleanupMessage(run.cleanup)
-  if (run.phase === 'cleanup') return 'Проверка исходников и результатов импорта…'
-  if (run.phase === 'reviewing') return 'Обработка завершена. Исходники можно оставить или проверить для очистки.'
-  if (run.step === 'discover') return 'Анализ выбранной папки…'
-  const action = run.status === 'pausing' ? 'Приостановка обработки папки' :
-    run.status === 'paused' ? 'Обработка папки на паузе' :
-      run.step === 'export' ? 'Экспорт результата' : run.step === 'scan' ? 'Индексация результата' : 'Обработка папки'
-  return action + ' · ' + (run.position + 1) + ' из ' + run.total
+  if (run.phase === 'cleanup') return tr('Проверка исходников и результатов импорта…', 'Verifying sources and import results…')
+  if (run.phase === 'reviewing') return tr('Обработка завершена. Исходники можно оставить или проверить для очистки.', 'Processing complete. You can keep the sources or review them for cleanup.')
+  if (run.step === 'discover') return tr('Анализ выбранной папки…', 'Inspecting the selected folder…')
+  const action = run.status === 'pausing' ? tr('Приостановка обработки папки', 'Pausing folder processing') :
+    run.status === 'paused' ? tr('Обработка папки на паузе', 'Folder processing paused') :
+      run.step === 'export' ? tr('Экспорт результата', 'Exporting results') : run.step === 'scan' ? tr('Индексация результата', 'Indexing results') : tr('Обработка папки', 'Processing folder')
+  return action + ' · ' + (run.position + 1) + tr(' из ', ' of ') + run.total
 }
 
 export function mountFolderProcessing({ get, bridge, json, post, importOptions, refresh, openIndex, runLocked, refreshCleanupHistory }) {
@@ -33,7 +34,7 @@ export function mountFolderProcessing({ get, bridge, json, post, importOptions, 
   const status = get('cleanup-status')
   const output = get('process-output')
   const controls = [source, destination, sourcePick, destinationPick, process]
-  const setStatus = message => { status.textContent = message }
+  const setStatus = message => { showImporterText(status, message) }
   let run
   let polling = false
   let busy = false
@@ -47,7 +48,7 @@ export function mountFolderProcessing({ get, bridge, json, post, importOptions, 
   function updateControls(next = run) {
     const active = isActive(next)
     quick.disabled = submitting
-    quick.textContent = active ? 'Ход импорта UE / Unity' : 'Импорт UE / Unity…'
+    showImporterText(quick, () => active ? tr('Ход импорта UE / Unity', 'UE / Unity import progress') : tr('Импорт UE / Unity…', 'Import UE / Unity…'))
     for (const control of controls) control.disabled = active || submitting
     shared.disabled = active || submitting || !destination.value.trim()
   }
@@ -64,15 +65,20 @@ export function mountFolderProcessing({ get, bridge, json, post, importOptions, 
     review.hidden = leave.hidden = busy || next?.phase !== 'reviewing'
     if (!next) return
     run = next
-    const label = next.shared ? 'Библиотека' : 'Экспорт'
-    output.textContent = next.exported > 1 ? (next.shared ? 'Библиотека · Пакетов: ' : 'Экспортировано пакетов · ') +
+    const label = () => next.shared ? tr('Библиотека', 'Library') : tr('Экспорт', 'Export')
+    showImporterText(output, () => next.exported > 1 ? (next.shared ? tr('Библиотека · Пакетов: ', 'Library · Packages: ') : tr('Экспортировано пакетов · ', 'Packages exported · ')) +
       next.exported + ' · ' + (next.storagePath ?? next.destination) :
-      next.firstExport ? label + ' · ' + next.firstExport : ''
-    const message = busy ? 'Проверка исходников и результатов импорта…' : statusMessage(next)
-    const reused = next.reused ? ' · Использовано ' + (next.shared ? 'готовых импортов' : 'готовых экспортов') + ': ' + next.reused : ''
-    setStatus(message + reused + (next.failureCount && next.phase !== 'failed'
-      ? ' · Ошибок обработки ' + next.failureCount + ' · ' + next.firstFailure.path + ' · ' + next.firstFailure.error
-      : ''))
+      next.firstExport ? label() + ' · ' + next.firstExport : '')
+    const checking = busy
+    setStatus(() => {
+      const message = checking ? tr('Проверка исходников и результатов импорта…', 'Verifying sources and import results…') : statusMessage(next)
+      const reused = next.reused ? tr(' · Использовано ', ' · Reused ') +
+        (next.shared ? tr('готовых импортов', 'existing imports') : tr('готовых экспортов', 'existing exports')) + ': ' + next.reused : ''
+      const failure = next.failureCount && next.phase !== 'failed'
+        ? tr(' · Ошибок обработки ', ' · Processing errors: ') + next.failureCount + ' · ' + next.firstFailure.path + ' · ' + next.firstFailure.error
+        : ''
+      return message + reused + failure
+    })
     const update = [next.id, next.phase, next.position, next.step, next.status].join('/')
     if (update !== lastUpdate) {
       lastUpdate = update
@@ -110,7 +116,7 @@ export function mountFolderProcessing({ get, bridge, json, post, importOptions, 
       display(next)
       if (next?.phase === 'cleanup') {
         const result = await cleanup(next.id, 'offer')
-        if (result?.status === 'failed') setStatus(cleanupMessage(result))
+        if (result?.status === 'failed') setStatus(() => cleanupMessage(result))
         timer = setTimeout(poll, 300)
       } else if (next?.phase === 'running' || busy) timer = setTimeout(poll, 1000)
       else if (next?.phase === 'reviewing') timer = setTimeout(poll, 3000)
@@ -162,7 +168,7 @@ export function mountFolderProcessing({ get, bridge, json, post, importOptions, 
     destination.value = run?.shared ? run.destination : ''
     shared.checked = Boolean(destination.value)
     quickOptions.hidden = false
-    output.textContent = ''
+    showImporterText(output, '')
     setStatus('')
     openFolderPanel()
     updateControls()
@@ -195,8 +201,8 @@ export function mountFolderProcessing({ get, bridge, json, post, importOptions, 
         const path = source.value.trim() || await bridge.chooseFolder()
         if (!path) return
         source.value = path
-        output.textContent = ''
-        setStatus('Запуск обработки папки…')
+        showImporterText(output, '')
+        setStatus(() => tr('Запуск обработки папки…', 'Starting folder processing…'))
         const { mode, formats, editorVersion: unityVersion } = quickSetup
           ? { mode: 'auto', formats: ['fbx', 'glb'] }
           : importOptions('unitypackage')

@@ -1,3 +1,4 @@
+import { setImporterLanguage } from './importer-language.mjs'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises'
@@ -148,6 +149,11 @@ export async function verifyPackageCleanup(webContents, waitFor) {
     await webContents.executeJavaScript(historyRows + ".querySelector('details').open = true")
     await waitFor(historyRows + ".textContent.includes('Перенесён в корзину') && " +
       historyRows + '.textContent.includes(' + JSON.stringify(first) + ')')
+    await setImporterLanguage(webContents, 'en')
+    assert.equal(await webContents.executeJavaScript(historyRows + ".querySelector('details').open"), true)
+    assert.match(await webContents.executeJavaScript(historyRows + '.textContent'), /Moved to Recycle Bin/)
+    assert.match(await webContents.executeJavaScript("document.querySelector('#package-cleanup-status').textContent"), /^In Recycle Bin · 1/)
+    await setImporterLanguage(webContents, 'ru')
     assert.equal(await webContents.executeJavaScript("window.assetViewerDesktop.cleanupHistory(0)"), null)
     await webContents.executeJavaScript(history + '.open = false')
 

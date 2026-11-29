@@ -232,7 +232,7 @@ void launchSmoke().then(async ({ window, origin }) => {
   await waitFor("document.querySelector('#package-jobs').textContent.includes('GLB · Оригинал · Previews/')")
   await waitFor("document.querySelector('#package-jobs').textContent.includes('Привязки материала · standard · Materials/')")
   await waitFor("document.querySelector('#package-jobs').textContent.includes('Запрошенная версия Unity недоступна')")
-  await verifyPackageExport(webContents, waitFor)
+  await verifyPackageExport(webContents, waitFor, process.env.ASSET_VIEWER_SMOKE_IMPORTER_LANGUAGE_SCREENSHOT)
   await webContents.executeJavaScript("Array.from(document.querySelectorAll('#package-jobs button')).find(button => button.textContent === 'Показать в индексе').click()")
   await waitFor("document.querySelector('#index-results').textContent.includes('fixture-package.obj')")
   await webContents.executeJavaScript("Array.from(document.querySelectorAll('#index-results button')).find(button => button.textContent.startsWith('fixture-package.obj')).click()")

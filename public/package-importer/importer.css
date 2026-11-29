@@ -1,0 +1,27 @@
+#package-form .folder-path-row { flex-wrap: wrap; }
+#package-path { flex: 1 1 15rem; }
+
+#package-importer label:has(> input[type="checkbox"]),
+#package-source-cleanup label:has(> input[type="checkbox"]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#package-importer input[type="checkbox"],
+#package-source-cleanup input[type="checkbox"] {
+  width: 1rem;
+  height: 1rem;
+  min-height: 0;
+  margin: 0;
+}
+
+#package-jobs { max-height: min(52vh, 30rem); }
+#package-jobs > li { min-width: 0; }
+#package-jobs p, #package-engine-list small { overflow-wrap: anywhere; }
+#package-jobs button { width: auto; }
+#package-engine-list small { display: block; color: var(--muted); }
+
+.package-export { margin-block: 10px; }
+.package-export label { display: grid; gap: 4px; }
+.package-export input { width: 100%; }

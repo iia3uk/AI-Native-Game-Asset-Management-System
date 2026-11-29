@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { setImporterLanguage } from './importer-language.mjs'
 
 export async function dragPaths(webContents, files, selector, target) {
   const coordinates = await webContents.executeJavaScript(`(() => {
@@ -69,9 +70,18 @@ export async function verifyPackageDrop(webContents, waitFor, packagePath, scree
     await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
     await writeFile(screenshot, (await webContents.capturePage(undefined, { stayHidden: true })).toPNG())
   }
+  await setImporterLanguage(webContents, 'en')
+  assert.equal(await evaluate("document.querySelector('#package-drop-count').textContent"), 'Ready to inspect · 2')
+  assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('#package-drop-list li'), item => item.textContent)"),
+    [packagePath, other])
   await evaluate("document.querySelector('#package-form').requestSubmit()")
-  await waitFor("document.querySelector('#package-plans summary')?.textContent.includes('Smoke.unitypackage · 7')")
-  await waitFor("document.querySelector('#package-plans').textContent.includes('unsupported-drop.txt')")
+  await waitFor("document.querySelector('#package-plans summary')?.textContent.includes('Smoke.unitypackage · 7 records')")
+  await waitFor("document.querySelector('#package-plans').textContent.includes('unsupported-drop.txt · Choose a Unity package')")
   assert.equal(await evaluate("document.querySelector('#package-drop-review').hidden"), true)
+  await evaluate("document.querySelector('#package-plans details').open = true")
+  await setImporterLanguage(webContents, 'ru')
+  assert.equal(await evaluate("document.querySelector('#package-plans details').open"), true)
+  assert.match(await evaluate("document.querySelector('#package-plans').textContent"), /unsupported-drop\.txt · Ожидается Unity Package/)
+  await evaluate("document.querySelector('#package-plans details').open = false")
   console.log('Desktop package drops: reviewed two native paths, analyzed only after confirmation and reported the unsupported file.')
 }

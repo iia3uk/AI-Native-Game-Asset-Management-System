@@ -1,3 +1,5 @@
+import { importerError } from './errors.js'
+import { tr, showImporterText } from './language.js'
 import { formatLabel } from './formats.js'
 
 export function mountPackageFolder({ $, scan, inspect, chooseFolder, batchSize }) {
@@ -29,15 +31,17 @@ export function mountPackageFolder({ $, scan, inspect, chooseFolder, batchSize }
       checkbox.type = 'checkbox'
       checkbox.value = path
       checkbox.checked = true
-      label.append(checkbox, ' ' + (path === '.' ? 'Выбранная папка' : path) + ' · ' + formatLabel(format))
+      const caption = document.createElement('span')
+      showImporterText(caption, () => ' ' + (path === '.' ? tr('Выбранная папка', 'Selected folder') : path) + ' · ' + formatLabel(format))
+      label.append(checkbox, caption)
       row.append(label)
       list.append(row)
     }
     controls.hidden = !packages.length
     previous.disabled = offset === 0
     next.disabled = offset + batchSize >= packages.length
-    get('page').textContent = packages.length ?
-      `${offset + 1}–${Math.min(offset + batchSize, packages.length)} из ${packages.length}` : ''
+    showImporterText(get('page'), () => packages.length ?
+      tr(`${offset + 1}–${Math.min(offset + batchSize, packages.length)} из ${packages.length}`, `${offset + 1}–${Math.min(offset + batchSize, packages.length)} of ${packages.length}`) : '')
     updateSelection()
   }
 
@@ -47,14 +51,16 @@ export function mountPackageFolder({ $, scan, inspect, chooseFolder, batchSize }
     report = null
     offset = 0
     render()
-    status.textContent = 'Поиск пакетов во вложенных папках…'
+    showImporterText(status, () => tr('Поиск пакетов во вложенных папках…', 'Finding packages in subfolders…'))
     try {
-      report = await scan(path)
-      status.textContent = 'Найдено пакетов и проектов: ' + report.packages.length + '.' +
-        (report.truncated ? ' Достигнут лимит поиска. Для продолжения выберите вложенную папку.' : '') +
-        (report.skipped ? ' Недоступных файлов и папок: ' + report.skipped + '.' : '')
+      const found = await scan(path)
+      report = found
+      showImporterText(status, () => tr('Найдено пакетов и проектов: ', 'Packages and projects found: ') + found.packages.length + '.' +
+        (found.truncated ? tr(' Достигнут лимит поиска. Для продолжения выберите вложенную папку.',
+          ' Search limit reached. Choose a subfolder to continue.') : '') +
+        (found.skipped ? tr(' Недоступных файлов и папок: ', ' Inaccessible files and folders: ') + found.skipped + '.' : ''))
     } catch (error) {
-      status.textContent = error.message
+      showImporterText(status, () => importerError(error))
     } finally {
       busy = search.disabled = pick.disabled = false
       render()
@@ -76,7 +82,7 @@ export function mountPackageFolder({ $, scan, inspect, chooseFolder, batchSize }
           await find(path)
         }
       } catch (error) {
-        status.textContent = error.message
+        showImporterText(status, () => importerError(error))
       } finally {
         pick.disabled = busy
       }
@@ -97,7 +103,7 @@ export function mountPackageFolder({ $, scan, inspect, chooseFolder, batchSize }
       report = null
       offset = 0
       render()
-      status.textContent = ''
+      showImporterText(status, '')
       return true
     },
   }

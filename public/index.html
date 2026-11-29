@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/system/system.css">
   <link rel="stylesheet" href="/dashboard/dashboard.css">
   <link rel="stylesheet" href="/library/batch/batch.css">
+  <link rel="stylesheet" href="/package-importer/importer.css">
   <link rel="stylesheet" href="/library/relations/relations.css">
   <link rel="stylesheet" href="/assistant/assistant.css">
   <link rel="stylesheet" href="/desktop-drop/drop.css">
@@ -388,97 +389,97 @@
       </div>
       <p class="notice desktop-drop-hint" data-drop-hint hidden data-index-label="drop">Перетащите папку из Проводника, чтобы заполнить путь.</p>
     </form>
-    <details id="package-source-cleanup" lang="ru" class="index-analysis" data-drop-target="source" hidden>
-      <summary>Обработка папки UE / Unity</summary>
+    <details id="package-source-cleanup" class="index-analysis" data-drop-target="source" hidden>
+      <summary data-importer-label="cleanupFolder">Обработка папки UE / Unity</summary>
       <form id="package-process-folder-form">
-        <p id="package-process-quick-options" class="notice" hidden>Автоматический режим · FBX и GLB</p>
-        <label for="package-process-source">Папка исходников</label>
+        <p id="package-process-quick-options" class="notice" hidden data-importer-label="quickOptions">Автоматический режим · FBX и GLB</p>
+        <label for="package-process-source" data-importer-label="sourceFolder">Папка исходников</label>
         <div class="folder-path-row">
           <input id="package-process-source" maxlength="4096" autocomplete="off" spellcheck="false">
-          <button id="package-process-source-pick" type="button" class="control">Обзор…</button>
+          <button id="package-process-source-pick" type="button" class="control" data-importer-label="browse">Обзор…</button>
         </div>
-        <label for="package-process-destination">Общая папка для результатов (необязательно)</label>
+        <label for="package-process-destination" data-importer-label="sharedDestination">Общая папка для результатов (необязательно)</label>
         <div class="folder-path-row" data-drop-target="destination">
           <input id="package-process-destination" maxlength="4096" autocomplete="off" spellcheck="false">
-          <button id="package-process-destination-pick" type="button" class="control">Обзор…</button>
+          <button id="package-process-destination-pick" type="button" class="control" data-importer-label="browse">Обзор…</button>
         </div>
-        <p class="notice desktop-drop-hint" data-drop-hint hidden>Папки можно перетащить в поля источника и назначения.</p>
-        <label><input id="package-process-shared" type="checkbox" disabled> Хранить файлы библиотеки в общей папке</label>
+        <p class="notice desktop-drop-hint" data-drop-hint hidden data-importer-label="folderDrop">Папки можно перетащить в поля источника и назначения.</p>
+        <label><input id="package-process-shared" type="checkbox" disabled> <span data-importer-label="shared">Хранить файлы библиотеки в общей папке</span></label>
         <div class="index-toolbar">
-          <button id="package-process-cleanup" class="control primary-control">Обработать папку</button>
-          <button id="package-review-folder-cleanup" type="button" class="control" hidden>Проверить очистку</button>
-          <button id="package-leave-folder-cleanup" type="button" class="control" hidden>Оставить исходники</button>
+          <button id="package-process-cleanup" class="control primary-control" data-importer-label="startFolder">Обработать папку</button>
+          <button id="package-review-folder-cleanup" type="button" class="control" hidden data-importer-label="reviewCleanup">Проверить очистку</button>
+          <button id="package-leave-folder-cleanup" type="button" class="control" hidden data-importer-label="keepSources">Оставить исходники</button>
         </div>
       </form>
       <p id="package-process-output" class="notice" role="status"></p>
     </details>
-    <p id="package-cleanup-status" lang="ru" class="notice" role="status"></p>
-    <details id="package-cleanup-history" lang="ru" class="index-analysis" hidden>
-      <summary>Журнал очистки</summary>
+    <p id="package-cleanup-status" class="notice" role="status"></p>
+    <details id="package-cleanup-history" class="index-analysis" hidden>
+      <summary data-importer-label="cleanupHistory">Журнал очистки</summary>
       <div id="package-cleanup-history-actions" class="index-toolbar"></div>
       <p id="package-cleanup-history-status" class="notice" role="status"></p>
       <ul id="package-cleanup-history-operations" class="index-results"></ul>
     </details>
-    <details id="package-importer" lang="ru" class="index-analysis" data-drop-target="packages">
-      <summary>Импорт пакетов Unity и Unreal</summary>
+    <details id="package-importer" class="index-analysis" data-drop-target="packages">
+      <summary data-importer-label="title">Импорт пакетов Unity и Unreal</summary>
       <form id="package-form">
-        <label for="package-path">Полный путь к файлу или папке ресурсов</label>
+        <label for="package-path" data-importer-label="path">Полный путь к файлу или папке ресурсов</label>
         <div class="folder-path-row">
           <input id="package-path" maxlength="4096" autocomplete="off" spellcheck="false">
-          <button id="package-pick" type="button" class="control" hidden>Выбрать файлы…</button>
-          <button id="package-pick-project" type="button" class="control" hidden>Выбрать папку ресурсов…</button>
-          <button class="control">Проанализировать</button>
+          <button id="package-pick" type="button" class="control" hidden data-importer-label="pickFiles">Выбрать файлы…</button>
+          <button id="package-pick-project" type="button" class="control" hidden data-importer-label="pickResources">Выбрать папку ресурсов…</button>
+          <button class="control" data-importer-label="inspect">Проанализировать</button>
         </div>
         <input id="package-files" type="file" multiple hidden>
-        <p class="notice desktop-drop-hint" data-drop-hint hidden>Перетащите сюда пакеты Unity и Unreal, ресурсы или папку проекта.</p>
+        <p class="notice desktop-drop-hint" data-drop-hint hidden data-importer-label="dropHint">Перетащите сюда пакеты Unity и Unreal, ресурсы или папку проекта.</p>
         <div id="package-drop-review" class="desktop-drop-review" hidden>
           <p id="package-drop-count" class="notice" role="status"></p>
-          <ul id="package-drop-list" aria-label="Выбранные пути"></ul>
-          <button id="package-drop-clear" type="button" class="control">Снять выделение</button>
+          <ul id="package-drop-list" aria-label="Выбранные пути" data-importer-aria="dropList"></ul>
+          <button id="package-drop-clear" type="button" class="control" data-importer-label="clear">Снять выделение</button>
         </div>
       </form>
       <details class="index-analysis" data-drop-target="package-search">
-        <summary>Найти пакеты в папке</summary>
+        <summary data-importer-label="folderTitle">Найти пакеты в папке</summary>
         <form id="package-folder-form">
-          <label for="package-folder-path">Полный путь к папке</label>
+          <label for="package-folder-path" data-importer-label="folderPath">Полный путь к папке</label>
           <div class="folder-path-row">
             <input id="package-folder-path" maxlength="4096" autocomplete="off" spellcheck="false" required>
-            <button id="package-folder-pick" type="button" class="control" hidden>Выбрать папку…</button>
-            <button id="package-folder-search" class="control">Найти пакеты</button>
+            <button id="package-folder-pick" type="button" class="control" hidden data-importer-label="pickFolder">Выбрать папку…</button>
+            <button id="package-folder-search" class="control" data-importer-label="findPackages">Найти пакеты</button>
           </div>
         </form>
         <p id="package-folder-status" class="notice" role="status"></p>
-        <ul id="package-folder-results" class="index-results" aria-label="Найденные пакеты"></ul>
+        <ul id="package-folder-results" class="index-results" aria-label="Найденные пакеты" data-importer-aria="foundPackages"></ul>
         <div id="package-folder-controls" class="index-toolbar" hidden>
-          <button id="package-folder-prev" type="button" class="control">Назад</button>
+          <button id="package-folder-prev" type="button" class="control" data-importer-label="previous">Назад</button>
           <span id="package-folder-page" role="status"></span>
-          <button id="package-folder-next" type="button" class="control">Дальше</button>
-          <button id="package-folder-inspect" type="button" class="control">Проанализировать выбранные</button>
+          <button id="package-folder-next" type="button" class="control" data-importer-label="next">Дальше</button>
+          <button id="package-folder-inspect" type="button" class="control" data-importer-label="inspectSelected">Проанализировать выбранные</button>
         </div>
       </details>
-      <div class="index-toolbar" role="group" aria-label="Форматы экспорта моделей">
+      <div class="index-toolbar" role="group" aria-label="Форматы экспорта моделей" data-importer-aria="exportFormats">
         <label><input id="package-export-fbx" type="checkbox"> FBX</label>
-        <label><input id="package-export-glb" type="checkbox"> GLB-предпросмотр</label>
-        <button id="package-start-all" class="control" type="button" hidden>Обработать проанализированные пакеты</button>
+        <label><input id="package-export-glb" type="checkbox"> <span data-importer-label="glb">GLB-предпросмотр</span></label>
+        <button id="package-start-all" class="control" type="button" hidden data-importer-label="startAll">Обработать проанализированные пакеты</button>
       </div>
       <div class="index-toolbar">
-        <label for="package-engine-mode">Режим обработки</label>
+        <label for="package-engine-mode" data-importer-label="mode">Режим обработки</label>
         <select id="package-engine-mode">
-          <option value="engineless">Без редактора</option>
-          <option value="auto">Авто</option>
-          <option value="engine-assisted">С редактором</option>
+          <option value="engineless" data-importer-label="engineless">Без редактора</option>
+          <option value="auto" data-importer-label="auto">Авто</option>
+          <option value="engine-assisted" data-importer-label="assisted">С редактором</option>
         </select>
-        <label id="package-editor-version-control" hidden>Версия Unity <input id="package-editor-version" maxlength="32" placeholder="Авто"></label>
-        <label id="package-unreal-version-control" hidden>Версия Unreal <input id="package-unreal-version" maxlength="38" placeholder="Авто"></label>
+        <label id="package-editor-version-control" hidden><span data-importer-label="unityVersion">Версия Unity</span> <input id="package-editor-version" maxlength="32" placeholder="Авто" data-importer-placeholder="auto"></label>
+        <label id="package-unreal-version-control" hidden><span data-importer-label="unrealVersion">Версия Unreal</span> <input id="package-unreal-version" maxlength="38" placeholder="Авто" data-importer-placeholder="auto"></label>
       </div>
       <p id="package-status" class="notice" role="status"></p>
-      <ul id="package-plans" class="index-results" aria-label="Содержимое выбранных пакетов"></ul>
-      <ul id="package-jobs" class="index-results" aria-label="Задания импорта"></ul>
+      <ul id="package-plans" class="index-results" aria-label="Содержимое выбранных пакетов" data-importer-aria="plans"></ul>
+      <ul id="package-jobs" class="index-results" aria-label="Задания импорта" data-importer-aria="jobs"></ul>
       <div class="index-toolbar">
-        <button id="package-engines" type="button" class="control">Найти установленные инструменты</button>
+        <button id="package-engines" type="button" class="control" data-importer-label="discover">Найти установленные инструменты</button>
         <p id="package-engine-status" class="notice" role="status"></p>
       </div>
-      <ul id="package-engine-list" class="index-results" aria-label="Установленные инструменты"></ul>
+      <ul id="package-engine-list" class="index-results" aria-label="Установленные инструменты" data-importer-aria="engines"></ul>
     </details>
     <form id="index-query" class="index-query">
       <div>

@@ -72,6 +72,7 @@ The current development version is `0.1.0`. Product and Beta development starts 
 
 ## Decoder stabilization
 
+- The package importer follows the Asset Library language. Inspection, folder processing, job and file reports, export plans and cleanup history switch in place. The inspector keeps selected files, open reports and reviewed destination paths. Preparing a Defold collection opens its generated project directly. Native confirmation dialogs and raw decoder diagnostics retain their own language.
 - Unity decoder revision 23 restores stock Built-in Standard and Standard Specular detail maps. A Unity 6000.3.10f1 bundle verifies alpha-masked color and whiteout normals, an independent color layer on UV1, the normal-only transform, disabled detail slots and fallback for incompatible UVs. The report identifies the Linear project color-space assumption. Electron verified the indexed GLB and its diagnostics.
 
 - Unity decoder revision 22 bakes stock HDRP Lit packed detail maps. A Unity 6000.3.10f1 and HDRP 17.3 fixture verifies blue-channel coverage, color, tangent-space normal slopes, roughness, alpha remapping, secondary UVs for standalone detail and a fallback for incompatible UV sets. Native maps and binding reports remain independently exportable.

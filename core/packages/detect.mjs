@@ -19,13 +19,13 @@ export async function detectPackage(source, { signal } = {}) {
   if (!source.directory && isIoStorePath(source.path)) return 'unreal-iostore'
   const loose = await unrealLooseSource(source, signal)
   if (loose) return loose.format
-  if (source.directory) throw new IndexInputError('Выберите проект Unity, папку UPM, проект Unreal или папку Unreal Content.')
-  throw new IndexInputError('Ожидается Unity Package, UnityFS, бинарный файл Unity, Unreal Pak, IoStore или ресурс Unreal.')
+  if (source.directory) throw new IndexInputError('Выберите проект Unity, папку UPM, проект Unreal или папку Unreal Content.', { code: 'package-directory-format' })
+  throw new IndexInputError('Ожидается Unity Package, UnityFS, бинарный файл Unity, Unreal Pak, IoStore или ресурс Unreal.', { code: 'package-file-format' })
 }
 
 export async function probePackageFormat(source, { signal, looseUnreal = false } = {}) {
   signal?.throwIfAborted()
-  const changed = () => new IndexInputError('Исходный пакет изменился или стал недоступен.')
+  const changed = () => new IndexInputError('Исходный пакет изменился или стал недоступен.', { code: 'package-source-changed' })
   const file = await fileInfo(source.root, source.path)
   if (!file) throw changed()
   const handle = await open(file.path, 'r')

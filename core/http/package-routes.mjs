@@ -11,7 +11,9 @@ export function packageRoutes({ json, body, shutdown, wake, ignoredPaths }) {
     const source = () => input?.root === undefined ? importSource(input?.path) :
       folderPackageSource(input.root, input.path, ignoredPaths)
     if (action === 'inspect' || action === 'folder') {
-      if (inspecting) return json(response, 409, { error: 'Уже выполняется анализ пакета или папки.' })
+      if (inspecting) return json(response, 409, {
+        error: 'Уже выполняется анализ пакета или папки.', code: 'package-inspect-busy',
+      })
       inspecting = true
       const client = new AbortController()
       const abort = () => client.abort()
@@ -25,7 +27,9 @@ export function packageRoutes({ json, body, shutdown, wake, ignoredPaths }) {
         return json(response, 200, result)
       } catch (error) {
         if (response.destroyed) return
-        if (timeout.aborted) return json(response, 408, { error: 'Истекло время анализа пакета или папки.' })
+        if (timeout.aborted) return json(response, 408, {
+          error: 'Истекло время анализа пакета или папки.', code: 'package-inspect-timeout',
+        })
         throw error
       } finally {
         response.off('close', abort)
@@ -33,7 +37,7 @@ export function packageRoutes({ json, body, shutdown, wake, ignoredPaths }) {
       }
     }
     if (typeof input?.hash !== 'string' || !packageHashPattern.test(input.hash)) {
-      throw new IndexInputError('Сначала проанализируйте пакет.')
+      throw new IndexInputError('Сначала проанализируйте пакет.', { code: 'package-inspect-required' })
     }
     const file = await source()
     const { formats, ...options } = packageOptions(await detectPackage(file), input)

@@ -14,11 +14,11 @@ export function validPackageSegment(segment, maximumLength = 180) {
 export async function packageSource(input) {
   const path = typeof input === 'string' ? input.trim().replace(/^"(.*)"$/, '$1') : ''
   if (!isAbsolute(path) || path.length > 4096 || !validPackageSegment(basename(path))) {
-    throw new IndexInputError('Укажите полный путь к локальному файлу пакета.')
+    throw new IndexInputError('Укажите полный путь к локальному файлу пакета.', { code: 'package-path-required' })
   }
   const root = await folderPath(dirname(path)).catch(() => null)
   const file = root && await fileInfo(root, basename(path))
-  if (!file) throw new IndexInputError('Файл пакета не найден или недоступен.')
+  if (!file) throw new IndexInputError('Файл пакета не найден или недоступен.', { code: 'package-path-unavailable' })
   return { root, path: file.path, name: basename(file.path) }
 }
 
@@ -38,13 +38,13 @@ export async function scopedPackageSource(root, path) {
       (process.platform === 'win32' && !/^[a-z]:[\\/]/i.test(root)) ||
       typeof path !== 'string' || path.length > 4096 || isAbsolute(path) || win32.isAbsolute(path) ||
       (path !== '.' && path.split('/').some(segment => segment === '.' || segment === '..' || !validPackageSegment(segment)))) {
-    throw new IndexInputError('Укажите путь к пакету внутри выбранной папки.')
+    throw new IndexInputError('Укажите путь к пакету внутри выбранной папки.', { code: 'package-scoped-path-required' })
   }
   const absolute = await checkedPath(root, path)
   const info = absolute && await lstat(absolute).catch(() => null)
   if (info?.isDirectory()) return directorySource(absolute)
   const file = info?.isFile() && await fileInfo(root, absolute)
-  if (!file) throw new IndexInputError('Пакет больше не доступен в выбранной папке.')
+  if (!file) throw new IndexInputError('Пакет больше не доступен в выбранной папке.', { code: 'package-scoped-path-unavailable' })
   return { root: dirname(file.path), path: file.path, name: basename(file.path) }
 }
 

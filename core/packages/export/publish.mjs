@@ -42,7 +42,7 @@ export async function exportPackageResult(importDirectory, protectedRoots, job, 
   const deadline = AbortSignal.timeout(10 * 60_000)
   signal = signal ? AbortSignal.any([signal, deadline]) : deadline
   if (!preview && !journal && (typeof input?.key !== 'string' || !packageHashPattern.test(input.key))) {
-    throw new IndexInputError('Составьте план перед экспортом.')
+    throw new IndexInputError('Составьте план перед экспортом.', { code: 'package-export-plan-required' })
   }
   let prepared
   try {
@@ -54,14 +54,14 @@ export async function exportPackageResult(importDirectory, protectedRoots, job, 
     const roots = sourceRoot ? [...protectedRoots, sourceRoot] : protectedRoots
     prepared = await preparePackageExport(importDirectory, roots, job, input, signal, { checkSpace: !journal })
     if (!prepared || preview) return prepared?.plan ?? null
-    if (!journal && prepared.plan.key !== input.key) throw new IndexConflictError('План изменился. Проверьте его перед экспортом.')
+    if (!journal && prepared.plan.key !== input.key) throw new IndexConflictError('План изменился. Проверьте его перед экспортом.', { code: 'package-export-plan-changed' })
     if (journal && (prepared.destination.path !== journal.destination.path ||
         prepared.destination.dev !== journal.destination.dev || prepared.destination.ino !== journal.destination.ino)) {
       throw new IndexConflictError('Папка назначения изменилась.')
     }
     return await publish(prepared, signal, journal)
   } catch (error) {
-    if (deadline.aborted) throw new IndexConflictError('Истекло время ожидания экспорта.')
+    if (deadline.aborted) throw new IndexConflictError('Истекло время ожидания экспорта.', { code: 'package-export-timeout' })
     if (error.code === 'ENOSPC') throw new IndexConflictError('Недостаточно свободного места для экспорта.')
     throw error
   }
