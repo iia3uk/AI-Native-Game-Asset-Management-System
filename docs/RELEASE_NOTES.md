@@ -1,4 +1,12 @@
-# Asset Viewer 0.1.4 Beta
+# Asset Viewer 0.1.5 Beta
+
+- Fixed Fab glTF previews with external geometry buffers and textures. The Flying Fantasy Town tomato model was checked in the viewer.
+- The fallback stays within the selected Fab pack and does not load resources from another origin.
+- The Unreal pack processing action is visible beside the selected file, and external level actors are identified when they cannot be previewed.
+
+Installed copies can check for updates under **Settings → Updates**.
+
+## Asset Viewer 0.1.4 Beta
 
 - Fab previews support native Unreal, Blender and Substance Painter resources where the required converters and source files are available.
 - Library scans continue while files are being discovered or hashed.

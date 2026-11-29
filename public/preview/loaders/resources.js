@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { TGALoader } from 'three/addons/loaders/TGALoader.js'
 import { FbxTgaLoader, FbxTiffLoader, ViewerTiffLoader } from './fbx-images.js'
 import { closest } from '../resource-proximity.js'
+import { fabGltfDependency } from './fab-gltf-resources.js'
 
 export function resolveResources(file, files) {
   const manager = new THREE.LoadingManager()
@@ -56,6 +57,7 @@ export function resolveResources(file, files) {
           url.pathname.startsWith('/vendor/three/') || url.pathname.startsWith('/vendor/rhino3dm/'))) {
         return url.pathname + url.search
       }
+      if (fabGltfDependency(file, url, location.origin)) return url.pathname
       return findResource(input)?.url ?? '/missing-resource'
     } catch { return '/missing-resource' }
   })

@@ -393,7 +393,8 @@ async function selectFile(file, { assetId, transitioning = false } = {}) {
         return status(() => tr('Blueprint Unreal. Связанные модели в этом наборе не найдены.',
           'Unreal Blueprint. No referenced models were found in this pack.'))
       }
-      return status(() => unrealPreviewMessage(result))
+      const levelActor = /(?:^|\/)__externalactors__\//i.test(file.displayPath ?? file.path ?? '')
+      return status(() => unrealPreviewMessage({ ...result, levelActor }))
     }
     const preview = imageObjectUrl = URL.createObjectURL(result.blob)
     const kind = result.format === 'glb' ? 'model' : result.format === 'png' ? 'image' : 'audio'

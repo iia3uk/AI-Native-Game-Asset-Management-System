@@ -25,7 +25,7 @@ export function mountFabUnrealImport(button, notice, { state, stage }) {
       if (load === state.load) button.disabled = false
     }
   })
-  showViewerText(button, () => tr('Обработать набор Unreal', 'Process Unreal pack'))
+  showViewerText(button, () => tr('Открыть обработку набора Unreal', 'Open Unreal pack processing'))
   return { select }
 }
 
@@ -42,6 +42,8 @@ export async function readUnrealPreview(file, folder, pack, signal) {
 }
 
 export function unrealPreviewMessage(result) {
+  if (result.levelActor) return tr('Это актор уровня Unreal, а не отдельная модель. Найдите связанные модели в наборе или откройте обработку набора.',
+    'This is an Unreal level actor, not a standalone model. Find related models in the pack or open pack processing.')
   if (result.blueprint) return tr('Blueprint Unreal. Связанные модели доступны в панели справа.',
     'Unreal Blueprint. Referenced models are available in the details panel.')
   if (result.code === 'unreal-preview-limit') return tr('Файл превышает лимит предпросмотра 48 МиБ. Используйте импорт набора.',

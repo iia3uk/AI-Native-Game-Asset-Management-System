@@ -1,8 +1,10 @@
 # Development status
 
-The current development version is `0.1.3`.
+The current development version is `0.1.5`.
 
 ## Catalog
+
+- Fab glTF previews resolve external buffers and textures within their own pack even when the dependencies are not selectable catalog entries. The Flying Fantasy Town tomato model was opened and visually checked with its texture in the browser viewer.
 
 - Library scans continue while discovery and file hashing make progress. A retry on `D:\GameAssets` completed in 21 minutes 51 seconds and saved 76,190 files to the existing index. Catalog searches returned models from that index. The regression confirms that a stalled scan times out and retains the last successful result.
 

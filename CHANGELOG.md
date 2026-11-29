@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.5
+
+- Fixed Fab glTF previews that reference separate geometry buffers and textures within the same unpacked pack.
+
 ## 0.1.0 development
 
 - Hardened HTTP file access, Fab selection writes and Blender process scheduling.
