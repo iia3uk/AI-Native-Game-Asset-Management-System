@@ -7,9 +7,9 @@ function element(tag, text, className) {
   return node
 }
 
-export function assetGroups(plan, locale, labels, { toggle, inspect, preview }) {
+export function assetGroups(plan, locale, labels, { toggle, inspect, preview, visualReview }) {
   const count = value => new Intl.NumberFormat(locale).format(value)
-  function item(asset) {
+  function item(asset, groupIndex) {
     const row = element('li', '', 'assistant-match')
     const check = element('input')
     check.type = 'checkbox'
@@ -22,6 +22,7 @@ export function assetGroups(plan, locale, labels, { toggle, inspect, preview }) 
       asset.classification?.description[locale],
       ...asset.reasons.slice(0, 3).map(reason => (reason.label?.[locale] ?? reason.term) + ' (' + labels.sources[reason.source] + ')'),
       asset.checks.length && labels.checked(count(asset.checks.length)),
+      asset.defoldFormat && labels.defoldFormats[asset.defoldFormat],
     ].filter(Boolean)
     const body = element('div')
     body.append(name, meta)
@@ -35,9 +36,11 @@ export function assetGroups(plan, locale, labels, { toggle, inspect, preview }) 
       actions.append(button)
     }
     row.append(check, body, actions)
+    const review = visualReview(asset, groupIndex)
+    if (review) row.append(review)
     return row
   }
-  return plan.groups.map(group => {
+  return plan.groups.map((group, groupIndex) => {
     const section = element('li', '', 'assistant-group')
     const heading = element('h3', group.query)
     const includesModels = !group.types.length || group.types.includes('model')
@@ -51,7 +54,7 @@ export function assetGroups(plan, locale, labels, { toggle, inspect, preview }) 
     if (meta.length) section.append(element('p', meta.join(' · '), 'notice'))
     if (group.assets.length) {
       const rows = element('ul', '', 'assistant-matches')
-      rows.append(...group.assets.map(item))
+      rows.append(...group.assets.map(asset => item(asset, groupIndex)))
       section.append(rows)
     } else {
       section.append(element('p', labels.noMatch, 'assistant-no-match'))

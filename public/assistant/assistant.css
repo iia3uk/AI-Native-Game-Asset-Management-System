@@ -34,6 +34,16 @@
 .assistant-match small { color: var(--muted); font-size: 11px; margin-top: 3px; }
 .assistant-match .assistant-evidence { color: #c3d2bc; }
 .assistant-match .control { min-height: 30px; padding-inline: 7px; font-size: 12px; }
+.assistant-visual { grid-column: 2 / -1; min-width: 0; font-size: 12px; }
+.assistant-visual summary { width: fit-content; padding: 3px 0; color: var(--accent); cursor: pointer; }
+.assistant-visual[open] { border-top: 1px solid var(--line); padding-top: 5px; }
+.assistant-visual .notice { margin-block: 4px; }
+.assistant-visual [data-visual-report] { margin: 4px 0 0; padding: 8px; background: #101812; border-radius: 5px; }
+.assistant-visual [data-summary] { line-height: 1.5; }
+.assistant-visual [data-tags] { color: #c3d2bc; }
+.assistant-visual [data-suggestions] { margin: 4px 0; padding-inline-start: 18px; }
+.assistant-visual [data-tags]:empty, .assistant-visual [data-suggestions]:empty { display: none; }
+.assistant-visual p, .assistant-visual li { overflow-wrap: anywhere; }
 .assistant-no-match { padding: 7px 9px; border-inline-start: 2px solid #9a8554; color: #d3c194; background: #212218; }
 .assistant-save { border-top: 1px solid var(--line); padding-top: 8px; }
 .assistant-save .assistant-actions { align-items: end; }

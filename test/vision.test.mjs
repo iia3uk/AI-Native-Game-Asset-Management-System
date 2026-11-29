@@ -53,6 +53,20 @@ test('vision sends only a current verified thumbnail on request and saves a scop
     const { assets: [asset] } = await (await server.request('/api/index/search')).json()
     const route = '/api/index/assets/' + asset.id
     const vision = route + '/vision'
+    const projects = '/api/index/projects'
+    const projectInput = { name: 'Cabin level', engine: 'defold', libraryIds: [library.id] }
+    const { project } = await (await server.post(projects, projectInput)).json()
+    const other = join(directory, 'other')
+    await mkdir(other)
+    const { library: otherLibrary } = await (await server.post('/api/index/libraries', { path: other })).json()
+    const { project: restricted } = await (await server.post(projects, {
+      ...projectInput, name: 'Other level', libraryIds: [otherLibrary.id],
+    })).json()
+    const assistant = (language, selected = project) => server.request('/api/index/assistant/visual-report?' +
+      new URLSearchParams({ asset: asset.id, language,
+        ...(selected && { project: selected.id, revision: selected.revision }) }))
+    assert.deepEqual(await (await assistant('ru')).json(), { status: 'missing', language: 'ru', report: null })
+    assert.equal((await assistant('ru', restricted)).status, 404)
     const inspect = async (language = 'en') => (await server.request(vision + '?language=' + language)).json()
     const status = await inspect()
     assert.equal(status.provider.state, 'ready')
@@ -119,6 +133,10 @@ test('vision sends only a current verified thumbnail on request and saves a scop
     assert.equal((await inspect()).report.model, 'synthetic-vision')
     assert.equal((await (await server.post(vision, { language: 'en' })).json()).reused, true)
     assert.equal((await inspect('ru')).report, null)
+    assert.deepEqual(await (await assistant('ru')).json(), { status: 'ready', language: 'en', report: saved.report })
+    assert.deepEqual(await (await assistant('en', null)).json(), { status: 'ready', language: 'en', report: saved.report })
+    assert.equal((await assistant('ru', restricted)).status, 404)
+    assert.equal((await assistant('ru', { ...project, revision: project.revision + 1 })).status, 409)
     assert.equal(calls.length, 1)
 
     answer = () => JSON.stringify({ ...report, tags: ['bad\u0000text'] })
@@ -136,6 +154,7 @@ test('vision sends only a current verified thumbnail on request and saves a scop
     await server.post('/api/index/thumbnail-cache/clear', {})
     assert.equal((await inspect()).preview, 'missing')
     assert.deepEqual((await inspect()).report, saved.report)
+    assert.deepEqual((await (await assistant('en')).json()).report, saved.report)
     await prepare()
 
     const index = await AssetIndex.open(database)
@@ -152,6 +171,7 @@ test('vision sends only a current verified thumbnail on request and saves a scop
       await assert.rejects(remoteVision.analyze(asset.id, { allowRemote: true, language: 'en', confirmation }), /Подтвердите/)
       assert.equal(remoteRequests, 0)
       assert.equal((await remoteVision.analyze(asset.id, { allowRemote: true, confirmation })).report.model, 'remote-test')
+      assert.equal((await (await assistant('ru')).json()).report.model, 'remote-test')
       assert.equal(remoteRequests, 1)
     } finally {
       await index.close()
@@ -164,8 +184,12 @@ test('vision sends only a current verified thumbnail on request and saves a scop
     assert.equal((await server.post(vision, { language: 'en', refresh: true })).status, 409)
     assert.equal((await inspect()).status, 'stale')
     assert.equal((await inspect()).report, null)
+    assert.deepEqual(await (await assistant('en')).json(), { status: 'stale', language: 'en', report: null })
     assert.equal((await scan()).status, 200)
     assert.equal((await inspect()).report, null)
+    assert.equal((await server.post(projects + '/' + project.id, { ...projectInput, archived: true,
+      revision: project.revision })).status, 200)
+    assert.equal((await assistant('en')).status, 409)
   } finally {
     await server.close()
   }

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
+import { verifyAssistantReport } from './assistant-report.mjs'
 
 export async function verifyEmptyAssistant(webContents, waitFor) {
   await webContents.executeJavaScript("document.querySelector('#assistant-mode').click()")
@@ -40,6 +41,7 @@ export async function verifyAssistant(webContents, waitFor, screenshot) {
   await execute(`{
     const project = ${projectForm}
     project.elements.name.value = 'Подбор локации'
+    project.elements.engine.value = 'defold'
     project.elements.maxTriangles.value = '5000'
     project.requestSubmit()
   }`)
@@ -60,6 +62,7 @@ export async function verifyAssistant(webContents, waitFor, screenshot) {
   await execute(form + '.requestSubmit()')
   await waitFor(coverage + ".textContent === 'Варианты для 2 из 3 задач' && !" + find + ".disabled")
   await execute("document.querySelector('#assistant-top').click()")
+  const verifyTranslatedReport = await verifyAssistantReport(execute, waitFor)
   assert.ok(!(await execute("document.querySelector('#assistant-groups .assistant-group:last-child').textContent")).includes('треугольников'))
   const selection = "document.querySelector('#assistant-selection')"
   assert.match(await execute(selection + '.textContent'), /Выбрано 2.*Выбор для 2 из 3 задач/)
@@ -77,10 +80,11 @@ export async function verifyAssistant(webContents, waitFor, screenshot) {
   }`)
   assert.equal(await execute(coverage + '.textContent'), 'Matches for 2 of 3 tasks')
   assert.match(await execute(selection + '.textContent'), /2 selected/)
+  await verifyTranslatedReport()
   await execute("document.querySelector('#assistant-open-collection').click()")
   await waitFor("document.querySelector('#projects-dialog').open && document.querySelector('#projects-results-status').textContent === '2 assets in collection'")
   assert.deepEqual((await execute("Array.from(document.querySelectorAll('#projects-results strong')).map(card => card.textContent)")).sort(),
     ['pine-tree.glb', 'woodland-cabin.glb'])
   await execute("document.querySelector('#projects-close').click()")
-  console.log('Desktop assistant: matched two tasks, showed a gap, created a project, saved two files and reopened their collection.')
+  console.log('Desktop assistant: matched tasks, reviewed saved visual evidence across languages, and reopened the saved collection.')
 }

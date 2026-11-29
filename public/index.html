@@ -357,6 +357,18 @@
             </div>
           </header>
           <ol id="assistant-groups" class="assistant-groups"></ol>
+          <template id="assistant-visual-template">
+            <details class="assistant-visual">
+              <summary></summary>
+              <p class="notice" role="status"></p>
+              <div data-visual-report hidden>
+                <p data-summary></p>
+                <p data-tags></p>
+                <ul data-suggestions></ul>
+                <small data-provenance></small>
+              </div>
+            </details>
+          </template>
           <div class="assistant-save">
             <p id="assistant-selection" class="notice" role="status"></p>
             <p id="assistant-save-hint" class="notice" data-label="selectProject" hidden></p>

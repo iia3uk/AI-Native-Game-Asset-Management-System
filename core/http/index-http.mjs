@@ -24,6 +24,7 @@ import { projectRoute } from './project-routes.mjs'
 import { visionRoutes } from './vision-routes.mjs'
 import { diagnosticsRoutes } from './diagnostics-routes.mjs'
 import { planShortlist } from '../catalog/assistant/shortlist.mjs'
+import { assistantVisualReport } from '../catalog/assistant/visual-report.mjs'
 import { prepareDefoldPackage } from '../catalog/projects/handoff/package.mjs'
 
 export function indexRoutes({ paths, ignoredWatchPaths = [], exportProtectedRoots = [],
@@ -110,6 +111,13 @@ export function indexRoutes({ paths, ignoredWatchPaths = [], exportProtectedRoot
       })
       if (method === 'POST' && resource === 'assistant' && !id && !action) {
         return json(response, 200, planShortlist(index, await body(request).catch(() => null)))
+      }
+      if (method === 'GET' && resource === 'assistant' && id === 'visual-report' && !action) {
+        const result = await assistantVisualReport(index, { asset: params.get('asset'), project: params.get('project'),
+          revision: params.get('revision'), language: params.get('language') ?? undefined })
+        return json(response, result ? 200 : 404, result ?? {
+          error: 'Ассет недоступен в подборе.', code: 'assistant-report-unavailable',
+        })
       }
       if (resource === 'automation') {
         return await automationRoute(index, request, response, id, action, params, {

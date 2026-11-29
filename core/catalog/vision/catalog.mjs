@@ -15,15 +15,25 @@ async function previewContext(index, id, language, libraryIds) {
   if (!plan) return null
   if (plan.status !== 'ready') return { status: plan.status }
   if (!await thumbnailCurrent(plan)) return { status: 'stale' }
-  const digest = index.similarity.previewDigest(plan)
-  return { status: 'ready', plan, digest, row: index.previewReports.read(plan, language, digest) }
+  const current = index.thumbnailSource(id, libraryIds)
+  if (!current) return null
+  if (current.key !== plan.key || current.path !== plan.path || current.root !== plan.root) return { status: 'stale' }
+  const digest = index.similarity.previewDigest(current)
+  return { status: 'ready', plan: current, digest, row: index.previewReports.read(current, language, digest) }
 }
 
-export async function savedPreviewReport(index, id, { language = 'ru', libraryIds } = {}) {
+export async function savedPreviewReport(index, id, { language = 'ru', libraryIds, fallback = false } = {}) {
   const context = await previewContext(index, id, language, libraryIds)
   if (!context) return null
-  const { status, row } = context
-  return { status: status === 'ready' ? (row ? 'ready' : 'missing') : status, language, report: reportView(row) }
+  const { status, plan, digest, row } = context
+  if (status !== 'ready') return { status, language, report: null }
+  if (row) return { status: 'ready', language, report: reportView(row) }
+  if (fallback) {
+    const alternate = language === 'ru' ? 'en' : 'ru'
+    const translated = index.previewReports.read(plan, alternate, digest)
+    if (translated) return { status: 'ready', language: alternate, report: reportView(translated) }
+  }
+  return { status: 'missing', language, report: null }
 }
 
 export function visionCatalog(index, cache, provider = index.settings.provider('vision')) {

@@ -16,7 +16,7 @@ The library compares local previews, groups normalized geometry matches and iden
 
 Library automation can run after file changes or on an interval. It scans and classifies assets, imports selected package formats into managed storage, prepares previews and reports duplicate groups. [Automation setup](docs/USER_GUIDE.md#automate-a-library).
 
-Game projects save design briefs and technical budgets. Asset Assistant finds local matches for several tasks, shows remaining gaps and saves selected files into collections with export plans. [Project workflow](docs/USER_GUIDE.md#plan-a-game-project).
+Game projects save design briefs and technical budgets. Asset Assistant finds local matches for several tasks, shows remaining gaps and opens saved visual reports alongside the candidates. Save selected files into collections with export plans. [Project workflow](docs/USER_GUIDE.md#plan-a-game-project).
 
 Defold is the primary engine target. Prepare native objects and collections from indexed Unity and Unreal outputs, including verified 3D colliders from supported binary imports. A saved workflow can publish these collections after import. Check the export with Bob and import it with the optional editor extension. The extension can also search the local catalog and import a selected resource directly after review. [Defold pipeline](docs/DEFOLD.md).
 

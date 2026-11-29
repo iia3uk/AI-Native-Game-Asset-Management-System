@@ -146,6 +146,8 @@ Open **Проекты → Новый проект**. Set the engine, target plat
 
 Open **Помощник** to find assets for several tasks at once. Enter up to six lines, for example `Сосны до 5000 треугольников` and `Звуки шагов по земле`. Pick a project to apply its libraries and technical budget, or search the entire local index. Each group shows the matches, their evidence and tasks that still need assets. The planner works offline.
 
+Expand **Визуальный отчёт / Visual report** on a match to read its saved description, tags, suggestions and provenance. If a report is available in one language, the Assistant shows it in that language. Open **Карточка / Inspect** to run a new analysis on a supported file. Defold projects also show which file formats the export accepts and which require conversion.
+
 In a multiline project brief, a triangle limit applies to the task on that line when you run it through the Assistant. Put a common limit for all tasks and collection exports in **Технический бюджет**.
 
 Use **Выбрать первые варианты** or select individual files. For a project, choose a collection and use **Добавить в коллекцию**. **Открыть коллекцию** opens that selection in Projects. Without a project, **Новый проект** copies the draft into the project editor for review before saving.

@@ -6,6 +6,7 @@ import { test } from 'node:test'
 import { promisify } from 'node:util'
 import { startServer, testDirectory } from '../server-fixture.mjs'
 import { unityEntries, writeUnityFixture } from '../fixtures/unitypackage.mjs'
+import { saveFixtureVisualReport } from '../fixtures/saved-visual-report.mjs'
 import { encodePngScanlines } from '../../core/files/png.mjs'
 
 const execute = promisify(execFile)
@@ -48,16 +49,21 @@ test('the packaged app classifies assets, searches offline and imports into Defo
   assert.deepEqual(build.results.map(job => job.status), ['completed', 'completed'])
   const preview = await query('preview', assets[0].id, '--status', '--verified')
   assert.equal(preview.status, 'available')
+  let savedSummary
   if (env.ASSET_VIEWER_SMOKE_VISION === 'squeezenet-local') {
     const { provider, preview: status } = await query('vision-status', assets[0].id, '--language', 'en')
     assert.equal(provider.remote, false)
     assert.equal(status, 'available')
     const analysis = await query('vision', assets[0].id, '--language', 'en')
     assert.match(analysis.report.summary, /ImageNet/)
+    savedSummary = analysis.report.summary
     assert.equal(analysis.report.model, 'squeezenet-local')
     assert.deepEqual((await query('vision-status', assets[0].id, '--language', 'en')).report, analysis.report)
   } else {
     assert.equal((await query('vision-status', assets[0].id)).report, null)
+    const report = await saveFixtureVisualReport(join(env.ASSET_VIEWER_DATA_DIR, 'index.sqlite'), assets[0].id,
+      { summary: 'A stylized pine silhouette.', tags: ['Pine'], suggestions: ['Use in the forest.'] })
+    savedSummary = report.summary
   }
   const duplicates = await query('duplicates', '--mode', 'geometry', '--library', id)
   assert.equal(duplicates.groups[0].count, 2)
@@ -122,6 +128,13 @@ test('the packaged app classifies assets, searches offline and imports into Defo
   })
   try {
     const { jobs } = await (await server.request('/api/index/queue?type=thumbnail&state=finished')).json()
+    const visual = await server.request('/api/index/assistant/visual-report?' +
+      new URLSearchParams({ asset: assets[0].id, language: 'ru', project: project.id, revision: project.revision }))
+    assert.equal(visual.status, 200)
+    const saved = await visual.json()
+    assert.equal(saved.status, 'ready')
+    assert.equal(saved.language, 'en')
+    assert.equal(saved.report.summary, savedSummary)
     assert.deepEqual(new Set(jobs.map(job => job.assetName)), new Set(['StylizedPine.obj', 'ShiftedPine.obj']))
     const overview = await (await server.request('/api/index/overview')).json()
     assert.equal(overview.counts.models, 2)

@@ -2,6 +2,7 @@ import { collectionMembersUrl, listProjects, projectsUrl } from '../projects/dat
 import { bindWorkspaceLanguage } from '../shared/workspace-language.js'
 import { assistantLabels } from './labels.js'
 import { assetGroups } from './results.js'
+import { mountVisualReviews } from './visual-reviews.js'
 
 export function mountAssistant({ json, post, openIndex, openAsset, openPreview, openProjects }) {
   const $ = name => document.getElementById('assistant-' + name)
@@ -15,6 +16,7 @@ export function mountAssistant({ json, post, openIndex, openAsset, openPreview, 
   const text = () => assistantLabels[language.value]
   const number = value => new Intl.NumberFormat(language.value).format(value)
   const selected = new Set()
+  const visual = mountVisualReviews($('visual-template'), json)
   let request
   let saving = false
   let count = null
@@ -22,6 +24,7 @@ export function mountAssistant({ json, post, openIndex, openAsset, openPreview, 
   let project
   let collections = []
   let plan
+  let displayedPlan
   let message
 
   function renderMessage() {
@@ -70,8 +73,11 @@ export function mountAssistant({ json, post, openIndex, openAsset, openPreview, 
 
   function renderPlan() {
     const label = text()
+    const priorScroll = plan === displayedPlan ? groups.scrollTop : 0
+    const visualReview = visual.begin(plan, language.value, label)
     $('coverage').textContent = plan ? label.coverage(number(plan.covered), number(plan.total)) : ''
     groups.replaceChildren(...(plan ? assetGroups(plan, language.value, label, {
+      visualReview,
       toggle(id, checked) {
         if (checked) selected.add(id)
         else selected.delete(id)
@@ -87,6 +93,8 @@ export function mountAssistant({ json, post, openIndex, openAsset, openPreview, 
         await openPreview(source)
       }),
     }) : []))
+    displayedPlan = plan
+    groups.scrollTop = priorScroll
     controls()
   }
 
@@ -173,6 +181,7 @@ export function mountAssistant({ json, post, openIndex, openAsset, openPreview, 
   dialog.addEventListener('close', () => {
     if (dialog.open) return
     request?.abort()
+    visual.close()
     request = null
     saving = false
   })

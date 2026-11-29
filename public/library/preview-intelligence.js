@@ -1,3 +1,4 @@
+import { mountSavedVisualReport, supportsVisualReport } from '../shared/saved-visual-report.js'
 import { indexLabels } from './labels.js'
 import { mediaLabels } from './media-labels.js'
 
@@ -5,11 +6,7 @@ export function mountPreviewIntelligence(panel, { json, post, onQueued }) {
   const language = panel.querySelector('select')
   const action = panel.querySelector('button')
   const status = panel.querySelector('[role=status]')
-  const report = panel.querySelector('#index-vision-report')
-  const summary = report.querySelector('[data-summary]')
-  const tags = report.querySelector('[data-tags]')
-  const suggestions = report.querySelector('[data-suggestions]')
-  const provenance = report.querySelector('[data-provenance]')
+  const renderReport = mountSavedVisualReport(panel.querySelector('#index-vision-report'))
   let asset
   let data
   let timer
@@ -25,16 +22,7 @@ export function mountPreviewIntelligence(panel, { json, post, onQueued }) {
 
   function render() {
     const result = data?.report
-    report.hidden = !result
-    report.lang = data?.language ?? language.value
-    summary.textContent = result?.summary ?? ''
-    tags.textContent = result?.tags.join(' · ') ?? ''
-    suggestions.replaceChildren(...(result?.suggestions ?? []).map(text => {
-      const item = document.createElement('li')
-      item.textContent = text
-      return item
-    }))
-    provenance.textContent = result ? [result.model, result.host, new Date(result.analyzedAt).toLocaleString(locale)].join(' · ') : ''
+    renderReport(result, { language: data?.language ?? language.value, locale })
     action.hidden = data?.status !== 'ready' || data.provider.state !== 'ready' || polling()
     action.disabled = running
     language.disabled = running
@@ -105,7 +93,7 @@ export function mountPreviewIntelligence(panel, { json, post, onQueued }) {
       generation++
       asset = record
       data = failure = undefined
-      panel.hidden = !record || record.missingSince || !['glb', 'vrm', 'gltf', 'obj', 'png'].includes(record.ext)
+      panel.hidden = !record || record.missingSince || !supportsVisualReport(record.ext)
       if (panel.hidden) panel.open = false
       render()
       void refresh()
