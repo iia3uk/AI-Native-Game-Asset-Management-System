@@ -7,6 +7,7 @@ import { verifyExportDestination } from '../../packages/export/plan.mjs'
 import { readModel } from './gltf.mjs'
 import { collisionText, tileSourceText } from './components.mjs'
 import { collisionObjectText } from './collision/shapes.mjs'
+import { collisionMeshGlb } from './collision/mesh.mjs'
 import { baseProfile, pbrProfile } from './bob.mjs'
 import { defoldTextureProfile } from './platforms.mjs'
 import { restoreViewerMaterials } from './unreal-materials.mjs'
@@ -52,7 +53,11 @@ async function buildObject(entry, stage, base, emit, resource, usePbr) {
       const defaultAnimation = model.clipCount === 1 ? posix.basename(entry.entry, posix.extname(entry.entry)) : null
       const component = await emit('asset.model', modelText(entry.entry, model, animations, defaultAnimation, resource, usePbr))
       const { shapes, box } = entry.defold ?? {}
-      const collider = shapes ? collisionObjectText(shapes) : box && collisionText(box)
+      const meshScenes = new Map()
+      for (const [index, shape] of (shapes ?? []).entries()) {
+        if (shape.type === 'mesh') meshScenes.set(index, resource(await emit('collision-' + (index + 1) + '.glb', collisionMeshGlb(shape))))
+      }
+      const collider = shapes ? collisionObjectText(shapes, meshScenes) : box && collisionText(box)
       const collision = collider && await emit('asset.collisionobject', collider)
       return { component, type: 'model', ...(animations && { animations }), ...(defaultAnimation && { defaultAnimation }),
         ...(collision && { collision }), ...(shapes && { collisionShapeCount: shapes.length }),

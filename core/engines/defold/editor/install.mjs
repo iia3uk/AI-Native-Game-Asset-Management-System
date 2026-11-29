@@ -10,8 +10,9 @@ import { packageHashPattern, validPackageSegment } from '../../../packages/sourc
 import { readDefoldProject } from '../project.mjs'
 import { defoldLayout, writeDefoldResources } from '../resources.mjs'
 import { pbrProfile } from '../bob.mjs'
-import { defoldBuildTarget, defoldSha1, defoldVersion, matchesDefoldBuild } from '../build-target.mjs'
+import { defoldBuildTarget, defoldSha1, defoldVersion, matchesDefoldBuild, supportsDefoldCollisionMesh } from '../build-target.mjs'
 import { validCollisionShapes } from '../collision/shapes.mjs'
+import { handoffManifestLimit, handoffManifestName } from '../../../catalog/projects/handoff/manifest.mjs'
 
 const folder = 'assets/asset-viewer'
 const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/
@@ -29,7 +30,7 @@ async function prepare(source, projectFile, asset, editorBuild, protectedRoots, 
   if (asset !== undefined && (typeof asset !== 'string' || !uuid.test(asset))) throw invalid()
   const root = await folderPath(source).catch(() => null)
   if (!root) throw invalid()
-  const text = await readBoundedText(root, 'asset-viewer-handoff.json', 16 * 1024 ** 2)
+  const text = await readBoundedText(root, handoffManifestName, handoffManifestLimit)
   let manifest
   try { manifest = JSON.parse(text) } catch { throw invalid() }
   if (manifest?.version !== 1 || manifest.project?.engine !== 'defold' || manifest.folder !== folder ||
@@ -61,6 +62,10 @@ async function prepare(source, projectFile, asset, editorBuild, protectedRoots, 
   if (!entries.length) throw invalid()
   if (entries.some(entry => entry.defold?.box || entry.defold?.shapes) && physics !== (manifest.native?.physics ?? '2D')) {
     throw new IndexInputError('Тип физики проекта отличается от экспорта с коллизиями.')
+  }
+  if (editorBuild && !supportsDefoldCollisionMesh(editorBuild.version) &&
+      entries.some(entry => entry.defold?.shapes?.some(shape => shape.type === 'mesh'))) {
+    throw new IndexInputError('Треугольные коллизии требуют Defold 1.13.2 или новее.', { code: 'collision-needs-defold-mesh' })
   }
   const requested = new Set(entries.flatMap(entry => entry.files))
   const spellings = new Map()

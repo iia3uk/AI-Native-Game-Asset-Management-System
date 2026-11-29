@@ -9,6 +9,8 @@ namespace AssetViewerBridge
 {
     public static class EntryPoint
     {
+        private const int CollisionMeshValueLimit = 256 * 1024;
+
         public static void Export()
         {
             string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
@@ -16,6 +18,7 @@ namespace AssetViewerBridge
             var output = Path.Combine(root, "BridgeOutput");
             Directory.CreateDirectory(output);
             var results = new List<Result>();
+            int collisionMeshBudget = CollisionMeshValueLimit;
             foreach (var target in request.targets)
             {
                 var products = new List<Product>();
@@ -24,7 +27,8 @@ namespace AssetViewerBridge
                 {
                     var directory = Path.Combine(output, target.id);
                     Directory.CreateDirectory(directory);
-                    if (target.kind == "prefab") result.issue = FbxAssets.ExportPrefab(target.path, directory, products);
+                    if (target.kind == "prefab")
+                        result.issue = FbxAssets.ExportPrefab(target.path, directory, products, ref collisionMeshBudget);
                     else AssetObjects.Export(target.path, directory, products);
                     if (products.Count == 0 && string.IsNullOrEmpty(result.issue)) result.issue = "unity-object-unsupported";
                 }

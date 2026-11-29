@@ -5,6 +5,7 @@ import { readVerifiedFile } from '../../../files/read-verified.mjs'
 import { IndexConflictError } from '../../../index/index-errors.mjs'
 import { verifyExportDestination } from '../../../packages/export/plan.mjs'
 import { packageHashPattern } from '../../../packages/source.mjs'
+import { handoffManifestLimit, handoffManifestName } from './manifest.mjs'
 
 const changed = () => new IndexConflictError('Автоматический экспорт изменился. Проверьте папку назначения.')
 
@@ -21,7 +22,7 @@ export async function reusableHandoff(destination, plan, manifest, signal) {
   if (!location.isDirectory() || !await checkedPath(destination.path, path)) throw changed()
   const directory = await checkedPath(path, 'Handoff')
   if (!directory) throw changed()
-  const text = await readBoundedText(directory, 'asset-viewer-handoff.json', 16 * 1024 ** 2)
+  const text = await readBoundedText(directory, handoffManifestName, handoffManifestLimit)
   let result
   try { result = JSON.parse(text) } catch { throw changed() }
   const { native, handoffKey, ...source } = result ?? {}

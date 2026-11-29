@@ -41,6 +41,8 @@ The current development version is `0.1.0`. Product and Beta development starts 
 
 ## Defold pipeline
 
+- Static text Unity Prefabs transfer convex MeshColliders as hulls and non-convex MeshColliders as triangle shapes from the exact assigned mesh. The Unity 6000.3.10f1 package fixture tests the saved automation and handoff, a rotated and scaled hull, a mirrored mesh and an open passage. Defold 1.14.0 and 1.14.1 built and ran the installed resources. An older editor version is rejected when installing a handoff containing triangle shapes.
+
 - A watched .unitypackage workflow can opt into an exact Unity 6 version. Its job history keeps the editor recipe separate from older independent imports. The real package test creates the workflow on an empty directory, adds the Unity package and waits for the change run to finish with thumbnails and a Bob-compiled Defold collection. The unavailable-editor test verifies failure and retry in the same job.
 
 - Editor-assisted text Unity Prefab import prepares a named GLB and a single Defold game object. The model's independently editable parts stay indexed. The GLB restores a missing base-color PNG from the typed material reference and retains supported static collider poses from the prefab. A Unity 6000.3.10f1 package and Blender 5.3.0 reached builds with Bob 1.14.0 and 1.14.1 and Windows raycasts for a rotated box, a sphere and an X-aligned capsule. The test also verifies the absent solid trigger and rejects a modified collision description.

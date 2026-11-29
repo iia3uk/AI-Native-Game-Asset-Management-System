@@ -1,4 +1,5 @@
 using System.IO;
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 
@@ -106,7 +107,46 @@ public static class UnityBridgeFixture
         trigger.transform.localPosition = new Vector3(3.0f, 0, -1.0f);
         trigger.AddComponent<BoxCollider>().isTrigger = true;
         trigger.AddComponent<SphereCollider>().enabled = false;
+        CreateMeshColliders(folder, root.transform);
         PrefabUtility.SaveAsPrefabAsset(root, folder + "/PhysicsPrefab.prefab");
         Object.DestroyImmediate(root);
+    }
+
+    private static void CreateMeshColliders(string folder, Transform root)
+    {
+        var tetrahedron = new Mesh {
+            name = "ColliderWedge",
+            vertices = new[] { Vector3.zero, Vector3.right, Vector3.forward, Vector3.up },
+            triangles = new[] { 0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3 },
+        };
+        AssetDatabase.CreateAsset(tetrahedron, folder + "/ColliderWedge.asset");
+        var wedge = new GameObject("ConvexWedge");
+        wedge.transform.SetParent(root, false);
+        wedge.transform.localPosition = new Vector3(-2.2f, 0.1f, -1.5f);
+        wedge.transform.localRotation = Quaternion.Euler(0, 90, 0);
+        wedge.transform.localScale = new Vector3(2, 0.5f, 1);
+        var hull = wedge.AddComponent<MeshCollider>();
+        hull.convex = true;
+        hull.sharedMesh = tetrahedron;
+
+        var vertices = new List<Vector3>();
+        var triangles = new List<int>();
+        void Surface(float x0, float x1, float z0, float z1)
+        {
+            int at = vertices.Count;
+            vertices.AddRange(new[] { new Vector3(x0, 0, z0), new Vector3(x0, 0, z1),
+                new Vector3(x1, 0, z1), new Vector3(x1, 0, z0) });
+            triangles.AddRange(new[] { at, at + 1, at + 2, at, at + 2, at + 3 });
+        }
+        Surface(-1, -0.5f, -1, 1);
+        Surface(0.5f, 1, -1, 1);
+        Surface(-0.5f, 0.5f, 0.5f, 1);
+        var mesh = new Mesh { name = "ColliderOpening", vertices = vertices.ToArray(), triangles = triangles.ToArray() };
+        AssetDatabase.CreateAsset(mesh, folder + "/ColliderOpening.asset");
+        var opening = new GameObject("ConcaveOpening");
+        opening.transform.SetParent(root, false);
+        opening.transform.localPosition = new Vector3(2, 0.65f, 2.5f);
+        opening.transform.localScale = new Vector3(-1, 1, 1);
+        opening.AddComponent<MeshCollider>().sharedMesh = mesh;
     }
 }

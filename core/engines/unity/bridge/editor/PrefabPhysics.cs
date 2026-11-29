@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -7,29 +8,37 @@ namespace AssetViewerBridge
     {
         private const int ShapeLimit = 64;
 
-        internal static PrefabCollision Read(GameObject root)
+        internal static PrefabCollision Read(GameObject root, ref int packageMeshBudget)
         {
             bool partial = false;
             var shapes = new List<PrefabShape>();
+            int meshBudget = Math.Min(packageMeshBudget, PrefabMeshCollider.ValueLimit);
             foreach (var collider in root.GetComponentsInChildren<Collider>(true))
             {
                 if (!collider.enabled || !collider.gameObject.activeInHierarchy) continue;
                 if (shapes.Count == ShapeLimit) { partial = true; break; }
-                var shape = ReadShape(collider);
+                var shape = ReadShape(collider, meshBudget);
                 if (shape == null) partial = true;
-                else shapes.Add(shape);
+                else
+                {
+                    int verticesAndIndices = (shape.vertices?.Length ?? 0) + (shape.indices?.Length ?? 0);
+                    meshBudget -= verticesAndIndices;
+                    packageMeshBudget -= verticesAndIndices;
+                    shapes.Add(shape);
+                }
             }
             var status = partial ? "partial" : shapes.Count == 0 ? "none" : "linked";
             return new PrefabCollision { status = status, shapes = shapes.ToArray() };
         }
 
-        private static PrefabShape ReadShape(Collider collider)
+        private static PrefabShape ReadShape(Collider collider, int meshBudget)
         {
             if (collider.isTrigger || collider.attachedRigidbody || collider.gameObject.layer != 0 ||
                 collider.sharedMaterial || collider.includeLayers.value != 0 || collider.excludeLayers.value != 0)
                 return null;
 
             var world = collider.transform.localToWorldMatrix;
+            if (collider is MeshCollider mesh) return PrefabMeshCollider.Read(mesh, world, meshBudget);
             var x = world.MultiplyVector(Vector3.right);
             var y = world.MultiplyVector(Vector3.up);
             var z = world.MultiplyVector(Vector3.forward);

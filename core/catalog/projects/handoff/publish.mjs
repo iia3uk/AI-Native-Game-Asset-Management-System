@@ -1,4 +1,4 @@
-import { rename, writeFile } from 'node:fs/promises'
+import { rename } from 'node:fs/promises'
 import { join } from 'node:path'
 import { writeDefoldResources } from '../../../engines/defold/resources.mjs'
 import { buildDefoldHandoff } from '../../../engines/defold/bob.mjs'
@@ -10,6 +10,7 @@ import { packageHashPattern } from '../../../packages/source.mjs'
 import { prepareProjectHandoff } from './plan.mjs'
 import { automaticHandoffName, reusableHandoff } from './reuse.mjs'
 import { copyHandoffMedia } from './copy.mjs'
+import { writeHandoffManifest } from './manifest.mjs'
 
 const stale = () => new IndexConflictError('План передачи изменился. Проверьте его снова.', { code: 'project-handoff-stale' })
 
@@ -48,8 +49,7 @@ export async function projectHandoff(index, projectId, collectionId, input, {
       const complete = { ...manifest, ...(native && { native }), ...(automatic && { handoffKey: plan.key }) }
       await verifyExportDestination(stage)
       const payload = stage.path
-      await writeFile(join(payload, 'asset-viewer-handoff.json'), JSON.stringify(complete, null, 2) + '\n',
-        { flag: 'wx', signal: task })
+      await writeHandoffManifest(payload, complete, task)
       if ((await prepare()).plan.key !== plan.key) throw stale()
       await verifyExportDestination(destination)
       if (automatic) {

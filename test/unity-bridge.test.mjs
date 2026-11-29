@@ -38,6 +38,27 @@ test('prefab collider descriptions bind to the exact GLB and retain the FBX coor
   }
 })
 
+test('prefab mesh colliders preserve winding and gate Defold triangle meshes by version', () => {
+  const center = [0, 0, 0]
+  const rotation = [0, 0, 0, 1]
+  const vertices = [0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 0]
+  const indices = [0, 2, 1, 0, 1, 3]
+  const hull = { type: 'hull', center, rotation, vertices }
+  const mesh = { type: 'mesh', center, rotation, vertices, indices }
+  const doc = { status: 'linked', shapes: [hull, mesh] }
+  const old = unityPrefabCollisionShapes(doc, '3D', '1.13.1')
+  assert.deepEqual(old.issues, ['collision-needs-defold-mesh'])
+  assert.deepEqual(old.shapes.map(shape => shape.type), ['hull'])
+  const current = unityPrefabCollisionShapes(doc, '3D', '1.13.2')
+  assert.deepEqual(current.issues, [])
+  assert.deepEqual(current.shapes[1].indices, [0, 1, 2, 0, 3, 1])
+  assert.equal(current.shapes[1].data[3], -1)
+  assert.deepEqual(unityPrefabCollisionShapes({ ...doc, shapes: [{ ...mesh, indices: [0, 1, 4] }] }, '3D').issues,
+    ['collision-unavailable'])
+  assert.deepEqual(unityPrefabCollisionShapes({ ...doc, shapes: [{ ...hull, vertices: vertices.map((v, i) => i % 3 === 1 ? 0 : v) }] },
+    '3D').issues, ['collision-partial'])
+})
+
 async function waitForJob(server, id, timeout = 180_000) {
   const deadline = Date.now() + timeout
   do {

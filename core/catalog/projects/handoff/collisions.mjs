@@ -96,7 +96,7 @@ function recordedShapeSource(engine, document, match) {
     document.lengthUnit === 'cm' && document.rotationUnit === 'degrees' && document.quaternionOrder === 'xyzw'
 }
 
-export function defoldCollisionLookup(index, importDirectory, preferred, signal) {
+export function defoldCollisionLookup(index, importDirectory, preferred, signal, defoldVersion) {
   const libraries = new Map()
   return async (asset, physics) => {
     if (!libraries.has(asset.libraryId)) {
@@ -115,7 +115,7 @@ export function defoldCollisionLookup(index, importDirectory, preferred, signal)
     if (!document || !recordedShapeSource(library.engine, document, match)) return unavailable()
     const toDefold = { unity: unityCollisionShapes, 'unity-prefab': unityPrefabCollisionShapes,
       unreal: unrealCollisionShapes }[library.engine]
-    const { shapes, issues } = toDefold(document, physics)
+    const { shapes, issues } = toDefold(document, physics, defoldVersion)
     if (reported && !issues.includes('collision-partial')) issues.push('collision-partial')
     return { shapes, issues, sha256: artifact.sha256 }
   }

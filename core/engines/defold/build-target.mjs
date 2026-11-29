@@ -21,6 +21,12 @@ export function matchesDefoldBuild(target, actual) {
   return Boolean(actual && target.version === actual.version && (!target.sha1 || target.sha1 === actual.sha1))
 }
 
+export function supportsDefoldCollisionMesh(version) {
+  if (!defoldVersion(version)) return false
+  const [major, minor, patch] = version.split(/[.-]/).map(Number)
+  return major > 1 || major === 1 && (minor > 13 || minor === 13 && patch >= 2)
+}
+
 export function assertBobTarget(target, stamp) {
   if (!target || !stamp || matchesDefoldBuild(target, stamp)) return
   const label = ({ version, sha1 }) => version + (sha1 ? ' (' + sha1 + ')' : '')

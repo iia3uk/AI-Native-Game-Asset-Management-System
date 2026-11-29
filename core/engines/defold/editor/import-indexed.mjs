@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto'
-import { writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname } from 'node:path'
 import { copyHandoffMedia } from '../../../catalog/projects/handoff/copy.mjs'
 import { prepareIndexedDefoldAsset } from '../../../catalog/projects/handoff/plan.mjs'
+import { writeHandoffManifest } from '../../../catalog/projects/handoff/manifest.mjs'
 import { IndexConflictError } from '../../../index/index-errors.mjs'
 import { createDirectory, removeDirectory } from '../../../packages/export/directories.mjs'
 import { exportDestination, verifyExportDestination, verifyExportSpace } from '../../../packages/export/plan.mjs'
@@ -25,7 +25,9 @@ export async function importIndexedDefoldAsset(index, asset, project, {
   async function prepare() {
     const { file, physics, settingsSha256 } = await readDefoldProject(project, { scanResources: false, signal })
     const destination = await exportDestination(dirname(file), currentRoots())
-    const { folder, files, entry, bytes } = await prepareIndexedDefoldAsset(index, asset, { physics, importDirectory, signal })
+    const { folder, files, entry, bytes } = await prepareIndexedDefoldAsset(index, asset, {
+      physics, importDirectory, signal, defoldVersion: build?.version ?? builder?.stamp.version,
+    })
     const native = { ...defoldLayout(folder, asset), physics }
     if (matched) native.profile = builder.profile
     if (builder) Object.assign(native, { bob: builder.stamp, compatibility: 'bob-build-planned' })
@@ -52,7 +54,7 @@ export async function importIndexedDefoldAsset(index, asset, project, {
       Object.assign(manifest.native, await buildDefoldHandoff(stage, resources, builder, signal))
     }
     await verifyExportDestination(stage)
-    await writeFile(join(stage.path, 'asset-viewer-handoff.json'), JSON.stringify(manifest) + '\n', { flag: 'wx', signal })
+    await writeHandoffManifest(stage.path, manifest, signal)
     const options = { asset, editorVersion, editorSha1, protectedRoots: roots, signal }
     const reviewed = await installDefoldHandoff(stage.path, plan.targetProject, options)
     const installed = await installDefoldHandoff(stage.path, plan.targetProject, {

@@ -5,6 +5,7 @@ import { basename, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { promisify } from 'node:util'
 import { Matrix4, Quaternion, Vector3 } from 'three'
+import { installDefoldHandoff } from '../../core/engines/defold/editor/install.mjs'
 
 const run = promisify(execFile)
 const automation = '/api/index/automation'
@@ -46,7 +47,7 @@ export async function autoImportUnityPrefab(server, root, fixture, unityEditorVe
   assert.deepEqual(finished.report.defold.issues, [])
   const deliveries = finished.report.defold.projects.flatMap(project => project.exports)
   assert.ok(deliveries.length && deliveries.every(delivery => delivery.compatibility === 'bob-build-pass'))
-  assert.equal(deliveries.reduce((count, delivery) => count + (delivery.collisionShapes ?? 0), 0), 3)
+  assert.equal(deliveries.reduce((count, delivery) => count + (delivery.collisionShapes ?? 0), 0), 5)
   assert.ok(finished.report.previews.indexed > 0)
   const { jobs } = await responseJson(await server.request(automation + '/' + finished.id + '/jobs'), 200)
   const packages = jobs.filter(job => job.type === 'package-import')
@@ -61,11 +62,11 @@ export async function verifyUnityPrefabDefold(t, server, root, job, row) {
   const model = row.exports.find(file => file.role === 'prefab' && file.format === 'glb')
   assert.equal(model?.status, 'converted', JSON.stringify(row.exports))
   const collision = row.exports.find(file => file.role === 'collision-shapes')
-  assert.equal(collision?.shapes, 3)
+  assert.equal(collision?.shapes, 5)
   const document = JSON.parse(await readFile(join(job.result.directory, collision.path), 'utf8'))
   assert.equal(document.status, 'partial')
   assert.equal(document.modelSha256, model.sha256)
-  assert.deepEqual(document.shapes.map(shape => shape.type), ['box', 'sphere', 'capsule'])
+  assert.deepEqual(document.shapes.map(shape => shape.type), ['box', 'sphere', 'capsule', 'hull', 'mesh'])
   const glb = await readFile(join(job.result.directory, model.path))
   const data = JSON.parse(glb.toString('utf8', 20, 20 + glb.readUInt32LE(12)))
   const mesh = data.nodes.find(node => node.name === 'BoxMesh')
@@ -93,7 +94,7 @@ export async function verifyUnityPrefabDefold(t, server, root, job, row) {
   assert.ok(plan.entry)
   assert.equal(plan.source.name, 'PhysicsPrefab.glb')
   assert.deepEqual(plan.defold.collisionIssues, ['collision-partial'])
-  assert.deepEqual(plan.defold.shapes.map(shape => shape.type), ['box', 'sphere', 'capsule'])
+  assert.deepEqual(plan.defold.shapes.map(shape => shape.type), ['box', 'sphere', 'capsule', 'hull', 'mesh'])
   const parts = row.exports.filter(file => file.role === 'component').map(file => file.path)
   assert.ok(parts.length > 0 && preview.entries.every(entry => !parts.includes(entry.source.path)))
   assert.ok(model.embeddedSourceTextures?.some(texture => texture.path.endsWith('/PhysicsColor.png')),
@@ -102,20 +103,35 @@ export async function verifyUnityPrefabDefold(t, server, root, job, row) {
   const handoff = await post(endpoint + '/handoff' + collection, { destination, key: preview.key }, 201)
   assert.equal(handoff.native.compatibility, 'bob-build-pass')
   const generated = handoff.native.objects.find(object => object.sourceId === plan.source.id)
-  assert.equal(generated.collisionShapeCount, 3)
+  assert.equal(generated.collisionShapeCount, 5)
+  const meshScene = handoff.native.files.find(file => file.path.endsWith('/collision-5.glb'))
+  assert.ok(meshScene)
+  assert.match(await readFile(join(handoff.directory, generated.collision), 'utf8'), /shape_type: TYPE_MESH/)
   assert.match(await readFile(join(handoff.directory, generated.component), 'utf8'), /textures \{ sampler:/)
-  const config = join(handoff.directory, 'game.project')
+  const project = join(root, 'prefab-project')
+  await mkdir(project)
+  const config = join(project, 'game.project')
+  const originalConfig = '[project]\ntitle = Unity Prefab Probe\n[bootstrap]\nmain_collection = /probe.collectionc\n' +
+    '[input]\ngame_binding = /probe.input_bindingc\n[physics]\ntype = 3D\n'
+  await writeFile(config, originalConfig)
+  const options = { asset: plan.source.id, editorVersion: handoff.native.bob.version, editorSha1: handoff.native.bob.sha1,
+    protectedRoots: [], signal: AbortSignal.timeout(30_000) }
+  await assert.rejects(() => installDefoldHandoff(handoff.directory, config,
+    { ...options, editorVersion: '1.13.1', editorSha1: undefined }), { code: 'collision-needs-defold-mesh' })
+  const installPlan = await installDefoldHandoff(handoff.directory, config, options)
+  const installed = await installDefoldHandoff(handoff.directory, config, { ...options, key: installPlan.key })
+  assert.equal(installed.editorCompatibility, 'same-engine-build')
+  assert.equal(await readFile(config, 'utf8'), originalConfig)
+  assert.equal(installed.objects.length, 1)
   await Promise.all([
-    writeFile(config, '[project]\ntitle = Unity Prefab Probe\n[bootstrap]\nmain_collection = /probe.collectionc\n' +
-      '[input]\ngame_binding = /probe.input_bindingc\n[physics]\ntype = 3D\n'),
-    writeFile(join(handoff.directory, 'probe.input_binding'), ''),
-    writeFile(join(handoff.directory, 'probe.collection'), 'name: "probe"\ninstances { id: "asset" prototype: ' +
-      JSON.stringify('/' + generated.prototype) + ' }\ninstances { id: "probe" prototype: "/probe.go" }\n'),
-    writeFile(join(handoff.directory, 'probe.go'), 'components { id: "probe" component: "/probe.script" }\n'),
-    writeFile(join(handoff.directory, 'probe.script'), probe(plan.defold.shapes)),
+    writeFile(join(project, 'probe.input_binding'), ''),
+    writeFile(join(project, 'probe.collection'), 'name: "probe"\ninstances { id: "asset" prototype: ' +
+      JSON.stringify(installed.objects[0]) + ' }\ninstances { id: "probe" prototype: "/probe.go" }\n'),
+    writeFile(join(project, 'probe.go'), 'components { id: "probe" component: "/probe.script" }\n'),
+    writeFile(join(project, 'probe.script'), probe()),
   ])
   const bundle = join(root, 'prefab-bundle')
-  await run('java', ['-jar', bob, '--root', handoff.directory, '--archive', '--variant', 'debug',
+  await run('java', ['-jar', bob, '--root', project, '--archive', '--variant', 'debug',
     '--platform', 'x86_64-win32', '--bundle-output', bundle, 'build', 'bundle'], { timeout: 120_000 })
   const cwd = join(bundle, 'Unity Prefab Probe')
   const executable = (await readdir(cwd)).find(name => name.endsWith('.exe'))
@@ -140,16 +156,17 @@ export async function verifyUnityPrefabDefold(t, server, root, job, row) {
   } finally {
     await writeFile(sidecar, original)
   }
-  t.diagnostic('Bob ' + handoff.native.bob.version + ' ran a Unity Prefab with three authored colliders and intact material bindings')
+  t.diagnostic('Bob ' + handoff.native.bob.version + ' built and ran five installed colliders, including a concave opening')
 }
 
-function probe(shapes) {
+function probe() {
   // Test the shape positions, heights and a point beyond the X-aligned capsule center.
   const boxX = -(1.2 + 0.2 * Math.cos(Math.PI / 6) + 0.1 * Math.sin(Math.PI / 6))
   const boxZ = 0.85 - 0.2 * Math.sin(Math.PI / 6) + 0.1 * Math.cos(Math.PI / 6)
   const rays = [[boxX, boxZ, 0.3], [boxX - 0.24 * Math.cos(Math.PI / 6), boxZ - 0.24 * Math.sin(Math.PI / 6), 0.3],
-    [1.2, 0.6, 0.35], [-0.27, -1.25, 0.2], [-3, -1]]
-  assert.equal(shapes.length, 3)
+    [1.2, 0.6, 0.35], [-0.27, -1.25, 0.2], [-3, -1],
+    [2, -1.7, 0.45, 0.075], [2.55, -1.7],
+    [-2.75, 2.5, 0.65], [-1.25, 2.5, 0.65], [-2, 3.25, 0.65], [-2, 2.5]]
   return `local group = { hash("asset") }
 local rays = {
 ${rays.map(ray => '    {' + ray.join(', ') + '},').join('\n')}
@@ -159,9 +176,10 @@ function init(self)
         for index, ray in ipairs(rays) do
             local hit = physics.raycast(vmath.vector3(ray[1], 3, ray[2]), vmath.vector3(ray[1], -3, ray[2]), group)
             if ray[3] then
-                assert(hit and math.abs(hit.position.y - ray[3]) < 0.025, "collider " .. index .. " did not match")
+                assert(hit and math.abs(hit.position.y - ray[3]) < (ray[4] or 0.025),
+                    "collider " .. index .. " did not match: " .. tostring(hit and hit.position.y))
             else
-                assert(not hit, "trigger became solid")
+                assert(not hit, "unexpected collider at ray " .. index)
             end
         end
         print("DEFOLD_PREFAB_COLLIDERS_READY")

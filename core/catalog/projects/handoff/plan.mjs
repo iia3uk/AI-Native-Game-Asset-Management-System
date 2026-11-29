@@ -25,12 +25,12 @@ const portableKey = path => path.normalize('NFC').toLowerCase()
 const safePath = path => path.length <= 2048 && path.split('/').every(segment => validPackageSegment(segment, 255))
 const samePath = (row, asset) => row?.id === asset.id && row.path === asset.path && row.hash === asset.hash && row.size === asset.size
 
-export async function prepareIndexedDefoldAsset(index, id, { physics, importDirectory, signal }) {
+export async function prepareIndexedDefoldAsset(index, id, { physics, importDirectory, signal, defoldVersion }) {
   const details = index.inspect(checkedId(id))
   const asset = details?.asset
   if (!asset || asset.missingSince || !asset.hash) throw new IndexInputError('Выбранный ассет недоступен.')
   const profile = handoffProfile('defold')
-  const collisions = defoldCollisionLookup(index, importDirectory, null, signal)
+  const collisions = defoldCollisionLookup(index, importDirectory, null, signal, defoldVersion)
   const { files, issue, ...options } = await planAsset(index, details, profile, { maxFileMiB: null }, {},
     signal, physics, collisions)
   if (!files) throw new IndexInputError('Ассет пока нельзя импортировать в Defold. ' + issue, { code: issue })
@@ -173,7 +173,8 @@ export async function prepareProjectHandoff(index, projectId, collectionId, dest
   const use3d = packageUses3d(packageJob) && (scope === undefined || scope.includes(packageJob.result.library?.id))
   const physics = project.engine === 'defold' ? (project.defoldProject ?
     (await readDefoldProject(project.defoldProject, { scanResources: false, signal })).physics : use3d ? '3D' : '2D') : null
-  const authoredCollision = physics && defoldCollisionLookup(index, importDirectory, packageJob, signal)
+  const authoredCollision = physics && defoldCollisionLookup(index, importDirectory, packageJob, signal,
+    bob?.stamp.version ?? project.defoldTarget?.version)
   const lods = physics && defoldLodLookup(index, importDirectory, packageJob, signal)
   const texturePreset = physics && defoldPlatform(project.platform)
   const limits = projectBudget(project)

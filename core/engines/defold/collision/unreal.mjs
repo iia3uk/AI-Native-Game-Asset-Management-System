@@ -1,5 +1,6 @@
 import { Euler, Quaternion, Vector3 } from 'three'
 import { collisionRotation, collisionVector, identityRotation, shapeLimit, validCollisionShape, valueLimit } from './shapes.mjs'
+import { solidHull } from './hull.mjs'
 
 const radians = Math.PI / 180
 const unit = 0.01
@@ -15,25 +16,6 @@ function primitiveRotation(rotation) {
   return [-x, -z, -y, w]
 }
 
-function solidHull(points) {
-  const first = points[0]
-  const edge = new Vector3()
-  for (const second of points) {
-    edge.subVectors(second, first)
-    if (edge.lengthSq() > 1e-14) break
-  }
-  const offset = new Vector3()
-  const normal = new Vector3()
-  for (const third of points) {
-    offset.subVectors(third, first)
-    normal.crossVectors(edge, offset)
-    if (normal.lengthSq() > 1e-28) break
-  }
-  if (normal.lengthSq() <= 1e-28) return false
-  normal.normalize()
-  return points.some(point => Math.abs(normal.dot(offset.subVectors(point, first))) > 1e-7)
-}
-
 function convex(shape) {
   const { vertices, transform } = shape
   if (!Array.isArray(vertices) || vertices.length < 4 || vertices.length > 256 ||
@@ -43,8 +25,8 @@ function convex(shape) {
   const rotation = new Quaternion(...transform.rotation).normalize()
   const scale = new Vector3(...transform.scale)
   const points = vertices.map(vertex => new Vector3(...vertex).multiply(scale).applyQuaternion(rotation).multiplyScalar(unit))
-  if (!solidHull(points)) return null
   const data = points.flatMap(({ x, y, z }) => [x, z, y])
+  if (!solidHull(data)) return null
   return { type: 'hull', center: gltfAxes(transform.translation, unit), rotation: identityRotation, data }
 }
 

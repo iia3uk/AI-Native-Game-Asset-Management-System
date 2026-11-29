@@ -11,7 +11,7 @@ namespace AssetViewerBridge
 {
     internal static class FbxAssets
     {
-        internal static string ExportPrefab(string path, string directory, List<Product> products)
+        internal static string ExportPrefab(string path, string directory, List<Product> products, ref int collisionMeshBudget)
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
             if (!prefab) return "unity-prefab-unavailable";
@@ -20,7 +20,7 @@ namespace AssetViewerBridge
             {
                 var renderers = MeshRenderers(root);
                 if (renderers.Length == 0) return "unity-prefab-has-no-geometry";
-                var collision = PrefabPhysics.Read(root);
+                var collision = PrefabPhysics.Read(root, ref collisionMeshBudget);
                 var materials = PrefabMaterials.Read(renderers);
                 AddFbx(root, directory, products, "prefab", root.name, prefab, TriangleCount(renderers));
                 products[0].collision = collision;

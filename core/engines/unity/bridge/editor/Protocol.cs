@@ -50,6 +50,8 @@ namespace AssetViewerBridge
         public float[] center;
         public float[] rotation;
         public float[] size;
+        public float[] vertices;
+        public int[] indices;
     }
     [Serializable] internal sealed class TextureBinding
     {
