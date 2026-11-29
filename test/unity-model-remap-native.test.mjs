@@ -101,13 +101,19 @@ test('a real Unity FBX remap reaches the catalog, automatic Defold collection an
   const component = /component: "(\/[^"]+\.model)"/.exec(await readFile(join(project, prototype.slice(1)), 'utf8'))?.[1]
   assert.ok(component)
   const model = await readFile(join(project, component.slice(1)), 'utf8')
-  const texture = /sampler: "PbrMetallicRoughness_baseColorTexture" texture: "(\/[^"]+\.png)"/.exec(model)?.[1]
+  const pbr = installed.profile === 'defold-gltf-pbr-v1'
+  if (delivery.bob.version === '1.14.1') assert.ok(pbr)
+  const baseSampler = pbr ? 'PbrMetallicRoughness_baseColorTexture' : 'tex0'
+  const texture = new RegExp('sampler: "' + baseSampler + '" texture: "(/[^"]+\\.png)"').exec(model)?.[1]
   assert.ok(texture, model)
   assert.deepEqual(await readFile(join(project, texture.slice(1))), color)
-  for (const sampler of ['PbrMetallicRoughness_metallicRoughnessTexture', 'PbrMaterial_normalTexture',
-    'PbrMaterial_occlusionTexture', 'PbrMaterial_emissiveTexture']) assert.ok(model.includes(sampler), model)
+  if (pbr) {
+    for (const sampler of ['PbrMetallicRoughness_metallicRoughnessTexture', 'PbrMaterial_normalTexture',
+      'PbrMaterial_occlusionTexture', 'PbrMaterial_emissiveTexture']) assert.ok(model.includes(sampler), model)
+  }
   const texturePaths = [...model.matchAll(/texture: "(\/[^"]+\.png)"/g)].map(([, path]) => path)
-  assert.equal(new Set(texturePaths).size, 5)
+  const expectedMaps = pbr ? 5 : 1
+  assert.equal(new Set(texturePaths).size, expectedMaps)
   const properties = texturePaths.map((path, index) => 'go.property("map' + index + '", resource.texture(' + JSON.stringify(path) + '))')
   await Promise.all([
     writeFile(join(project, 'probe.input_binding'), ''),
@@ -116,8 +122,9 @@ test('a real Unity FBX remap reaches the catalog, automatic Defold collection an
       JSON.stringify(prototype) + ' }\ninstances { id: "probe" prototype: "/probe.go" }\n'),
     writeFile(join(project, 'probe.script'), properties.join('\n') + '\n' +
       'function init(self)\n timer.delay(0.2, false, function()\n' +
-      '  local actual = {}\n  for i = 0, 4 do actual[i] = go.get("/asset#model", "texture" .. i) end\n' +
-      '  for i = 0, 4 do\n    local found = false\n    for j = 0, 4 do found = found or actual[j] == self["map" .. i] end\n' +
+      '  local actual = {}\n  for i = 0, ' + (expectedMaps - 1) + ' do actual[i] = go.get("/asset#model", "texture" .. i) end\n' +
+      '  for i = 0, ' + (expectedMaps - 1) + ' do\n    local found = false\n' +
+      '    for j = 0, ' + (expectedMaps - 1) + ' do found = found or actual[j] == self["map" .. i] end\n' +
       '    assert(found, "Texture " .. i .. " missing from the loaded model")\n  end\n' +
       '  print("DEFOLD_UNITY_REMAP_READY")\n  msg.post("@system:", "exit", {code = 0})\n end)\nend\n'),
   ])
@@ -132,5 +139,5 @@ test('a real Unity FBX remap reaches the catalog, automatic Defold collection an
   })
   assert.match(stdout, /DEFOLD_UNITY_REMAP_READY/)
   assert.doesNotMatch(stdout, /ERROR:(?:SCRIPT|GAMEOBJECT|RESOURCE|RENDER|GAMESYS)/)
-  t.diagnostic('Bob ' + delivery.bob.version + ' built and ran the installed model with the exact assigned texture')
+  t.diagnostic('Bob ' + delivery.bob.version + ' built and ran the installed model with ' + expectedMaps + ' assigned texture resources')
 })
