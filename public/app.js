@@ -21,6 +21,7 @@ import { mountDashboard } from './dashboard/index.js'
 import { mountAssistant } from './assistant/index.js'
 import { mountDesktopDrop } from './desktop-drop/controller.js'
 import { mountTopbar } from './navigation/topbar.js'
+import { mountViewerRelations } from './viewer/relations.js'
 
 const $ = id => document.getElementById(id)
 const topbar = mountTopbar(document.querySelector('.topbar'))
@@ -46,6 +47,7 @@ const { localFolders, userFolders, savedFolders, saveFolders, registerFolder, re
   createFolderCatalog(localStorage)
 const classification = createClassification(localStorage)
 const { folderCategory, modelCategory, categoryLabel, fillCategories, categoryValue } = classification
+const viewerRelations = mountViewerRelations($('viewer-relations'), { json, post, openPreview: openIndexedPreview })
 let localSelection
 let stage
 let pendingSave = false
@@ -289,10 +291,14 @@ function modelStats(result, file) {
   return stats.join(' · ')
 }
 
-async function selectFile(file) {
+async function selectFile(file, { assetId, transitioning = false } = {}) {
   state.packLoad++
   const load = ++state.load
   state.file = file
+  if (transitioning) viewerRelations.hide()
+  else viewerRelations.select(file && state.folder?.indexed ? {
+    id: assetId, key: state.folder.id + '/' + file.id, name: file.name,
+  } : null)
   state.previewFailed = false
   rememberLocation()
   stage?.clear()
@@ -450,7 +456,7 @@ async function selectFile(file) {
   }
 }
 
-async function selectPack(id, fileId) {
+async function selectPack(id, fileId, assetId) {
   const request = ++state.packLoad
   if (state.active?.id === id && !fileId && state.file && eligibleFile(state.active, state.file)) return
   try {
@@ -484,11 +490,14 @@ async function selectPack(id, fileId) {
     if (ui.category.value) state.kind = 'model'
     else if (!state.candidates && canPreviewAudio(file)) state.kind = 'audio'
     else if (!state.candidates && file && !isCollisionFile(file) && ['model', 'image'].includes(file.kind)) state.kind = file.kind
-    await selectFile(file ?? null)
+    await selectFile(file ?? null, { assetId: file?.id === fileId ? assetId : undefined })
   } catch (error) {
     if (request === state.packLoad) {
       if (state.file) showViewerText(ui.notice, () => errorText(error))
-      else status(() => errorText(error))
+      else {
+        viewerRelations.select(null)
+        status(() => errorText(error))
+      }
     }
   }
 }
@@ -540,7 +549,7 @@ async function activateCatalog(folder, selection = {}) {
   state.candidates = false
   state.active = null
   state.related = null
-  void selectFile(null)
+  void selectFile(null, { transitioning: Boolean(folder?.indexed && selection.assetId) })
   ui.search.value = ''
   updateSearchHint()
   showViewerText(ui['library-title'], () => folder?.demo ? tr('Демобиблиотека', 'Demo library') : folder?.indexed ? tr('Папка из индекса', 'Indexed folder') : folder ? tr('Папки', 'Folders') : tr('Наборы', 'Asset packs'))
@@ -556,8 +565,9 @@ async function activateCatalog(folder, selection = {}) {
   const first = state.packs.find(pack => pack.originalGroup === selection.pack && pack.originalFiles?.has(selection.file)) ??
     state.packs.find(pack => pack.id === selection.pack) ??
     (folder ? state.packs.find(pack => pack.folderKey === folder.key) : undefined) ?? state.packs[0]
-  if (first?.id) await selectPack(first.id, selection.file)
+  if (first?.id) await selectPack(first.id, selection.file, selection.assetId)
   else {
+    viewerRelations.select(null)
     showViewerText(ui['pack-category'], () => folder ? tr('Локальная папка', 'Local folder') : tr('Обзор', 'Overview'))
     showViewerText(ui['pack-title'], () => folder ? tr('Папка ассетов', 'Asset folder') : tr('Библиотека ассетов', 'Asset library'))
     showViewerText(ui['pack-author'], '')
@@ -627,9 +637,9 @@ ui['demo-mode'].addEventListener('click', async () => {
     ui['demo-mode'].disabled = false
   }
 })
-async function openIndexedPreview({ folder: info, groupId, fileId }) {
+async function openIndexedPreview({ folder: info, groupId, fileId, assetId }) {
   const folder = registerFolder(info, true)
-  await activateCatalog(folder, { pack: localGroupId(folder, groupId), file: fileId })
+  await activateCatalog(folder, { pack: localGroupId(folder, groupId), file: fileId, assetId })
 }
 const indexed = mountIndex({ json, post,
   currentFolder: () => state.folder?.demo ? null : state.folder?.root,

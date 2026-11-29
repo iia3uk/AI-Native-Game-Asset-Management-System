@@ -132,6 +132,17 @@
         <button id="save-note" class="save-note" disabled data-viewer-label="saveNote">Сохранить заметку</button>
         <p id="notice" class="notice" aria-live="polite"></p>
       </section>
+      <details id="viewer-relations" class="viewer-relations index-relations" hidden>
+        <summary>Состав ассета</summary>
+        <div class="relation-tools"><button class="control" type="button" data-back hidden></button></div>
+        <p class="notice" role="status"></p>
+        <div class="relation-graph" role="group" tabindex="0" data-graph hidden></div>
+        <div class="relation-notes" data-notes hidden></div>
+        <div class="relation-document" data-document hidden>
+          <div class="index-toolbar"><strong></strong><button class="control" type="button">Закрыть описание</button></div>
+          <pre tabindex="0"></pre>
+        </div>
+      </details>
       <section class="files-section">
         <div class="section-label" data-viewer-label="packFiles">Файлы набора</div>
         <div class="file-tabs" id="file-tabs" aria-label="Тип файлов" data-viewer-aria="fileKind">

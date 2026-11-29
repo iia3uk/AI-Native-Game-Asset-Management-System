@@ -1,5 +1,6 @@
 export const commonEnglishErrors = {
   'asset-source-unavailable': 'The source file is unavailable.',
+  'viewer-asset-unavailable': 'The file is unavailable in the index.',
   'file-unavailable': 'The folder or file is unavailable. Check the path and try again.',
   'quality-limits-required': 'Enter the quality limits.',
   'quality-setting-unknown': 'The quality setting is unknown.',

@@ -29,6 +29,7 @@
 - Keep catalog selection in the renderer by asset ID. Validate batch metadata and refresh both search indexes in the same transaction. Use the existing project scope checks for adding selected assets to a collection.
 - Treat desktop drops as selections for existing forms. Resolve paths through Electron's native File bridge and require the usual form action before scanning or importing.
 - Draw dependency edges from stored file references or verified import reports. Keep unrelated group outputs visible and use the existing routes to open indexed files and verified descriptions.
+- Resolve viewer dependencies from the active indexed folder session and file ID. Reuse the catalog composition panel, keep navigation history across linked previews, and cancel requests when the user switches assets.
 - Keep AI endpoint preferences separate from launch credentials. A launch configuration takes precedence as a group. Bind remote browser confirmation to the effective provider and selected data scope.
 - Keep database diagnostics available when normal index startup fails. Run integrity checks with a read-only worker and place user-requested backups in the existing application backup directory.
 - Apply project library scopes to recommendations, collections and export plans. Intersect them with MCP permissions and keep project write operations local.

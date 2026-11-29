@@ -86,6 +86,8 @@ Use **Инструменты движков** in the same dialog to list detecte
 
 Select an indexed file and expand **Состав ассета**. Follow the branches from a local OBJ to its MTL and the textures that material references. Managed Unity and Unreal imports show the links their import reports recorded. Files such as LOD variants can appear in a separate list under the graph. Missing and changed files show their status on the branch.
 
+Click **Открыть во вьювере** to see the same **Состав ассета** panel beside the model. Click a linked texture to preview it even if it lives in another import folder, then use **Назад к** to return to the model. Verified material descriptions open in the panel with the model still on screen.
+
 Select an underlined file name to open its indexed card or a verified JSON description. Use **Назад к…** to return to the previous card. Choose **English** to translate the graph labels. If a file has changed, rescan the library to refresh its references.
 
 Use `asset-viewer related <asset-id> --json` to read the group. The response includes the primary model ID when several model files belong to the same manifest entry. For package files, the recorded import job ID and asset position identify the existing selective export option.

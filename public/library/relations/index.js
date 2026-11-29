@@ -2,7 +2,10 @@ import { node, renderGraph } from './graph.js'
 import { relationLabels } from './labels.js'
 import { observeWorkspaceLanguage } from '../../shared/workspace-language.js'
 
-export function mountAssetRelations(panel, { json, openAsset }) {
+export function mountAssetRelations(panel, { json, openAsset,
+  loadGroup = (asset, signal) => json('/api/index/assets/' + asset.id + '/related', { signal }),
+  formatError = error => error.message,
+}) {
   const summary = panel.querySelector('summary')
   const status = panel.querySelector('[role="status"]')
   const graph = panel.querySelector('[data-graph]')
@@ -50,11 +53,15 @@ export function mountAssetRelations(panel, { json, openAsset }) {
   }
 
   async function navigate(id, backwards = false) {
-    if (!selected || selected.id === id || pending) return
-    pending = { id, backwards, source: selected }
+    if (!group || group.asset.id === id || pending) return
+    const source = selected
+    const controller = new AbortController()
+    pending = { id, backwards, source: group.asset, controller }
     back.disabled = true
     try {
-      await openAsset(id)
+      await openAsset(id, controller.signal)
+    } catch (error) {
+      if (!controller.signal.aborted && selected === source) status.textContent = formatError(error)
     } finally {
       pending = null
       back.disabled = false
@@ -65,7 +72,7 @@ export function mountAssetRelations(panel, { json, openAsset }) {
     resetDocument()
     documentButton = document.activeElement
     const controller = documentRequest = new AbortController()
-    const url = '/api/index/assets/' + selected.id + '/related-document?' + new URLSearchParams({ path: key })
+    const url = '/api/index/assets/' + group.asset.id + '/related-document?' + new URLSearchParams({ path: key })
     status.textContent = text().reading
     try {
       const result = await json(url, { signal: controller.signal })
@@ -76,7 +83,7 @@ export function mountAssetRelations(panel, { json, openAsset }) {
       documentBox.hidden = false
       documentText.focus()
     } catch (error) {
-      if (!controller.signal.aborted) status.textContent = error.message
+      if (!controller.signal.aborted) status.textContent = formatError(error)
     }
   }
 
@@ -119,12 +126,12 @@ export function mountAssetRelations(panel, { json, openAsset }) {
     const controller = groupRequest = new AbortController()
     status.textContent = text().loading
     try {
-      const result = await json('/api/index/assets/' + selected.id + '/related', { signal: controller.signal })
+      const result = await loadGroup(selected, controller.signal)
       if (controller.signal.aborted) return
       group = result
       render()
     } catch (error) {
-      if (!controller.signal.aborted) status.textContent = error.message
+      if (!controller.signal.aborted) status.textContent = formatError(error)
     }
   }
 
@@ -144,16 +151,19 @@ export function mountAssetRelations(panel, { json, openAsset }) {
   })
   return {
     select(record) {
-      if (record?.id === selected?.id) return
-      const fromGraph = record && pending?.id === record.id
-      if (!fromGraph) history.length = 0
+      panel.hidden = !record
+      if ((record?.key ?? record?.id) === (selected?.key ?? selected?.id)) return
+      const fromGraph = record && pending && !pending.controller.signal.aborted && pending.id === record.id
+      if (!fromGraph) {
+        history.length = 0
+        pending?.controller.abort()
+      }
       else if (pending.backwards) history.pop()
       else {
         history.push(pending.source)
         if (history.length > 16) history.shift()
       }
-      selected = record && { id: record.id, name: record.name }
-      panel.hidden = !record
+      selected = record && { id: record.id, key: record.key, name: record.name }
       if (fromGraph) {
         void load()
         summary.focus({ preventScroll: true })
@@ -163,6 +173,7 @@ export function mountAssetRelations(panel, { json, openAsset }) {
         panel.open = false
       }
     },
+    hide() { panel.hidden = true },
     refresh() { if (panel.open) void load() },
   }
 }

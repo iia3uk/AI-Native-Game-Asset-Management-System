@@ -3,6 +3,7 @@
 ## Catalog and search
 
 - Opening a model or fitting a part now shows the front of a one-sided mesh when the standard camera angle would show it edge-on or from behind.
+- Open **Asset composition** beside an indexed 3D preview to browse its linked textures and material descriptions. A return button takes you from a linked preview back to the model.
 
 - Connect local asset folders and browse generated models, textures, materials, animations and audio in the indexed catalog. Automatic classification adds bilingual descriptions and tags.
 - Use ranked offline search, numeric triangle limits and optional OpenAI-compatible embeddings. Find byte-identical files, matching geometry and visually similar previews.

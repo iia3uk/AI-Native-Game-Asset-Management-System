@@ -28,7 +28,7 @@ import { assistantVisualReport } from '../catalog/assistant/visual-report.mjs'
 import { prepareDefoldPackage } from '../catalog/projects/handoff/package.mjs'
 
 export function indexRoutes({ paths, ignoredWatchPaths = [], exportProtectedRoots = [],
-  json, body, allowsWrite, openFolder, invalidateFolder, desktop = false }) {
+  json, body, allowsWrite, openFolder, invalidateFolder, viewerFile, desktop = false }) {
   const { database, thumbnails: thumbnailDirectory, imports: importDirectory } = paths
   let pendingIndex
   let worker
@@ -281,6 +281,15 @@ export function indexRoutes({ paths, ignoredWatchPaths = [], exportProtectedRoot
           ? await assetGroup(index, id, options) : await assetGroupDocument(index, id, params.get('path'), options)
         if (value) return json(response, 200, value)
       }
+      if (method === 'GET' && resource === 'viewer' && id && action) {
+        const source = viewerFile(id, action)
+        const [record] = source ? index.assetPaths(source.libraryId, [source.path]) : []
+        const group = record && await assetGroup(index, record.id, {
+          importDirectory, libraryIds: [source.libraryId], signal: shutdown.signal,
+        })
+        if (group) return json(response, 200, group)
+        return json(response, 404, { error: 'Ассет недоступен в индексе.', code: 'viewer-asset-unavailable' })
+      }
       if (method === 'POST' && resource === 'assets' && id && action === 'open') {
         const asset = index.asset(id)
         const scope = asset && index.libraryStorage(asset.libraryId)
@@ -291,7 +300,7 @@ export function indexRoutes({ paths, ignoredWatchPaths = [], exportProtectedRoot
         const file = folder.files.get(asset.path)
         if (file) {
           const pack = [...folder.packs.values()].find(pack => pack.files.includes(file))
-          return json(response, 200, { folder: folder.info, groupId: pack.summary.id, fileId: file.id })
+          return json(response, 200, { folder: folder.info, groupId: pack.summary.id, fileId: file.id, assetId: asset.id })
         }
       }
       return json(response, 404, { error: 'Запись или маршрут отсутствуют.' })

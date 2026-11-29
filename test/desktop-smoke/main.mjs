@@ -19,6 +19,7 @@ import { verifyGameProjects } from './projects.mjs'
 import { verifyIndexLanguage } from './index-language.mjs'
 import { verifyBatchAssets } from './batch-assets.mjs'
 import { verifyDependencyGraph } from './relations.mjs'
+import { verifyViewerRelations } from './viewer-relations.mjs'
 import { verifyAssistant, verifyEmptyAssistant } from './assistant.mjs'
 import { verifyLibraryDrop, verifyPackageDrop } from './desktop-drop.mjs'
 import { verifyUnrealLocalMaterials } from './unreal-local-materials.mjs'
@@ -209,6 +210,7 @@ void launchSmoke().then(async ({ window, origin }) => {
   await webContents.executeJavaScript("document.querySelector('#index-watch').click()")
   await waitFor("document.querySelector('#index-watch').getAttribute('aria-pressed') === 'false'")
   await verifyDependencyGraph(webContents, waitFor, process.env.ASSET_VIEWER_SMOKE_RELATIONS_SCREENSHOT)
+  await verifyViewerRelations(webContents, waitFor)
   const cabin = await readFile(join(fixtures, 'Architecture', 'woodland-cabin.glb'))
   const packagePath = await writeUnityFixture(join(process.env.ASSET_VIEWER_DATA_DIR, 'Smoke.unitypackage'),
     unityFixtureEntries(unityEntries('7'.repeat(32), 'Assets/Imported/smoke-cabin.glb', cabin)))

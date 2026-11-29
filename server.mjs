@@ -53,7 +53,7 @@ const indexed = indexRoutes({ paths,
   desktop: Boolean(desktopToken),
   ignoredWatchPaths: [paths.cache, paths.backups, paths.imports], json, body, allowsWrite,
   exportProtectedRoots: [paths.data, paths.cache, paths.config, library],
-  openFolder: openIndexedFolder, invalidateFolder: invalidateIndexedFolder })
+  openFolder: openIndexedFolder, invalidateFolder: invalidateIndexedFolder, viewerFile: indexedViewerFile })
 
 async function safeFile(base, subpath) {
   const file = await fileInfo(base, subpath)
@@ -193,6 +193,7 @@ async function openIndexedFolder(asset, scope) {
   invalidateIndexedFolder(asset.libraryId)
   const next = { generation: asset.generation, folder: openFolder(asset.root, { canonical: true }).then(folder => {
     if (scope) folder.storageScope = scope
+    folder.indexedLibrary = asset.libraryId
     return folder
   }) }
   indexedFolders.set(asset.libraryId, next)
@@ -208,6 +209,12 @@ function availableFolder(id) {
   const folder = folders.get(id)
   if (!folder?.storageScope || sharedDirectoryAvailable(folder.storageScope)) return folder
   return null
+}
+
+function indexedViewerFile(folderId, fileId) {
+  const folder = availableFolder(folderId)
+  const file = folder?.fileIds.get(fileId)
+  if (folder?.indexedLibrary && file) return { libraryId: folder.indexedLibrary, path: file.path }
 }
 
 async function openDemo() {

@@ -1,6 +1,9 @@
 .relation-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
 .relation-tools button { text-align: left; overflow-wrap: anywhere; }
 .index-relations [role="status"]:empty { display: none; }
+.viewer-relations { padding: 14px 17px; border-bottom: 1px solid var(--line); }
+.viewer-relations > summary { cursor: pointer; font-weight: 700; overflow-wrap: anywhere; }
+.viewer-relations .relation-graph { max-height: min(38vh, 420px); }
 .relation-graph {
   max-height: 25rem;
   overflow: auto;
