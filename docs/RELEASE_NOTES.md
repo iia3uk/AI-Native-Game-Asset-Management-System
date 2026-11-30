@@ -1,3 +1,8 @@
+# Asset Viewer 0.1.8 Beta
+
+- The Unreal importer enables the installed engine's Interchange plugins when available, allowing supported assets that depend on their engine modules to be processed. An isolated Unreal 5.8 probe exported 14 previously blocked meshes. Texture export and full material recovery were not verified by that probe.
+- Installed copies can check for updates under **Settings → Updates**. Locally prepared Fab assets are not included in this release.
+
 # Asset Viewer 0.1.7 Beta
 
 - Unreal import recognizes built-in physics materials and runtime virtual textures as dependencies, enabling supported meshes that reference them to be processed. Unsupported material graphs still require reconstruction.

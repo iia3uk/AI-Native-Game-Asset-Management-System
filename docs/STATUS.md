@@ -1,6 +1,6 @@
 # Development status
 
-The current development version is `0.1.6`.
+The current development version is `0.1.8`.
 
 ## Catalog
 
