@@ -1,58 +1,62 @@
-# Asset Viewer development
+# Asset Viewer — agent operating rules
 
-- Read `docs/STATUS.md` and the relevant architecture and security docs before changing a subsystem.
-- Use `npm ci` and `npm test`. Add synthetic regression fixtures for changes to indexing, user data, or file-access boundaries.
-- Keep the standard automation test runnable on a fresh checkout. Run the eligible Pak case in the independent decoder gate with a built worker.
-- Preserve the original 3D viewer, Fab layout, selections and existing browser settings across compatible changes.
-- When fitting the 3D camera, respect authored material sides and the active model parts. Bound face sampling and verify visible geometry with an actual render.
-- Keep file discovery, indexing and processing independent of the browser and desktop shell. Use the same core from each interface.
-- Organize core code by responsibility. Keep archive handling, engine-specific adapters, conversion, index and UI components in their own directories as they are added.
-- Treat the selected library root as a read-only asset boundary. Use application directories for generated data.
-- Keep runtime databases, secrets, machine-local configuration and private assets out of Git.
-- Prioritize the indexed library, offline search, automation and the Windows Beta workflow. Reopen decoder work for regressions, security fixes and product blockers.
-- Keep generated catalog data separate from manual metadata. Identify measured facts and filename-based inferences. Use opt-in provider calls and explicit asset-sharing authorization.
-- Keep embedding requests out of scans and agent tools. Only send the chosen search query or the generated document for an explicitly selected library.
-- Keep similarity fingerprints tied to verified thumbnail inputs. Treat matches as inspection results and keep source cleanup in its existing confirmed workflow.
-- Retry transient Windows thumbnail rename failures outside the SQLite transaction. Check the current source and lease again before publication.
-- Include Blender identity in IoStore cache keys when there are model inputs for derivative conversion. Verify the source, report and artifact hashes before reusing a cache entry across converter changes.
-- Run visual AI only from an explicit request. Send the verified PNG and require consent bound to that image, locale and provider for external endpoints. Keep visual reports separate from source metadata and agent tools read-only.
-- Reuse scan, import and thumbnail jobs for automation. Commit run links with queued jobs and retain source verification on retries. Keep reusable presets limited to validated rule settings. Require an explicit save against the destination library's revision.
-- Keep automatic Defold destinations machine-local and outside game projects. Snapshot directory identity with the rule. Lease the export step and verify all published hashes before reusing an interrupted handoff.
-- Copy a selected Defold project's effective budget, platform, build and linked physics type into the local automation rule. Preserve the run's snapshot on retry and keep it outside portable presets. Require a matching Bob build when the selected profile pins a version.
-- Bind translated workspaces to the shared renderer language. Translate labels and app-owned validation messages while preserving drafts, selection, file metadata and worker diagnostics. Keep the language of generated AI reports an independent choice.
-- Apply the same package eligibility filters when dispatching work and linking existing watcher jobs. Keep active rule snapshots and account for companion bytes in package size conditions.
-- Group watched UnityFS files by verified companion paths and hashes among eligible packages. Keep a standalone candidate when no eligible package covers it and all its dependencies.
-- Treat a watched Unreal content folder as one scoped package. Commit its aggregate fingerprint with the scan and verify the directory and bytes again in the import worker.
-- Split generated Defold package collections by model bytes and object count. Keep the native resource limit enforced on each batch and report failures by collection.
-- Keep the exact Unity editor version for watched .unitypackage files in the saved rule and job receipt. Keep it out of portable presets. Retry the same recipe when the editor is unavailable.
-- Keep the processing queue workspace on the existing durable job records and actions. Use a bounded summary for job lists and open individual manifests on demand.
-- Keep Overview on read-only index snapshots and route its actions to the existing workspaces. Use the same queue state predicates for overview counters and queue filters.
-- Keep catalog selection in the renderer by asset ID. Validate batch metadata and refresh both search indexes in the same transaction. Use the existing project scope checks for adding selected assets to a collection.
-- Treat desktop drops as selections for existing forms. Resolve paths through Electron's native File bridge and require the usual form action before scanning or importing.
-- Draw dependency edges from stored file references or verified import reports. Keep unrelated group outputs visible and use the existing routes to open indexed files and verified descriptions.
-- Resolve viewer dependencies from the active indexed folder session and file ID. Reuse the catalog composition panel, keep navigation history across linked previews, and cancel requests when the user switches assets.
-- Keep AI endpoint preferences separate from launch credentials. A launch configuration takes precedence as a group. Bind remote browser confirmation to the effective provider and selected data scope.
-- Keep database diagnostics available when normal index startup fails. Run integrity checks with a read-only worker and place user-requested backups in the existing application backup directory.
-- Apply project library scopes to recommendations, collections and export plans. Intersect them with MCP permissions and keep project write operations local.
-- Prioritize Defold downstream of Asset Core. Keep Unity and Unreal importers independent. Verify Defold releases with Bob and a real engine launch where applicable.
-- Adapt glTF skin influences in Defold resource generation. Keep source models and shared buffers byte-identical. Report vertices that lose influences and verify skeletal motion in the bundled engine.
-- Sample cubic glTF transform curves in Defold resource generation. Keep the authored curves in the source model and verify bone poses during engine playback.
-- Check the running Bob version and engine SHA against the project's configured Defold target before exporting. Standalone paths come from trusted launch configuration. Installed-editor builders require selection through the native desktop dialog. Treat installation history as read-only discovery metadata.
-- Bind authored Defold colliders to verified model and collision records from the same import. Respect the destination project's physics type and report shapes that need review.
-- In cooked Unreal Complex As Simple mode use the triangle data from the owned BodySetup. Keep that geometry independent of render LOD selection and report unsupported cooked layouts.
-- Resolve Unity collider ownership through typed GameObject and MeshFilter references. Keep conflicting instances visible for review without attaching either shape set to the shared mesh.
-- Bind Prefab material restoration to Editor-provided material GUID and file ID plus the staged material's texture references. Share authored PBR conversion with FBX remaps and retain existing texture slots when the assigned map cannot be recovered. Bind prefab physics to the exact completed GLB hash. Keep parts indexed even when the whole Prefab is used in a generated collection.
-- Regenerate Unity FBX metadata from an allowlist of geometry scalars. Omit a standalone model from automatic Defold collection membership only after Unity resolves the complete static mesh set and the verified Prefab covers its geometry and texture dependencies.
-- For converted Unity FBX, apply explicit ModelImporter material remaps only to unambiguous named slots and resolve exact material and texture IDs within the import. Keep other GLB slots and geometry intact. Record the hashes of source images used in the output.
-- In direct text Prefab conversion, resolve typed references within the verified import and keep hierarchy, geometry, materials, collision and publication in separate modules. Use the shared authored PBR builders and report missing maps and unsupported components without publishing an incomplete model.
-- Expand nested text Prefabs and variants from verified GUIDs and serialized object IDs within the import. Apply overrides to isolated instance copies and report unverifiable references and unsupported edits.
-- Bind direct text Prefab skins to local Transform IDs in the renderer's bone order. Resolve legacy clips only through explicit staged references and unambiguous relative paths.
-- Use the MeshCollider's assigned geometry for Prefab collision exports. Resolve its GUID and file ID from verified staged data in direct imports. Keep triangle meshes separate from render models, bound their size and check the Defold version before installing or compiling them.
-- Connect game projects for read-only inspection. Require an approved preview for in-project import and keep installed resources in a fresh folder. Use the engine build identity and renderer capabilities to select the material profile.
-- Keep the optional Defold Editor bridge on the bundled runtime and the same verified handoff installer. Limit its desktop commands to opening the app, read-only catalog access and plan-key imports.
-- Plan direct imports of saved Defold collections through the scoped handoff planner. Use physics from the open game.project and bind confirmation to its settings, collection membership, budget and destination.
-- Use the existing local project ranking and budget checks for the assistant. Bound tasks and returned suggestions. Save selections through the existing collection operation.
-- Verify the existing visual report's preview fingerprint and project library scope before showing it in the assistant. Preserve the report's language and wait for the user to open it before reading.
-- Keep optional report matching in its local search index. Rank candidates before checking report freshness and verify any report that contributes to the returned shortlist. Keep catalog evidence available for stale reports and apply the same scope and budgets as regular recommendations.
-- Update status and docs with each tested milestone. Commit locally. Publishing, creating release tags and external transfers require specific authorization.
-- Verify the Windows release through the real Setup lifecycle. Keep the test installation in a dedicated path and verify ownership before uninstalling it.
+## 1. Work within a finite budget (mandatory)
+
+- Solve only the user's current task. Roadmaps, TODOs, old goals and incidental findings are not authorization to continue or expand the task. Defold remains the primary output engine; Unity and Unreal are asset sources.
+- Default session: one reproducible issue or one small deliverable. State the expected result, affected subsystem and smallest useful verification in 2–4 lines, then execute. Do not produce a lengthy plan for a small fix.
+- Inspect Git status and the relevant changes before editing. Read only the relevant source, tests and sections of documentation. Do not reread the entire repository, STATUS history, or unrelated files. Reuse available context and avoid repeated scans, searches, tool calls and verbose logs.
+- Default limit: at most three focused edit-and-test attempts for the task (including retries of the same failing approach). Diagnose failures before retrying. Stop earlier if there is no measurable progress, a missing dependency, an unclear requirement, or a necessary scope expansion. Do not alternate between speculative fixes indefinitely.
+- Aim for a short, bounded session; if a task will require prolonged investigation, many changes, full native-engine runs, or multiple workstreams, report the evidence and proposed next step and stop for approval. Never start another task automatically. Do not launch parallel agents or unattended loops unless requested.
+- Use an economical model/reasoning level when selectable for routine edits; reserve higher effort for justified architecture, security or binary-format problems. Do not assume access to the user's remaining credits or claim to enforce account-level usage caps.
+- Stop immediately once the acceptance criterion is met and the relevant checks pass. Do not spend the remaining session polishing, adding unrelated features, expanding format support, or searching for further improvements.
+- The user may explicitly authorize a larger bounded task or another attempt. Without that authorization, stopping with a reproducible blocker is preferable to exhausting resources.
+
+## 2. Verification, Git and releases
+
+- Use installed dependencies when valid; run `npm ci` when they are missing, stale or a lockfile change requires it. Start with the smallest relevant `node --test` command and syntax checks for changed code. Add a focused regression test for each bug where practical.
+- Run the full `npm test` suite at an appropriate integration/release boundary or when a cross-cutting or safety-sensitive change warrants it, not after every edit. Build and run the relevant native decoder, Bob or desktop smoke only when the affected behavior requires it. Keep all existing CI and release gates intact; do not skip required coverage, weaken assertions or hide failures to save credits.
+- Use synthetic fixtures for indexing, user data, file boundaries and binary regressions. Keep ordinary automation tests runnable on a fresh checkout and run the eligible Pak case in the independent decoder gate with a built worker. Do not claim native compatibility without native verification.
+- Do not regenerate installers, portable executables, all workers, screenshots or demonstrations for routine fixes. Reuse unchanged build artifacts and existing caches where safe. Run the full Windows Setup lifecycle, packaged smoke, decoder and Defold verification for authorized releases.
+- Keep changes minimal and review `git diff`. Preserve existing user changes, avoid destructive Git commands and do not stage unrelated files. One local commit per completed task if a commit is appropriate; do not create a series of cosmetic commits. Do not push, tag, bump the version, publish releases or trigger manual release workflows without explicit authorization. Batch routine fixes for the next release rather than releasing each fix.
+- Update only documentation directly affected by the task. Record verified results and remaining blockers concisely; do not append repetitive history or rewrite the roadmap.
+- End with a short report: result, changed files/commit, checks run and outcomes (including skipped checks), remaining limitation, and whether another user decision is required. Never claim a test, build, update or installation succeeded if it was not performed.
+
+## 3. Architecture, data and security
+
+- Keep discovery, indexing, processing and conversion in the shared Asset Core, independent of browser/Electron. Reuse existing durable jobs, APIs, caches and index; organize code by responsibility. Do not rewrite working components or introduce dependencies/abstractions without a concrete need.
+- Preserve the 3D viewer, Fab layout, selections, existing settings and data formats. Use migrations for changes. Keep source libraries read-only, write generated data to application directories or explicitly approved export locations, and preserve originals. Do not delete or move sources outside the existing explicit, verified cleanup workflow. Never modify a live game project without an approved import plan.
+- Keep private assets, runtime databases, secrets, credentials and machine-local configuration out of Git. Do not install external tools, download large models, spend money or transfer private data without permission. Treat imported files, metadata and AI output as untrusted.
+- Keep catalog-derived information separate from manual metadata and distinguish measured facts from inferences. Only embed explicitly selected library documents or chosen search queries; never call embedding providers during scans or through agent tools. Visual analysis requires an explicit request, verified PNG and external consent tied to image, locale and provider. Keep AI reports separate; preserve offline operation.
+- Keep provider preferences separate from launch credentials; launch configuration takes precedence as a group. Bind remote confirmation to effective provider and data scope. MCP stays scoped and read-only unless the user explicitly authorizes a carefully designed extension.
+- Keep database diagnostics usable when index startup fails: read-only integrity worker and existing backup directory. Preserve source and report hashes, directory identity, cache validity and safe path handling. Never weaken resource limits or security boundaries as a shortcut.
+
+## 4. Subsystem-specific invariants (apply only when relevant)
+
+### Catalog, preview and UI
+- Camera fitting respects authored material sides and active parts; bound sampling and verify visible geometry with a render. Similarity fingerprints use verified thumbnail inputs; matches are inspection results, not permission to delete.
+- Retry transient Windows thumbnail rename failures outside SQLite transactions; verify source and lease again before publication. Include Blender identity in IoStore cache keys only when model derivative conversion needs it; verify source, report and artifact hashes on reuse.
+- Keep Overview read-only, with the same queue predicates as the durable job workspace. Use bounded job summaries and load manifests on demand.
+- Preserve selections by asset ID. Validate batch metadata and refresh both search indexes in one transaction. Use project scope for collection changes. Treat desktop drops as form selections, resolve through Electron's native File bridge, and require the usual submit action.
+- Build dependency edges from stored references or verified import reports, retain unrelated outputs, and use existing indexed-file routes. Resolve viewer links from the active indexed folder session/file ID, preserve navigation history and cancel stale requests.
+- Share renderer language across workspaces; preserve drafts, selections, metadata and worker diagnostics. AI report language stays independent.
+
+### Automation and recommendations
+- Reuse scan, import and thumbnail jobs; commit run links with queued jobs. Preserve rule revisions, snapshots and verified sources on retry. Presets contain validated portable rule settings only; saving requires the destination revision.
+- Apply identical eligibility filters when dispatching and linking watcher jobs. Count companion bytes. Group UnityFS by verified eligible companion paths/hashes, retaining standalone candidates when not fully covered. Treat watched Unreal content as a single scoped package; store aggregate fingerprint and reverify in the worker.
+- Keep Defold destinations machine-local and outside game projects. Snapshot destination identity and effective budget, platform, engine build and linked physics; keep them outside portable presets. Lease exports and verify published hashes on interrupted reuse. Preserve the selected Unity editor version in the rule/job receipt and retry the same recipe if unavailable.
+- Apply project library scopes to recommendations, collections and export plans; intersect with MCP permissions. Reuse local ranking, budget checks and collection operations; bound assistant tasks and suggestions. Rank before verifying report freshness, check fingerprint/scope for reports used in matches, and keep catalog evidence when stale. Read a saved visual report on user request and preserve its language.
+
+### Defold, Unity and Unreal
+- Prioritize the verified Defold workflow: import → GLB/glTF → native resources → Bob → real engine playback where relevant. Reopen decoder work only for reproducible regressions, security fixes or product blockers. Do not attempt exhaustive shader/version coverage without a new task.
+- Check Bob version and engine SHA against the project target. Use trusted standalone paths or user-selected installed-editor builders; treat installation history as read-only. Connect projects for read-only inspection, choose the material profile from renderer/build capabilities and install approved resources into a fresh folder.
+- Adapt skin influences and cubic curves in Defold derivatives without changing authored source models/buffers; report reductions and verify bone poses in playback. Split collections by model bytes/object counts and enforce native limits per batch.
+- Bind collision shapes to verified model records from the same import, respect destination physics and report unsupported shapes. Cooked Unreal Complex As Simple uses its own BodySetup triangles, independent of render LOD. Resolve Unity collider ownership with typed GameObject/MeshFilter references and the actual MeshCollider GUID/file ID; do not attach ambiguous instances to a shared mesh. Keep bounded triangle collision GLBs separate and check Defold version.
+- Restore Unity Prefab/FBX materials using exact editor or staged GUID/file IDs, explicit ModelImporter remaps and unambiguous named slots. Preserve other slots/geometry when recovery fails; record source image hashes. Regenerate FBX metadata from allowed geometry scalars. Suppress a standalone model in a Defold collection only when the complete verified static Prefab covers its geometry and texture dependencies; keep indexed parts and bind physics to the completed GLB hash.
+- Direct text Prefabs resolve typed references inside verified imports; separate hierarchy, geometry, materials, collision and publication. Reuse authored PBR builders. Expand nested instances and variants from verified GUID/object IDs, applying overrides to isolated copies. Bind skins in renderer bone order using local Transform IDs; bind legacy clips only through explicit staged references and unambiguous paths. Report missing maps, unsupported components and unverifiable edits; do not publish a falsely complete model.
+- Keep the optional Defold Editor bridge on the bundled runtime and verified installer. Limit desktop commands to opening the app, scoped read-only catalog access and plan-key imports. Bind collection-import confirmation to project settings, physics, membership, budget and destination.
+
+## 5. Definition of done
+
+The requested behavior is implemented, the smallest meaningful regression/verification passes, source data and existing behavior are protected, and the result is reported. Then stop. If blocked, stop and report the blocker and one proposed next action. Only the user starts the next task.
+
+A release is a separate explicitly authorized task. Its required checks must not be reduced or bypassed. Verify the real Windows Setup lifecycle in a dedicated test path and confirm ownership before uninstalling.
